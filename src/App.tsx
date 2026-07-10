@@ -37,6 +37,7 @@ import Admin from './Admin';
 import FreeZodiacCenter from './components/FreeZodiacCenter';
 import FeatureCarousel from './components/FeatureCarousel';
 import PricingCarousel from './components/PricingCarousel';
+import vedicHeroBg from './assets/images/vedic_hero_bg_1783680263334.jpg';
 
 const INDIAN_STATES = [
   "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", 
@@ -1428,7 +1429,7 @@ export default function App() {
               {/* Beautiful background replicating the attached image */}
               <div className="absolute inset-0 z-0 select-none pointer-events-none overflow-hidden">
                 <img 
-                  src="/vedic_hero_bg.jpg" 
+                  src={vedicHeroBg} 
                   alt="Vedic Cosmic Universe" 
                   className="absolute inset-0 w-full h-full object-cover opacity-85"
                   referrerPolicy="no-referrer"
