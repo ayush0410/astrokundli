@@ -1,0 +1,315 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", "Noto Sans Devanagari", ui-serif, Georgia, serif;
+  --color-gold-deep: #fbbf24; /* Bright gold */
+  --color-amber-vibrant: #a78bfa; /* Glowing violet */
+  --color-charcoal: #f1f5f9; /* Contrast white text */
+  --color-solar-bg: #030014; /* Deep midnight-violet-black */
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #030014;
+}
+
+body {
+  background: #030014 !important;
+  color: #f1f5f9 !important;
+}
+
+/* Cosmic Cyberpunk Background Overrides for Hardcoded Light Classes */
+.bg-\[\#fffbeb\], 
+.bg-\[\#fffcf5\],
+.bg-amber-50,
+.bg-slate-50 {
+  background-color: #030014 !important;
+  background-image: radial-gradient(circle at 50% 50%, #0c0633 0%, #030014 100%) !important;
+}
+
+/* Glassmorphism Dark Neon Oracle Cards (Replaces standard White backgrounds) */
+.bg-white {
+  background-color: rgba(10, 8, 32, 0.8) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(139, 92, 246, 0.25) !important;
+  box-shadow: 0 0 30px rgba(139, 92, 246, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Typography & Contrast Overrides for Dark Mode */
+.text-slate-900, 
+.text-slate-800, 
+.text-slate-700, 
+.text-\[\#0F172A\] {
+  color: #f1f5f9 !important;
+}
+
+.text-slate-600, 
+.text-slate-500, 
+.text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Rich gold for headings that used dark amber colors */
+.text-amber-950, 
+.text-amber-900, 
+.text-amber-800, 
+.text-amber-700 {
+  color: #fbbf24 !important;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.25) !important;
+}
+
+/* Glowing Neon Purple for highlight text colors */
+.text-amber-600, 
+.text-amber-500 {
+  color: #a78bfa !important;
+  text-shadow: 0 0 12px rgba(167, 139, 250, 0.4) !important;
+}
+
+/* Borders */
+.border-amber-100, 
+.border-amber-200, 
+.border-amber-100\/30, 
+.border-amber-100\/20,
+.border-slate-100,
+.border-slate-200 {
+  border-color: rgba(139, 92, 246, 0.25) !important;
+}
+
+/* Glowing Neon Rings & Celestial Circles */
+.border-amber-600\/10 {
+  border-color: rgba(167, 139, 250, 0.3) !important;
+  box-shadow: 0 0 20px rgba(167, 139, 250, 0.1) !important;
+}
+
+.border-amber-600\/5 {
+  border-color: rgba(56, 189, 248, 0.2) !important;
+  box-shadow: 0 0 30px rgba(56, 189, 248, 0.05) !important;
+}
+
+/* Forms and Inputs */
+input, select, textarea {
+  background-color: rgba(15, 12, 45, 0.8) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(139, 92, 246, 0.35) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6) !important;
+  transition: all 0.3s ease !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #38bdf8 !important; /* Glowing Celestial Blue */
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.45), inset 0 2px 4px rgba(0, 0, 0, 0.6) !important;
+  outline: none !important;
+}
+
+/* Header & Navigation styling */
+header {
+  background-color: rgba(3, 0, 20, 0.85) !important;
+  backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.2) !important;
+}
+
+header span.text-\[\#0F172A\] {
+  color: #ffffff !important;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
+}
+
+header button, header a {
+  color: #cbd5e1 !important;
+}
+
+header button:hover, header a:hover {
+  color: #a78bfa !important;
+  text-shadow: 0 0 8px rgba(167, 139, 250, 0.3) !important;
+}
+
+/* Dropdowns & Modals */
+.absolute.bg-white,
+.fixed.bg-white {
+  background-color: rgba(12, 8, 38, 0.95) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 1px solid rgba(167, 139, 250, 0.3) !important;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(139, 92, 246, 0.15) !important;
+}
+
+/* Mobile Sidebar Specific */
+.fixed .bg-\[\#fffbeb\] {
+  background-color: #05021a !important;
+  border-left: 1px solid rgba(167, 139, 250, 0.2) !important;
+}
+
+/* Buttons and primary elements */
+button.bg-gradient-to-r {
+  background-image: linear-gradient(to right, #7c3aed, #db2777, #f59e0b) !important; /* Cyberpunk purple-pink-gold */
+  box-shadow: 0 4px 25px rgba(124, 58, 237, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+button.bg-gradient-to-r:hover {
+  box-shadow: 0 6px 30px rgba(219, 39, 119, 0.55) !important;
+  transform: translateY(-1px);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #030014;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e1b4b;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 92, 246, 0.1);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7c3aed;
+}
+
+/* AI Report Styling - Styled like a premium dark oracle neural printout */
+.markdown-body {
+  line-height: 1.8;
+  color: #e2e8f0;
+}
+
+.markdown-body h1 {
+  font-family: var(--font-serif);
+  font-size: 2.25rem;
+  font-weight: 900;
+  color: #fbbf24;
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid rgba(167, 139, 250, 0.3);
+  padding-bottom: 0.5rem;
+  text-shadow: 0 0 15px rgba(251, 191, 36, 0.3);
+}
+
+.markdown-body h2 {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #f59e0b;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  text-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+}
+
+.markdown-body h3 {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #a78bfa;
+  margin-top: 1rem;
+}
+
+.markdown-body p {
+  margin-bottom: 1rem;
+  color: #cbd5e1;
+}
+
+.markdown-body ul, .markdown-body ol {
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+  color: #cbd5e1;
+}
+
+.markdown-body li {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-body strong {
+  color: #fbbf24;
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(251, 191, 36, 0.15);
+}
+
+.markdown-body em {
+  color: #38bdf8;
+}
+
+.markdown-body blockquote {
+  border-left: 4px solid #7c3aed;
+  padding-left: 1rem;
+  font-style: italic;
+  color: #cbd5e1;
+  background-color: rgba(124, 58, 237, 0.05);
+  border-radius: 4px;
+  margin: 1.5rem 0;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  
+  #print-wrapper, #print-wrapper * {
+    visibility: visible !important;
+  }
+  
+  #print-wrapper {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    opacity: 1 !important;
+    z-index: 9999 !important;
+    width: 100% !important;
+    background: #030014 !important;
+    display: block !important;
+  }
+
+  #ai-report-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+/* Google Maps Autocomplete Dropdown Styling */
+.pac-container {
+  border-radius: 12px;
+  background-color: #0b0826 !important;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(139, 92, 246, 0.15);
+  font-family: var(--font-sans);
+  margin-top: 4px;
+  z-index: 9999;
+}
+
+.pac-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid rgba(167, 139, 250, 0.15);
+  color: #cbd5e1 !important;
+}
+
+.pac-item:first-child {
+  border-top: none;
+}
+
+.pac-item:hover {
+  background-color: rgba(167, 139, 250, 0.15) !important;
+}
+
+.pac-icon {
+  margin-right: 8px;
+}
+
+.pac-item-query {
+  font-size: 14px;
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+.pac-matched {
+  color: #fbbf24 !important;
+}

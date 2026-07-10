@@ -1,0 +1,2513 @@
+import express from "express";
+import path from "path";
+import { GoogleGenAI } from "@google/genai";
+import Razorpay from "razorpay";
+import crypto from "crypto";
+import cors from "cors";
+import bodyParser from "body-parser";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { Resend } from "resend";
+import { CloudTasksClient } from "@google-cloud/tasks";
+
+import * as Astronomy from 'astronomy-engine';
+
+import { initializeApp } from 'firebase/app';
+import { getFirestore, doc, setDoc, updateDoc, serverTimestamp, getDoc, collection, query, where, getDocs } from 'firebase/firestore/lite';
+import firebaseConfig from './firebase-applet-config.json';
+
+import nodemailer from "nodemailer";
+
+// Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp, (firebaseConfig as any).firestoreDatabaseId);
+
+// Email Transporter Helper (for Gmail/Standard SMTP)
+const getTransporter = () => {
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) return null;
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass }
+  });
+};
+
+// Validate Connection
+async function testFirestoreConnection() {
+  try {
+    const testDoc = doc(db, 'system', 'connection_test');
+    await getDoc(testDoc);
+    console.log("[FIREBASE] Firestore Lite connection ready.");
+  } catch (error) {
+    console.error("[FIREBASE] Connection warning:", error);
+  }
+}
+testFirestoreConnection();
+
+// Cloud Tasks Client
+const tasksClient = new CloudTasksClient();
+
+// Astro Calculation Helper for Server (Simplified)
+function calculateAstroServer(dob: string, tob: string) {
+  const [year, month, day] = dob.split('-').map(Number);
+  let [time, ampm] = tob.split(' ');
+  let [hours, minutes] = time.split(':').map(Number);
+  if (ampm === 'PM' && hours < 12) hours += 12;
+  if (ampm === 'AM' && hours === 12) hours = 0;
+  return { year, month, day, hours, minutes };
+}
+
+// PDF Generation Helper for Server (No DOM dependencies)
+function drawVedicChartPDF(doc: any, x: number, y: number, size: number, astroData: any[]) {
+  if (!astroData || !Array.isArray(astroData)) return;
+
+  const houseCoordinates: { [key: number]: { x: number, y: number } } = {
+    1: { x: 0.5, y: 0.4 }, 2: { x: 0.25, y: 0.2 }, 3: { x: 0.1, y: 0.35 }, 4: { x: 0.3, y: 0.5 },
+    5: { x: 0.1, y: 0.65 }, 6: { x: 0.25, y: 0.8 }, 7: { x: 0.5, y: 0.7 }, 8: { x: 0.75, y: 0.8 },
+    9: { x: 0.9, y: 0.65 }, 10: { x: 0.7, y: 0.5 }, 11: { x: 0.9, y: 0.35 }, 12: { x: 0.75, y: 0.2 }
+  };
+
+  const houseData: { [key: number]: any[] } = {};
+  for (let i = 1; i <= 12; i++) houseData[i] = [];
+  astroData.forEach(p => {
+    const h = parseInt(p.House) || 1;
+    if (h >= 1 && h <= 12) houseData[h].push(p);
+  });
+
+  const lagnaInfo = astroData.find(p => p.PlanetName === 'Lagna' || p.Planet === 'Lagna' || p.PlanetName === 'Ascendant');
+  const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+  let startSignIdx = 0;
+  if (lagnaInfo) {
+    const signName = lagnaInfo.SignName || lagnaInfo.Sign;
+    startSignIdx = signs.findIndex(s => s.toLowerCase() === signName?.toLowerCase());
+    if (startSignIdx === -1) startSignIdx = 0;
+  }
+  const getSignNumber = (houseNum: number) => ((startSignIdx + houseNum - 1) % 12) + 1;
+  const getPlanetCode = (name: string) => {
+    const codes: {[key: string]: string} = { 'Sun': 'Su', 'Moon': 'Mo', 'Mars': 'Ma', 'Mercury': 'Me', 'Jupiter': 'Ju', 'Venus': 'Ve', 'Saturn': 'Sa', 'Rahu': 'Ra', 'Ketu': 'Ke', 'Lagna': 'Asc' };
+    return codes[name] || name.substring(0, 2);
+  };
+
+  doc.setDrawColor(217, 119, 6);
+  doc.rect(x, y, size, size);
+  doc.line(x, y, x + size, y + size);
+  doc.line(x + size, y, x, y + size);
+  doc.line(x + size / 2, y, x, y + size / 2);
+  doc.line(x, y + size / 2, x + size / 2, y + size);
+  doc.line(x + size / 2, y + size, x + size, y + size / 2);
+  doc.line(x + size, y + size / 2, x + size / 2, y);
+
+  doc.setFontSize(6);
+  doc.setTextColor(217, 119, 6);
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(house => {
+    const coord = houseCoordinates[house];
+    const px = x + coord.x * size;
+    const py = y + coord.y * size;
+    doc.text(getSignNumber(house).toString(), px, py - 2, { align: 'center' });
+    
+    doc.setTextColor(30, 41, 59);
+    const planets = houseData[house];
+    planets.forEach((p, idx) => {
+      const offsetX = (idx % 2 - 0.5) * 6;
+      const offsetY = Math.floor(idx / 2) * 4 + 4;
+      doc.text(getPlanetCode(p.PlanetName || p.Planet), px + offsetX, py + offsetY, { align: 'center' });
+    });
+    doc.setTextColor(217, 119, 6);
+  });
+}
+
+// Environment variables are managed by the deployment platform
+export async function createExpressApp() {
+  const app = express();
+  const apiRouter = express.Router();
+
+  const key_id = process.env.RAZORPAY_KEY_ID;
+  const key_secret = process.env.RAZORPAY_KEY_SECRET;
+  
+  app.use(cors());
+  app.use(bodyParser.json({ limit: "50mb" }));
+  app.use(bodyParser.urlencoded({ limit: "50mb", extended: true }));
+
+  // Initialize Services lazily
+  const getResend = () => {
+    const key = process.env.RESEND_API_KEY || process.env.VITE_RESEND_API_KEY;
+    if (!key) return null;
+    return new Resend(key);
+  };
+
+  const getGemini = () => {
+    let key = process.env.GEMINI_STUDIO_KEY || process.env.CUSTOM_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!key || key === "undefined") return null;
+    return new GoogleGenerativeAI(key.trim());
+  };
+
+  const getGoogleGenAI = () => {
+    let key = process.env.GEMINI_STUDIO_KEY || process.env.CUSTOM_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!key || key === "undefined") return null;
+    return new GoogleGenAI({
+      apiKey: key.trim(),
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
+  };
+
+  const createCloudTask = async (reportId: string, payload: any) => {
+    const project = process.env.GOOGLE_CLOUD_PROJECT;
+    const location = process.env.CLOUD_TASKS_LOCATION || 'asia-east1';
+    const queue = process.env.CLOUD_TASKS_QUEUE || 'report-queue';
+    const workerUrl = process.env.WORKER_URL; // e.g. https://your-service.a.run.app/api/worker/process-report
+    const secret = process.env.TASK_SECRET || 'dev-secret';
+
+    if (!project || !workerUrl) {
+      console.warn("[TASKS] Missing GCP project or worker URL. Skipping task creation.");
+      return null;
+    }
+
+    const parent = tasksClient.queuePath(project, location, queue);
+    const task: any = {
+      httpRequest: {
+        httpMethod: 'POST',
+        url: workerUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Task-Secret': secret,
+        },
+        body: Buffer.from(JSON.stringify({ reportId, data: payload })).toString('base64'),
+      },
+    };
+
+    console.log(`[TASKS] Enqueueing task for ${reportId} to ${workerUrl}`);
+    const [response] = await tasksClient.createTask({ parent, task });
+    return response.name;
+  };
+
+  let dailyRequestCount = 0;
+  let lastResetDate = new Date().toDateString();
+
+  const trackRequest = async () => {
+    const today = new Date().toDateString();
+    if (today !== lastResetDate) {
+      dailyRequestCount = 0;
+      lastResetDate = today;
+    }
+    dailyRequestCount++;
+    if (dailyRequestCount === 1100) {
+      const resend = getResend();
+      if (resend) {
+        await resend.emails.send({
+          from: "AstroKundli Alerts <system@astrokundliai.com>",
+          to: ["monikajhnjhnwl@gmail.com"],
+          subject: "⚠️ Daily Limit Alert: Approaching 1200 RPD",
+          html: `<p>The system has reached ${dailyRequestCount} requests today. Please upgrade to avoid service interruption.</p>`
+        });
+      }
+    }
+    return dailyRequestCount;
+  };
+
+  apiRouter.get("/report-status/:orderId", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const reportSnap = await getDoc(reportRef);
+
+      if (!reportSnap.exists()) {
+        return res.status(404).json({ error: "Report not found" });
+      }
+
+      const data = reportSnap.data();
+      res.json({
+        status: data.status,
+        email: data.email,
+        name: data.name,
+        phone: data.phone,
+        orderId: data.orderId,
+        plan: data.plan,
+        paymentId: data.paymentId || null,
+        createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt,
+        updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Mount API routes on the router
+  apiRouter.get("/razorpay-key", (req, res) => {
+    res.json({ keyId: key_id || null });
+  });
+
+  apiRouter.post("/create-order", async (req, res) => {
+    try {
+      if (!key_id || !key_secret) throw new Error("Razorpay credentials missing from environment.");
+      await trackRequest();
+      const razorpay = new Razorpay({ key_id, key_secret });
+      const { 
+        amount, 
+        currency = "INR",
+        name,
+        email,
+        phone,
+        dob,
+        tob,
+        birthPlace,
+        lang,
+        plan,
+        partnerName,
+        partnerDob,
+        partnerTob,
+        partnerBirthPlace,
+        couponCode
+      } = req.body;
+
+      const orderId = "AK-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+      const order = await razorpay.orders.create({ 
+        amount: Math.round(amount * 100), 
+        currency, 
+        receipt: orderId,
+        notes: {
+          custom_order_id: orderId
+        }
+      });
+
+      // Pre-save the order with 'failed' status as draft, so checking the correct order ID won't result in 'ID not found'
+      const reportRef = doc(db, 'reports', orderId);
+      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+
+      await setDoc(reportRef, {
+        orderId,
+        paymentId: null,
+        amount: parsedAmount,
+        name: name || 'N/A',
+        email: email || 'N/A',
+        phone: phone || '',
+        dob: dob || '',
+        tob: tob || '',
+        birthPlace: birthPlace || '',
+        lang: lang || 'English',
+        plan: plan || 'Premium Report',
+        partnerName: partnerName || null,
+        partnerDob: partnerDob || null,
+        partnerTob: partnerTob || null,
+        partnerBirthPlace: partnerBirthPlace || null,
+        couponCode: couponCode || null,
+        status: 'failed', // Default to failed until payment succeeds and overwrites it in queue-report
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      res.json({ ...order, orderId });
+    } catch (error: any) {
+      console.error("[CREATE-ORDER-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/verify-payment", (req, res) => {
+    try {
+      if (!key_secret) throw new Error("Key secret missing");
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+      const hmac = crypto.createHmac("sha256", key_secret);
+      hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
+      const expectedSignature = hmac.digest("hex");
+      if (expectedSignature === razorpay_signature) res.json({ success: true });
+      else res.status(400).json({ success: false, error: "Signature mismatch" });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  apiRouter.post("/generate-report", async (req, res) => {
+    try {
+      let { prompt, model = "gemini-3.5-flash" } = req.body;
+      if (model === "gemini-3-flash-preview") {
+        model = "gemini-3.5-flash";
+      }
+      const genAI = getGemini();
+      if (!genAI) throw new Error("GEMINI_API_KEY is not configured.");
+      const modelInstance = genAI.getGenerativeModel({ model });
+      const result = await modelInstance.generateContent(prompt);
+      res.json({ text: result.response.text() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/zodiac/compatibility-ai", async (req, res) => {
+    try {
+      const { sign1, sign2, prompt } = req.body;
+      if (!sign1 || !sign2 || !prompt) {
+        return res.status(400).json({ error: "Missing sign1, sign2, or prompt" });
+      }
+      const ai = getGoogleGenAI();
+      if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: prompt,
+        config: {
+          systemInstruction: `You are an expert Vedic and Western Astrologer. Generate a highly insightful, detailed compatibility explanation (300-500 words) between ${sign1} and ${sign2} based on traditional zodiac sign compatibility.
+Address the following themes elegantly:
+- Personality Overview
+- Relationship Dynamics
+- Communication & Intellect
+- Romance & Chemistry
+- Marriage Potential & Stability
+- Friendship Compatibility
+- Conflict Resolution & Practical Advice
+The tone must be friendly, encouraging, warm, and deeply insightful. Never claim absolute certainty. You must conclude the explanation with: "Based on traditional zodiac sign compatibility."`
+        }
+      });
+      
+      res.json({ text: response.text });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/zodiac/match-ai", async (req, res) => {
+    try {
+      const { sign } = req.body;
+      if (!sign) {
+        return res.status(400).json({ error: "Missing sign parameter" });
+      }
+      const ai = getGoogleGenAI();
+      if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: `Provide matchmaking and partnership guidance for zodiac sign ${sign} in 300 words.`,
+        config: {
+          systemInstruction: `You are an expert Vedic and Western Astrologer. Generate a highly insightful partner profile and matchmaking summary (about 300 words) for ${sign}.
+Ensure you cover these aspects cleanly:
+- Relationship style and emotional needs
+- Ideal partner qualities
+- Communication preferences
+- Practical dating and marriage advice
+- Personal growth recommendations
+Keep the tone warm, positive, respectful, and helpful.`
+        }
+      });
+      
+      res.json({ text: response.text });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/admin/login", (req, res) => {
+    const { password } = req.body;
+    const adminPass = process.env.ADMIN_PASSWORD || "admin123"; // Default for demo
+    if (password === adminPass) {
+      res.json({ success: true, token: "admin_session_" + Date.now() });
+    } else {
+      res.status(401).json({ error: "Invalid credentials" });
+    }
+  });
+
+  // Public endpoint to retrieve tracking configuration (GA4 and Meta Pixel IDs)
+  apiRouter.get("/tracking-config", async (req, res) => {
+    try {
+      const trackingRef = doc(db, 'settings', 'tracking');
+      const snap = await getDoc(trackingRef);
+      if (snap.exists()) {
+        res.json(snap.data());
+      } else {
+        res.json({ ga4Id: "", pixelId: "", enabled: false });
+      }
+    } catch (error: any) {
+      console.error("[TRACKING-GET-ERR]", error);
+      res.json({ ga4Id: "", pixelId: "", enabled: false }); // Graceful fallback
+    }
+  });
+
+  // Admin endpoint to configure tracking IDs
+  apiRouter.post("/admin/tracking-settings", async (req, res) => {
+    try {
+      const { ga4Id, pixelId, enabled } = req.body;
+      const trackingRef = doc(db, 'settings', 'tracking');
+      await setDoc(trackingRef, {
+        ga4Id: (ga4Id || "").trim(),
+        pixelId: (pixelId || "").trim(),
+        enabled: !!enabled,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      res.json({ success: true, message: "Tracking settings updated successfully." });
+    } catch (error: any) {
+      console.error("[TRACKING-SET-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.get("/admin/order/:orderId", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      let reportRef = doc(db, 'reports', orderId.toUpperCase());
+      let snap = await getDoc(reportRef);
+      
+      if (!snap.exists()) {
+        // Fallback to exact match casing if upper-case doesn't exist
+        reportRef = doc(db, 'reports', orderId);
+        snap = await getDoc(reportRef);
+      }
+
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const data = snap.data();
+      res.json({
+        orderId: snap.id,
+        name: data.name,
+        email: data.email,
+        phone: data.phone || "",
+        dob: data.dob || "",
+        tob: data.tob || "",
+        birthPlace: data.birthPlace || "",
+        lang: data.lang || "en",
+        plan: data.plan,
+        status: data.status,
+        amount: data.amount,
+        reportText: data.reportText || null,
+        geoData: data.geoData || null,
+        refundAmount: data.refundAmount !== undefined ? data.refundAmount : null,
+        refundStatus: data.refundStatus || "",
+        refundId: data.refundId || "",
+        createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt || data.updatedAt)
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/admin/update-refund", async (req, res) => {
+    try {
+      const { orderId, refundAmount, refundStatus, refundId, status } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID is required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const updateData: any = {
+        updatedAt: serverTimestamp()
+      };
+
+      if (refundAmount !== undefined) {
+        updateData.refundAmount = refundAmount === null || refundAmount === '' ? null : parseFloat(refundAmount);
+      }
+      if (refundStatus !== undefined) {
+        updateData.refundStatus = refundStatus;
+      }
+      if (refundId !== undefined) {
+        updateData.refundId = refundId;
+      }
+      if (status !== undefined) {
+        updateData.status = status;
+      }
+
+      await updateDoc(reportRef, updateData);
+      res.json({ success: true, message: "Order refund/status updated successfully" });
+    } catch (error: any) {
+      console.error("[ADMIN-UPDATE-REFUND-ERROR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.get("/admin/stats", async (req, res) => {
+    try {
+      const { start, end } = req.query;
+      const reportsRef = collection(db, 'reports');
+      
+      // Fetch all reports to perform robust in-memory date-filtering and formatting.
+      // This bypasses Firestore index limitations and silent failure modes on complex ranges.
+      const querySnapshot = await getDocs(query(reportsRef));
+      const allReports = querySnapshot.docs.map(doc => {
+        const data = doc.data() as any;
+        return {
+          ...data,
+          orderId: doc.id,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt || data.updatedAt)
+        };
+      });
+
+      // Calculate Net values (all-time, independent of chosen date filters)
+      const isFreeReport = (r: any) => {
+        const amt = typeof r.amount === 'number' ? r.amount : (parseFloat(r.amount) || 0);
+        const planStr = (r.plan || "").toLowerCase();
+        return amt === 0 || 
+               (r.paymentId && r.paymentId.startsWith('free_')) || 
+               planStr.includes('basic') || 
+               planStr.includes('बेसिक');
+      };
+
+      const completedAllTime = allReports.filter(r => r.status === 'completed');
+      const allTimeTotalCompleted = completedAllTime.length;
+      const allTimeFreeCompleted = completedAllTime.filter(r => isFreeReport(r)).length;
+      const allTimePaidCompleted = completedAllTime.filter(r => !isFreeReport(r)).length;
+
+      let reports = [...allReports];
+
+      if (start && end) {
+        const startDate = new Date(start as string);
+        const endDate = new Date(end as string);
+        endDate.setHours(23, 59, 59, 999);
+        
+        reports = reports.filter(r => {
+          if (!r.createdAt) return false;
+          const rDate = new Date(r.createdAt);
+          return rDate >= startDate && rDate <= endDate;
+        });
+      }
+
+      const totalRefundedSum = reports.reduce((acc, r) => {
+        if (r.refundAmount !== undefined && r.refundAmount !== null && r.refundAmount !== "") {
+          const parsedRefund = parseFloat(r.refundAmount);
+          return acc + (isNaN(parsedRefund) ? 0 : parsedRefund);
+        }
+        const isFullyRefunded = r.status === 'refunded' || 
+          (r.refundStatus && (
+            r.refundStatus.toLowerCase().includes('success') || 
+            r.refundStatus.toLowerCase().includes('completed') ||
+            r.refundStatus.toLowerCase().includes('refund')
+          ));
+        if (isFullyRefunded) {
+          return acc + (r.amount || 0);
+        }
+        return acc;
+      }, 0);
+
+      const stats = {
+        totalOrders: reports.length,
+        totalCollected: reports.reduce((acc, r) => acc + (r.amount || 0), 0), 
+        totalRefunded: totalRefundedSum,
+        pendingOrders: reports.filter(r => r.status === 'pending' || r.status === 'processing').length,
+        failedOrders: reports.filter(r => r.status === 'failed').length,
+        completedOrders: reports.filter(r => r.status === 'completed').length,
+        netRevenue: 0,
+        allTimeTotalCompleted,
+        allTimeFreeCompleted,
+        allTimePaidCompleted,
+        problematicOrders: reports
+          .filter(r => {
+            const hasRefundStatus = r.refundStatus && r.refundStatus.trim() !== '' && !r.refundStatus.toLowerCase().includes('not attempted');
+            const hasRefundAmount = r.refundAmount !== undefined && r.refundAmount !== null && parseFloat(r.refundAmount) > 0;
+            return r.status === 'pending' || r.status === 'processing' || r.status === 'failed' || r.status === 'refunded' || hasRefundStatus || hasRefundAmount;
+          })
+          .map(r => ({
+            orderId: r.orderId,
+            name: r.name,
+            email: r.email,
+            status: r.status,
+            refundStatus: r.refundStatus || "",
+            refundAmount: r.refundAmount !== undefined ? r.refundAmount : null,
+            createdAt: r.createdAt
+          }))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      };
+      stats.netRevenue = stats.totalCollected - stats.totalRefunded;
+
+      res.json(stats);
+    } catch (error: any) {
+      console.error("[STATS-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  async function generateAIPredictedSummary(
+    reportText: string,
+    clientName: string,
+    isHi: boolean,
+    isMatch: boolean
+  ): Promise<{ direction: string[], career: string[], love: string[], health: string[] } | null> {
+    const genAI = getGemini();
+    if (!genAI) return null;
+
+    try {
+      const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
+      const prompt = `
+        You are an expert editor specializing in simplifying complex astrological reports for general readers who have a very low attention span.
+        
+        TASK: Read the detailed astrological report provided below and summarize all the details of the report condensed into highly personalized, simple, jargon-free bullet points (exactly 3 bullets per category).
+        
+        The categories are:
+        1. "direction" (Life Direction, Personal Path, and Spiritual Journey)
+        2. "career" (Career, Work, Money, and Material Growth)
+        3. "love" (Relationships, Family, Marriage, and Compatibility)
+        4. "health" (Health, Energy, Vitality, and Mental Peace)
+
+        CRITICAL STRICT RULES:
+        1. **NO JARGON**: You must NOT use any technical astrological jargon. This means absolutely NO mention of planet names (such as Sun, Moon, Saturn, Shani, Mars, Mangal, Rahu, Ketu, Jupiter, Venus, etc.), house names (1st house, lagna, ascendant, etc.), dashas, bhuktis, nakshatras, transits, combust, debilitated, yogas, or any other technical terms.
+        2. **SIMPLE LANGUAGE**: Use simple, conversational, warm, and highly engaging language. Keep it non-technical so a child or non-enthusiast could understand immediately.
+        3. **HIGHLY SPECIFIC & CONDENSED**: Condense the core essence of this person's actual report into these bullets. Do not make it generic. Highlight their specific strengths, struggles, warnings, and actual remedies mentioned in the report, but translate them into simple life advice (e.g., instead of "Rahu transit causes anxiety", write "You may experience temporary periods of mental restlessness, but spending time near nature and practicing daily meditation will fully restore your calm").
+        4. **LANGUAGE**: If isHi is true, write the entire summary in pure Hindi (Devanagari script). Otherwise, write in simple English.
+        5. **FORMAT**: You MUST output your response strictly in valid JSON format. Do not include markdown code block characters like \`\`\`json or any conversational wrapper. Output EXACTLY a JSON object with these keys: "direction", "career", "love", "health". Each key must map to an array of exactly 3 strings (bullet points).
+
+        REPORT TO SUMMARIZE:
+        ${reportText}
+      `;
+
+      const result = await model.generateContent(prompt);
+      let text = result.response.text();
+      // Clean markdown block if Gemini included it
+      text = text.replace(/```json/gi, "").replace(/```/g, "").trim();
+      const obj = JSON.parse(text);
+      if (
+        Array.isArray(obj.direction) && obj.direction.length === 3 &&
+        Array.isArray(obj.career) && obj.career.length === 3 &&
+        Array.isArray(obj.love) && obj.love.length === 3 &&
+        Array.isArray(obj.health) && obj.health.length === 3
+      ) {
+        return obj;
+      }
+    } catch (e) {
+      console.error("[PREDICTED-SUMMARY-ERR] Error in secondary AI summary generation, falling back:", e);
+    }
+    return null;
+  }
+
+  // Dedicated PDF Generation Helper using Server-Side Puppeteer
+  async function renderPdfWithPuppeteer(data: any, reportText: string, isHindi: boolean): Promise<string> {
+    const rawFirstLine = (reportText.split('\n')[0] || "YOUR VEDIC BLUEPRINT").replace(/[#*]/g, '').trim().toUpperCase();
+    let cleanTitle = (reportText.split('\n')[0] || "YOUR VEDIC BLUEPRINT").replace(/[#*]/g, '').trim();
+    // Remove "Astrokundli AI:" or "Astrokundli AI" or variations from the header
+    cleanTitle = cleanTitle.replace(/^astrokundli\s*ai\s*:\s*/i, "");
+    cleanTitle = cleanTitle.replace(/^astrokundli\s*ai\s*-\s*/i, "");
+    cleanTitle = cleanTitle.replace(/^astrokundli\s*ai\s*/i, "");
+    cleanTitle = cleanTitle.trim().toUpperCase();
+
+    const sections = reportText.split(/###|##/).filter((s: string, i: number) => i > 0 || (s.trim().length > 0 && !s.includes(rawFirstLine.substring(0, 5))));
+
+    const greetingText = isHindi ? 'प्रणाम' : 'Pranaam';
+    const labelName = isHindi ? 'नाम' : 'Name';
+    const labelDob = isHindi ? 'जन्म तिथि' : 'Date of Birth';
+    const labelTob = isHindi ? 'जन्म समय' : 'Time of Birth';
+    const labelPob = isHindi ? 'जन्म स्थान' : 'Place of Birth';
+    const labelType = isHindi ? 'कुंडली का प्रकार' : 'Kundli Type';
+    const valNotProvided = isHindi ? 'उपलब्ध नहीं' : 'Not provided';
+    const valPlan = data.plan || (isHindi ? 'प्रीमियम वैदिक रिपोर्ट' : 'Premium Vedic Report');
+    const textClosing = isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,';
+
+    const isMatchPlan = (data.plan || "").toLowerCase().includes("compatibility") || (data.plan || "").toLowerCase().includes("match");
+
+    // Fetch on-the-fly secondary Gemini summary
+    const aiSummary = await generateAIPredictedSummary(reportText, data.name, isHindi, isMatchPlan);
+
+    // Helper function for non-technical summaries
+    const getNonTechnicalSummary = (text: string, clientName: string, isHi: boolean, isMatch: boolean) => {
+      if (aiSummary) {
+        return aiSummary;
+      }
+      // Default high-quality fallback bullets
+      let directionDefault = isHi ? [
+        "यह वर्ष गहन व्यक्तिगत विकास, आत्म-खोज और सकारात्मक जीवन ऊर्जा का संकेत देता है।",
+        "आपके ग्रहों की स्थिति साहसिक पहलों और पुरानी बाधाओं से मुक्त होने के लिए अत्यधिक अनुकूल है।",
+        "निरंतर सीखते रहने और अपने आंतरिक मार्गदर्शन पर भरोसा करने पर ध्यान केंद्रित करें।"
+      ] : [
+        "A highly empowering phase focused on self-actualization, deep personal discovery, and positive transformation.",
+        "Your planetary alignments favor taking bold initiatives and moving past stagnant cycles.",
+        "Focus on expanding your horizons and trust your intuitive feelings when making big life choices."
+      ];
+
+      let careerDefault = isHi ? [
+        "व्यावसायिक रूप से महत्वपूर्ण प्रगति, नई शुरुआत और निरंतर धन संचय के लिए ग्रह अत्यधिक अनुकूल हैं।",
+        "नए व्यावसायिक उद्यम शुरू करने, नई भूमिकाओं या नेतृत्व की जिम्मेदारियां लेने के लिए यह आदर्श समय है।",
+        "अनुशासित वित्तीय नियोजन का अभ्यास करें और बिना सोचे-समझे किए गए उच्च जोखिम वाले वित्तीय निर्णयों से बचें।"
+      ] : [
+        "Significant professional breakthroughs, career progression, and wealth accumulation are highly favored.",
+        "An excellent time for initiating new projects, taking on leadership roles, or exploring creative avenues.",
+        "Incorporate highly disciplined financial budgeting and avoid impulsive high-risk speculations."
+      ];
+
+      let loveDefault = isHi ? [
+        "पारिवारिक और व्यक्तिगत संबंधों में आपसी समझ, संवेदनशीलता और सामंजस्य बढ़ेगा।",
+        "खुले संवाद और सहानुभूतिपूर्ण व्यवहार के माध्यम से पुराने पारिवारिक या व्यक्तिगत मतभेदों को सुलझाने के लिए अनुकूल समय है।",
+        "पारस्परिक सम्मान, स्वस्थ सीमाएं बनाने और अपने प्रियजनों के साथ मूल्यवान समय बिताने को प्राथमिकता दें।"
+      ] : [
+        "Relationships are highlighted by emotional maturity, deeper bonding, and supportive family dynamics.",
+        "A supportive phase for resolving past friction through honest, compassionate, and clear communication.",
+        "Prioritize mutual respect, healthy boundaries, and quality shared moments with loved ones."
+      ];
+
+      let healthDefault = isHi ? [
+        "संतुलित दिनचर्या, नियमित व्यायाम और ध्यान को अपनाने से मानसिक शांति और शारीरिक ऊर्जा बनी रहेगी।",
+        "अपने सोने के पैटर्न में सुधार करने और प्राकृतिक वातावरण से जुड़ने के लिए यह एक उत्तम समय है।",
+        "नियमित अंतराल पर डिजिटल दुनिया से दूरी बनाकर मानसिक थकान और तनाव से खुद को सुरक्षित रखें।"
+      ] : [
+        "Your vital energy is best sustained by integrating meditation and wholesome nutrition into daily routines.",
+        "An ideal timeline to restore healthy sleep hygiene and engage in light physical activities like yoga.",
+        "Protect against mental strain by scheduling regular digital detoxes and spending peaceful time outdoors."
+      ];
+
+      if (isMatch) {
+        directionDefault = isHi ? [
+          "आप दोनों के बीच एक गहरा मानसिक और वैचारिक तालमेल है जो इस संबंध की सबसे बड़ी ताकत है।",
+          "पारस्परिक विश्वास और सम्मान आपके रिश्ते के मूलभूत स्तंभों के रूप में कार्य करते हैं।",
+          "आपकी ऊर्जाएं मिलकर जीवन की बड़ी चुनौतियों को आसानी से हल करने में सक्षम हैं।"
+        ] : [
+          "A profound mental and intellectual alignment exists between both partners, creating a resilient connection.",
+          "Mutual trust and profound respect serve as the core foundation stones of your relationship.",
+          "Your blended energies create a harmonious synergy that naturally dissolves external life stressors."
+        ];
+        careerDefault = isHi ? [
+          "समान जीवन लक्ष्यों और मूल्यों की साझेदारी आपको मिलकर आर्थिक समृद्धि हासिल करने में मदद करेगी।",
+          "एक-दूसरे के करियर और महत्वाकांक्षाओं के लिए आप दोनों अत्यधिक सहायक और प्रेरणादायक साबित होंगे।",
+          "दीर्घकालिक वित्तीय निवेश या गृह निर्माण जैसे महत्वपूर्ण कार्य मिलकर करना अत्यधिक शुभ रहेगा।"
+        ] : [
+          "Shared life goals and values will help you build solid financial prosperity and stability together.",
+          "You will act as powerful pillars of support for each other's career growth and ambitions.",
+          "Collaborative decisions regarding long-term investments or property planning are highly favored."
+        ];
+        loveDefault = isHi ? [
+          "यह रिश्ता आपसी सहयोग, गहरा प्रेम और एक-दूसरे के प्रति संवेदनशीलता से परिपूर्ण रहेगा।",
+          "संवाद की स्पष्टता भविष्य की किसी भी गलतफहमी को दूर करने की सबसे बड़ी कुंजी है।",
+          "आप दोनों एक-दूसरे की आंतरिक दुनिया को समझते हैं जिससे गहरा भावनात्मक संतोष प्राप्त होता है।"
+        ] : [
+          "The relationship is rich in affectionate care, emotional intelligence, and lasting warmth.",
+          "Clear, honest communication is your absolute superpower for dissolving minor relationship issues.",
+          "You share an intuitive understanding of each other's inner needs, ensuring emotional satisfaction."
+        ];
+        healthDefault = isHi ? [
+          "साथ मिलकर योग, ध्यान या शांतिपूर्ण यात्राएं करना आपके रिश्ते की ऊर्जा को और अधिक ऊर्जस्वित करेगा।",
+          "एक-दूसरे की शारीरिक और मानसिक तंदुरुस्ती का ध्यान रखना आपसी संबंध को और भी मजबूत बनाएगा।",
+          "एक खुशहाल और तनावमुक्त घर का वातावरण आप दोनों को स्वस्थ और दीर्घायु बनाने में सहायक होगा।"
+        ] : [
+          "Engaging in shared wellness activities, yoga, or nature walks will recharge your relationship dynamics.",
+          "Nurturing each other's wellness and physical health serves to deepen your sacred marital bond.",
+          "Creating a joyous, clutter-free home atmosphere naturally boosts the immune and mental health of both."
+        ];
+      }
+
+      let direction = [...directionDefault];
+      let career = [...careerDefault];
+      let love = [...loveDefault];
+      let health = [...healthDefault];
+
+      if (text) {
+        const paragraphs = text.split('\n').map(p => p.trim()).filter(p => p.length > 30);
+        
+        const extractBulletsForKeywords = (keywords: string[], defaults: string[]): string[] => {
+          const matchedParas = paragraphs.filter(p => keywords.some(k => p.toLowerCase().includes(k)));
+          if (matchedParas.length === 0) return defaults;
+          
+          let sentences: string[] = [];
+          matchedParas.forEach(p => {
+            let clean = p.replace(/[#*`>]/g, '').trim();
+            const rawSentences = clean.split(/[.।?!]/).map(s => s.trim()).filter(s => s.length > 20);
+            
+            rawSentences.forEach(s => {
+              const lower = s.toLowerCase();
+              const JargonWords = [
+                'saturn', 'mars', 'jupiter', 'mercury', 'venus', 'rahu', 'ketu', 'sun', 'moon',
+                'shani', 'mangal', 'guru', 'budh', 'shukra', 'surya', 'chandra',
+                'dasha', 'bhukti', 'transit', 'conjunction', 'combust', 'exalted', 'debilitated',
+                'retrograde', 'house', 'lagna', 'ascendant', 'nakshatra', 'rashi', 'sign',
+                'astrology', 'astrological', 'kundli', 'milan', 'dosha', 'gun milan', 'guna', 'ashtakoota'
+              ];
+              // Keep it if it has low jargon count
+              const jargonCount = JargonWords.filter(j => lower.includes(j)).length;
+              if (jargonCount <= 1) {
+                let cleaned = s.replace(/^[\s\-\*•\d\.\)]+/, '').trim();
+                if (cleaned.length > 25 && cleaned.length < 150) {
+                  sentences.push(cleaned);
+                }
+              }
+            });
+          });
+
+          sentences = [...new Set(sentences)];
+          if (sentences.length >= 2) {
+            return sentences.slice(0, 3).map(s => s.endsWith('.') || s.endsWith('।') ? s : s + (isHi ? '।' : '.'));
+          }
+          return defaults;
+        };
+
+        const careerKeywords = isHi ? ['करियर', 'काम', 'नौकरी', 'व्यवसाय', 'धन', 'आर्थिक', 'सफलता'] : ['career', 'job', 'work', 'business', 'money', 'finance', 'professional', 'prosperity'];
+        const loveKeywords = isHi ? ['रिश्ते', 'प्रेम', 'विवाह', 'संबंध', 'पारिवारिक', 'साथी', 'सामंजस्य'] : ['relationship', 'love', 'marriage', 'partner', 'family', 'bond', 'harmony', 'compatibility'];
+        const healthKeywords = isHi ? ['स्वास्थ्य', 'शरीर', 'योग', 'मानसिक', 'ऊर्जा', 'बीमारी', 'तंदुरुस्ती'] : ['health', 'body', 'physical', 'mental', 'vitality', 'wellness', 'energy', 'well-being'];
+        const generalKeywords = isHi ? ['दिशा', 'जीवन', 'विकास', 'परिवर्तन', 'लक्ष्य'] : ['life', 'path', 'direction', 'growth', 'journey', 'destiny'];
+
+        direction = extractBulletsForKeywords(generalKeywords, directionDefault);
+        career = extractBulletsForKeywords(careerKeywords, careerDefault);
+        love = extractBulletsForKeywords(loveKeywords, loveDefault);
+        health = extractBulletsForKeywords(healthKeywords, healthDefault);
+      }
+
+      return { direction, career, love, health };
+    };
+
+    const summary = getNonTechnicalSummary(reportText, data.name, isHindi, isMatchPlan);
+
+    let htmlBody = "";
+    if (isMatchPlan) {
+      htmlBody = `
+        <div class="first-page">
+          <div class="title" style="margin-top: 10px;">${cleanTitle}</div>
+          <div class="title-rule"></div>
+          <div class="greeting">${greetingText} ${data.name} & ${data.partnerName || 'Partner'},</div>
+          <div class="basic-details">
+            <div class="detail-row"><span class="detail-label">${isHindi ? 'आप' : 'You'}</span> <span class="detail-value">${data.name || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${isHindi ? 'साथी' : 'Partner'}</span> <span class="detail-value">${data.partnerName || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${isHindi ? 'आपकी जन्म तिथि' : 'Your DOB'}</span> <span class="detail-value">${data.dob || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${isHindi ? 'साथी की जन्म तिथि' : 'Partner DOB'}</span> <span class="detail-value">${data.partnerDob || valNotProvided}</span></div>
+            <div class="detail-row" style="grid-column: span 2;"><span class="detail-label">${labelType}</span> <span class="detail-value">${valPlan}</span></div>
+          </div>
+          
+          <div class="astro-summary-box">
+            <div class="astro-summary-title">${isHindi ? 'संबंध अनुकूलता सारांश (Non-Technical Summary)' : 'Relationship Compatibility Summary'}</div>
+            <ul class="astro-summary-list">
+              <li>
+                <div class="summary-section-title">🌟 ${isHindi ? 'साझा जीवन पथ एवं ऊर्जा' : 'Shared Path & Union'}</div>
+                <ul class="summary-bullets">
+                  ${summary.direction.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">💼 ${isHindi ? 'साझे मूल्य और लक्ष्य' : 'Shared Values & Partnership'}</div>
+                <ul class="summary-bullets">
+                  ${summary.career.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">🌱 ${isHindi ? 'भावात्मक और व्यक्तिगत सामंजस्य' : 'Emotional & Personal Harmony'}</div>
+                <ul class="summary-bullets">
+                  ${summary.love.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">🔋 ${isHindi ? 'भविष्य की ऊर्जा और स्वास्थ्य' : 'Future Vitality & Wellness'}</div>
+                <ul class="summary-bullets">
+                  ${summary.health.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+            </ul>
+          </div>
+          
+          <div class="summary-footer">
+            <p>${isHindi ? '* विस्तृत मिलान विश्लेषण एवं सुधारात्मक उपाय अगले पृष्ठ से प्रारंभ हैं।' : '* Detailed compatibility analysis and custom astro-remedies begin on the next page.'}</p>
+          </div>
+        </div>
+        <div style="page-break-before: always;"></div>
+      `;
+    } else {
+      htmlBody = `
+        <div class="first-page">
+          <div class="title" style="margin-top: 10px;">${cleanTitle}</div>
+          <div class="title-rule"></div>
+          <div class="greeting">${greetingText} ${data.name},</div>
+          <div class="basic-details">
+            <div class="detail-row"><span class="detail-label">${labelName}</span> <span class="detail-value">${data.name || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${labelDob}</span> <span class="detail-value">${data.dob || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${labelTob}</span> <span class="detail-value">${data.tob || valNotProvided}</span></div>
+            <div class="detail-row"><span class="detail-label">${labelPob}</span> <span class="detail-value">${data.birthPlace || valNotProvided}</span></div>
+            <div class="detail-row" style="grid-column: span 2;"><span class="detail-label">${labelType}</span> <span class="detail-value">${valPlan}</span></div>
+          </div>
+          
+          <div class="astro-summary-box">
+            <div class="astro-summary-title">${isHindi ? 'जीवन सारांश एवं मार्गदर्शन (Non-Technical Life Guide)' : 'Personal Life Path & Core Essence Summary'}</div>
+            <ul class="astro-summary-list">
+              <li>
+                <div class="summary-section-title">🌟 ${isHindi ? 'जीवन की दिशा और ऊर्जा' : 'Life Direction & Path'}</div>
+                <ul class="summary-bullets">
+                  ${summary.direction.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">💼 ${isHindi ? 'करियर, धन और समृद्धि' : 'Career, Wealth & Growth'}</div>
+                <ul class="summary-bullets">
+                  ${summary.career.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">🌱 ${isHindi ? 'रिश्ते और सामाजिक समन्वय' : 'Relationships & Personal Harmony'}</div>
+                <ul class="summary-bullets">
+                  ${summary.love.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+              <li>
+                <div class="summary-section-title">🔋 ${isHindi ? 'स्वास्थ्य और मानसिक ऊर्जा' : 'Vitality & Well-Being'}</div>
+                <ul class="summary-bullets">
+                  ${summary.health.map((b: string) => `<li>${b}</li>`).join('')}
+                </ul>
+              </li>
+            </ul>
+          </div>
+          
+          <div class="summary-footer">
+            <p>${isHindi ? '* विस्तृत ग्रह विश्लेषण, जीवन प्रभाव, करियर, स्वास्थ्य, एवं महादशा भविष्यफल अगले पृष्ठ से प्रारंभ है।' : '* Detailed astrological analysis, lifestyle impacts, career, relationships, and remedies begin on the next page.'}</p>
+          </div>
+        </div>
+        <div style="page-break-before: always;"></div>
+      `;
+    }
+
+    sections.forEach((section: string) => {
+      const lines = section.trim().split('\n');
+      const title = lines[0].replace(/[#*]/g, '').trim();
+      const bodyLines = lines.slice(1).map(l => l.replace(/[#*]/g, '').trim()).filter(l => l.length > 0);
+      
+      const filteredBodyLines = bodyLines.filter(l => {
+        const lower = l.toLowerCase();
+        const trimmed = l.trim();
+        if (/^-{2,}$/.test(trimmed)) return false;
+        if (/^name\s*:/i.test(trimmed) && trimmed.toLowerCase().includes((data.name || '').toLowerCase())) return false;
+        return !lower.startsWith('client name:') &&
+               !lower.startsWith('prepared for:') &&
+               !lower.startsWith('birth details:') &&
+               !lower.startsWith('date of birth:') &&
+               !lower.startsWith('time of birth:') &&
+               !lower.startsWith('place of birth:') &&
+               !lower.startsWith('report type:') &&
+               !lower.includes('peace & happiness') &&
+               !lower.includes('astrokundli') &&
+               !lower.includes('शांति एवं प्रसन्नता') &&
+               !l.toUpperCase().includes(cleanTitle.toUpperCase());
+      });
+
+      const isRepeatedTitle = title.toUpperCase().includes(cleanTitle.toUpperCase()) || cleanTitle.toUpperCase().includes(title.toUpperCase());
+      const finalTitle = isRepeatedTitle ? '' : title;
+
+      if (!finalTitle && filteredBodyLines.length === 0) return;
+
+      if (finalTitle) {
+        htmlBody += `<div class="section-title">${finalTitle}</div><div class="section-divider"></div>`;
+      }
+      if (filteredBodyLines.length > 0) {
+        htmlBody += `<div class="content">${filteredBodyLines.map(l => `<p>${l}</p>`).join('')}</div>`;
+      }
+    });
+
+    htmlBody += `
+      <div class="closing">
+        <p>${textClosing}<br><strong>AstroKundli AI</strong></p>
+      </div>
+    `;
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@300;400;500;600;700&display=swap');
+
+          *, *::before, *::after { box-sizing: border-box; }
+
+          html, body {
+            background-color: #ffffff !important;
+            color: #0f172a;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          body {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.6;
+            font-size: 16px;
+            padding: 24px 28px;
+            margin: 0;
+          }
+
+          body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 10px; right: 10px; bottom: 10px;
+            border: 2px solid;
+            border-image: linear-gradient(135deg, #d97706, #6d28d9) 1;
+            border-top: none;
+            pointer-events: none;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            z-index: 9999;
+          }
+
+          .title {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            color: #6d28d9;
+            font-size: 26px;
+            font-weight: 700;
+            margin-top: 8px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            line-height: 1.35;
+          }
+
+          .title-rule {
+            height: 1.5px;
+            background: linear-gradient(to right, #d97706, #6d28d9, transparent);
+            margin-bottom: 20px;
+            width: 60%;
+          }
+
+          .greeting {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            margin-bottom: 22px;
+            font-size: 18px;
+            font-weight: 500;
+            color: #1e293b;
+            letter-spacing: 0.3px;
+          }
+
+          .basic-details, .astro-summary-box {
+            border: 1.5px solid #8b5cf6;
+            background: #faf8fe !important;
+            padding: 18px 22px;
+            margin-bottom: 28px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.05);
+            page-break-inside: avoid;
+          }
+
+          .basic-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px 28px;
+          }
+
+          .astro-summary-box {
+            border: 1.5px solid #d97706;
+            background: #fefbf1 !important;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 4px 12px rgba(217, 119, 6, 0.05);
+          }
+
+          .astro-summary-title {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            font-weight: 700;
+            color: #b45309;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(217, 119, 6, 0.2);
+            padding-bottom: 6px;
+          }
+
+          .astro-summary-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          }
+
+          .summary-section-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #b45309;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          }
+
+          .summary-bullets {
+            list-style-type: none;
+            padding-left: 14px;
+            margin: 4px 0 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          }
+
+          .summary-bullets li {
+            position: relative;
+            font-size: 15px;
+            color: #334155;
+            line-height: 1.5;
+          }
+
+          .summary-bullets li::before {
+            content: "•";
+            position: absolute;
+            left: -12px;
+            color: #d97706;
+            font-weight: bold;
+          }
+
+          .summary-footer {
+            margin-top: 20px;
+            font-style: italic;
+            font-size: 13px;
+            color: #475569;
+          }
+
+          .detail-row { display: flex; flex-direction: column; }
+
+          .detail-label {
+            font-size: 11px;
+            color: #6d28d9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            margin-bottom: 1px;
+          }
+
+          .detail-value {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            font-weight: 600;
+            font-size: 15px;
+            color: #0f172a;
+          }
+
+          .section-title {
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            font-weight: 700;
+            font-size: 18.5px;
+            color: #6d28d9;
+            margin-top: 32px;
+            margin-bottom: 4px;
+            page-break-after: avoid;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+          }
+
+          .section-divider {
+            height: 1px;
+            background: linear-gradient(to right, #d97706, #6d28d9, transparent);
+            margin-bottom: 14px;
+            width: 100%;
+          }
+
+          .content p {
+            margin-bottom: 13px;
+            color: #1e293b;
+            text-align: justify;
+            orphans: 3;
+            widows: 3;
+          }
+
+          .content { page-break-inside: avoid; }
+
+          .closing {
+            margin-top: 44px;
+            font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif;
+            font-size: 17px;
+            page-break-inside: avoid;
+            border-top: 1.5px solid #8b5cf6;
+            padding-top: 18px;
+            color: #1e293b;
+          }
+
+          .closing strong {
+            font-style: normal;
+            font-weight: 700;
+            color: #6d28d9;
+            letter-spacing: 0.5px;
+          }
+        </style>
+      </head>
+      <body>
+        ${htmlBody}
+      </body>
+      </html>
+    `;
+
+    const puppeteer = (await import('puppeteer')).default;
+    const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+    const page = await browser.newPage();
+    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+
+    const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '80px', bottom: '52px', left: '44px', right: '44px' },
+      displayHeaderFooter: true,
+      headerTemplate: `
+        <style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          #header, #footer { padding: 0 !important; margin: 0 !important; }
+        </style>
+        <div style="
+          width: 100%;
+          padding: 0 44px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          height: 100%;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+          position: relative;
+          background: #ffffff;
+        ">
+          <div style="display:flex; align-items:center; gap:8px; font-family:'Times New Roman',serif; font-weight:bold; font-size:13px; color:#1e293b; letter-spacing:1.5px;">
+            <div style="position:relative; width:15px; height:15px; flex-shrink:0;">
+              <div style="position:absolute; inset:0; border:2px solid #8b5cf6; border-radius:50%;"></div>
+              <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:6px; height:6px; background:#d97706; border-radius:50%;"></div>
+            </div>
+            ASTROKUNDLIAI
+          </div>
+          <div style="font-family:sans-serif; font-weight:600; letter-spacing:1px; color:#b45309; font-size:9px;">
+            ${dateStr}
+          </div>
+          <div style="position:absolute; left:10px; right:10px; bottom:0; height:2px; background:linear-gradient(to right, #d97706, #6d28d9); -webkit-print-color-adjust:exact; print-color-adjust:exact;"></div>
+        </div>
+      `,
+      footerTemplate: `
+        <style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          #header, #footer { padding: 0 !important; margin: 0 !important; }
+        </style>
+        <div style="
+          width: 100%;
+          padding: 0 44px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
+          font-size: 9.5px;
+          color: #475569;
+          font-family: sans-serif;
+          letter-spacing: 0.5px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+          background: #ffffff;
+        ">
+          Page <span class="pageNumber" style="margin:0 3px;"></span> of <span class="totalPages" style="margin:0 3px;"></span> &nbsp;·&nbsp; AstroKundli - Peek Into Your Destiny
+        </div>
+      `
+    });
+    await browser.close();
+
+    return Buffer.from(pdfBuffer).toString('base64');
+  }
+
+  // 1. REGENERATE FROM SCRATCH (Saves to DB, returns base64 PDF, no automatic email sent, no refund on error!)
+  apiRouter.post("/admin/regenerate-scratch", async (req, res) => {
+    try {
+      const { orderId } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const data = snap.data();
+      console.log(`[ADMIN-REGENERATE-SCRATCH] Starting manual regeneration for: ${orderId}`);
+      
+      // Update status to processing
+      await updateDoc(reportRef, { status: 'processing', updatedAt: serverTimestamp() });
+
+      const genAI = getGemini();
+      if (!genAI) throw new Error("GEMINI_API_KEY missing");
+
+      // astronomical calculation bypass / fallback 
+      let astroData = null;
+      try {
+        const { dob, tob, geoData } = data;
+        const [year, month, day] = dob.split('-').map(Number);
+        let [timePart, ampm] = tob.split(' ');
+        let [hours, minutes] = timePart.split(':').map(Number);
+        
+        if (ampm === 'PM' && hours < 12) hours += 12;
+        if (ampm === 'AM' && hours === 12) hours = 0;
+
+        const lat = geoData?.lat || "19.07";
+        const lon = geoData?.lon || "72.87";
+        const offset = geoData?.offset || "+05:30";
+        const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+        const dateStr = `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`;
+
+        console.info(`[ADMIN-REGENERATE-SCRATCH-ASTRO] Fetching data for: ${dateStr} ${timeStr} at ${lat},${lon}`);
+        
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+
+        const encodedOffset = encodeURIComponent(offset);
+        
+        const [planetsData, housesData] = await Promise.all([
+          fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
+            .then(res => res.json()),
+          fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
+            .then(res => res.json())
+        ]).finally(() => clearTimeout(timeout));
+
+        if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
+          const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+          const results: any[] = [];
+          
+          const house1 = housesData.Payload.AllHouseData.find((h: any) => h.House1)?.House1;
+          if (house1) {
+            const longStr = house1.HouseLongitude || "";
+            const middleMatch = longStr.match(/Middle:([\d.]+)/);
+            const lagnaTotalDegrees = middleMatch ? parseFloat(middleMatch[1]) : 0;
+            const lagnaSignIdx = Math.floor(lagnaTotalDegrees / 30) % 12;
+            
+            results.push({
+              PlanetName: "Lagna",
+              SignName: house1.HouseSignName || signs[lagnaSignIdx],
+              Degree: (lagnaTotalDegrees % 30).toFixed(2),
+              House: 1
+            });
+          }
+
+          planetsData.Payload.AllPlanetData.forEach((item: any) => {
+            const planetName = Object.keys(item)[0];
+            const p = item[planetName];
+            const degree = parseFloat(p.PlanetNirayanaLongitude?.TotalDegrees || p.NirayanaDegree || "0");
+            const houseStr = p.HousePlanetOccupiesBasedOnSign || p.HousePlanetOccupiesBasedOnLongitudes || "House1";
+            const house = parseInt(houseStr.replace('House', '')) || 1;
+            const signIdx = Math.floor(degree / 30) % 12;
+
+            results.push({
+              PlanetName: planetName,
+              SignName: signs[signIdx],
+              Degree: (degree % 30).toFixed(2),
+              House: house
+            });
+          });
+          
+          astroData = results;
+        }
+      } catch (err: any) {
+        console.warn("[ADMIN-REGENERATE-SCRATCH-ASTRO] VedAstro fallback to Gemini:", err.message);
+      }
+
+      // Gemini Text Generation
+      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-3.1-pro-preview" : "gemini-3.5-flash";
+      const modelInstance = genAI.getGenerativeModel({ model: modelToUse });
+
+      const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+      const currentDateRaw = new Date();
+      const currentYear = currentDateRaw.getFullYear(); 
+      const currentDateStr = currentDateRaw.toLocaleDateString('en-GB');
+      
+      let basePrompt = "";
+      const isMatchPlan = (data.plan || "").toLowerCase().includes("compatibility") || (data.plan || "").toLowerCase().includes("match");
+      
+      if (isMatchPlan) {
+        basePrompt = `
+          ACT AS A SENIOR INDEPENDENT VEDIC ASTROLOGER SPECIALIZING IN RELATIONSHIP COMPATIBILITY (KUNDLI MILAN).
+          CURRENT DATE: ${currentDateStr} (Compatibility Analysis for ${currentYear})
+          PARTNER 1: ${data.name} (Birth details: ${data.dob} ${data.tob} at ${data.birthPlace})
+          PARTNER 2: ${data.partnerName || 'Partner'} (Birth details: ${data.partnerDob || data.dob} ${data.partnerTob || data.tob} at ${data.partnerBirthPlace || data.birthPlace})
+          REPORT TYPE: ${data.plan}
+          LANGUAGE: ${data.lang}
+
+          TASK: Generate a comprehensive, professional Kundli Compatibility Report (Gun Milan / Astakoota Analysis) for these two partners. 
+          Your report MUST contain the following sections:
+          1. **Vedic Compatibility Overview & Overall Gun Score**: A summary of compatibility and an estimated Gun score out of 36 (e.g. 24/36).
+          2. **Mental & Emotional Resonance (Manas & Gana)**: How their minds align, communication styles, and temperament compatibility.
+          3. **Physical & Attraction Dynamics (Yoni & Varna)**: Mutual attraction, compatibility in day-to-day life, and work-union energy.
+          4. **Destiny & Longevity Alignment (Bhakoot & Nadi)**: Health, lineage, long-term longevity, and any potential Dosha warnings.
+          5. **Potential Obstacles & Strengths**: Clear caution areas and key strengths of this union.
+          6. **Astro-Remedies for Relationship Harmony**: Specific remedies (such as Mantras, donation choices, or mutual actions) to resolve conflicts.
+
+          Provide detailed paragraphs for each section. If the language is Hindi, output exclusively in beautiful Devanagari script.
+        `;
+      } else if (astroData) {
+        basePrompt = `
+          ACT AS A SENIOR VEDIC ASTROLOGER.
+          CURRENT DATE: ${currentDateStr} (Analysis is for the period starting in ${currentYear})
+          CLIENT: ${data.name}
+          REPORT TYPE: ${data.plan}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          LANGUAGE: ${data.lang}
+          
+          PLANETARY POSITIONS (Vedic Nirayana):
+          ${JSON.stringify(astroData, null, 2)}
+          
+          TASK: Generate a professional, deeply accurate Vedic analysis. Use the exact degrees and houses provided. 
+          Focus on ${data.plan} aspects for the year ${currentYear} and beyond. Provide specific predictions and remedies.
+          If Lagna is not in the data, estimate it based on the birth details provided.
+        `;
+      } else {
+        basePrompt = `
+          ACT AS A SENIOR VEDIC ASTROLOGER. 
+          CURRENT DATE: ${currentDateStr} (Comprehensive Analysis for ${currentYear})
+          CLIENT: ${data.name}
+          REPORT TYPE: ${data.plan}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          LANGUAGE: ${data.lang}
+          
+          CRITICAL: EXTERNAL ASTRONOMICAL ENGINE OFFLINE. PLEASE CALCULATE/ESTIMATE THE PLANETARY POSITIONS (CALCULATION-BASED ESTIMATION) USING YOUR INTERNAL VEDIC DATABASE FOR THESE BIRTH DETAILS.
+          
+          TASK: provide an accurate analysis based on your astronomical estimations. Focus on ${data.plan} aspects for the year ${currentYear}. Provide specific predictions and remedies.
+        `;
+      }
+
+      const aiNoHumanAstrologerClaimInstruction = `
+CRITICAL FORMATTING INSTRUCTIONS:
+- You must write the report as an objective, calculated AI analysis (AstroKundli AI).
+- DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
+- At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
+\n\n`;
+
+      const languageInstruction = isHindi
+        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए — सभी ज्योतिषीय शब्द जैसे ग्रहों के नाम (सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु), भावों के नाम, योगों के नाम, अनुभाग शीर्षक, सिफारिशें और समापन वाक्य — सब कुछ पूर्ण हिंदी में। कोई भी अंग्रेजी शब्द, रोमन/लैटिन लिपि या transliteration का प्रयोग सख्त वर्जित है। सभी तकनीकी ज्योतिष पदों का शुद्ध हिंदी अनुवाद करें।\n\n`
+        : '';
+      const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
+
+      const generationPromise = modelInstance.generateContent(finalPrompt);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Gemini generation timed out")), 180000)
+      );
+
+      const result = await Promise.race([generationPromise, timeoutPromise]) as any;
+      const reportText = result.response.text();
+      if (!reportText) throw new Error("Empty report generated");
+
+      // Generate PDF
+      const pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+
+      // Save back to DB
+      await updateDoc(reportRef, {
+        reportText,
+        astroData: astroData || null,
+        status: 'completed',
+        updatedAt: serverTimestamp()
+      });
+
+      res.json({ success: true, reportText, pdfBase64 });
+    } catch (error: any) {
+      console.error("[ADMIN-REGENERATE-SCRATCH-ERR]", error);
+      // Mark as failed in DB on error but DO NOT trigger refund
+      try {
+        await updateDoc(doc(db, 'reports', req.body.orderId), { status: 'failed', updatedAt: serverTimestamp() });
+      } catch (dbErr) {
+        console.error("Marking fail status also failed:", dbErr);
+      }
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 2. GENERATE PDF FROM EXISTING DATA (Retrieves reportText from Firebase, renders PDF with Puppeteer, no refund!)
+  apiRouter.post("/admin/generate-pdf", async (req, res) => {
+    try {
+      const { orderId } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const data = snap.data();
+      if (!data.reportText) {
+        return res.status(400).json({ error: "No existing report text found in the database. Please regenerate from scratch first." });
+      }
+
+      console.log(`[ADMIN-GENERATE-PDF] Rendering PDF from existing data for: ${orderId}`);
+      const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+      
+      const pdfBase64 = await renderPdfWithPuppeteer(data, data.reportText, isHindi);
+
+      res.json({ success: true, pdfBase64 });
+    } catch (error: any) {
+      console.error("[ADMIN-GENERATE-PDF-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 3. SEND EMAIL (Accepts uploaded file base64 and filename, emails attachment directly, no refund on error!)
+  apiRouter.post("/admin/send-email", async (req, res) => {
+    try {
+      const { orderId, fileBase64, filename, customMessage } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+      if (!fileBase64 || !filename) return res.status(400).json({ error: "Uploaded report file is required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const data = snap.data();
+      if (!data.email) {
+        return res.status(400).json({ error: "Customer has no email address associated with this order" });
+      }
+
+      const resend = getResend();
+      if (!resend) throw new Error("Resend email service is not configured on this server.");
+
+      console.log(`[ADMIN-SEND-EMAIL] Sending manually uploaded file ${filename} to ${data.email} for order: ${orderId}`);
+
+      await resend.emails.send({
+        from: "AstroKundli AI <reports@astrokundliai.com>",
+        to: [data.email],
+        subject: `✨ Your Vedic Kundli Report - ${data.name}`,
+        html: `
+          <div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #d97706; max-width: 600px; margin: auto;">
+            <h2 style="color: #92400e; font-family: 'Georgia', serif;">Pranam ${data.name},</h2>
+            <p style="font-size: 15px; color: #1a0f00; line-height: 1.6;">Your customized premium AstroKundli Vedic astrological report has been dispatched by our administration support team.</p>
+            ${customMessage ? `<p style="padding: 15px; background: #fffcf4; border-left: 3px solid #b45309; font-style: italic; color: #3b1f00; font-family: 'Times New Roman', serif;">"${customMessage}"</p>` : ''}
+            <p style="font-size: 15px; color: #1a0f00; line-height: 1.6;">We have attached your premium PDF analysis report to this email. Please open the attachment to view your celestial blueprint.</p>
+            <br />
+            <p style="font-size: 14px; color: #92400e;"><strong>Peace & Happiness,</strong><br />AstroKundli AI Support Team</p>
+          </div>
+        `,
+        attachments: [
+          {
+            filename: filename,
+            content: fileBase64
+          }
+        ]
+      });
+
+      // Update report status to completed in Firebase
+      await updateDoc(reportRef, {
+        status: 'completed',
+        updatedAt: serverTimestamp()
+      });
+
+      res.json({ success: true, message: `Report successfully emailed to ${data.email}` });
+    } catch (error: any) {
+      console.error("[ADMIN-SEND-EMAIL-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/queue-report", async (req, res) => {
+    try {
+      console.log(`[QUEUE] Received request for order: ${req.body.orderId}`);
+      const { 
+        orderId, paymentId, amount, name, email, phone, dob, tob, birthPlace, lang, plan, geoData,
+        partnerName, partnerDob, partnerTob, partnerBirthPlace, couponCode 
+      } = req.body;
+      if (!orderId || !name || !email) {
+        console.warn("[QUEUE] Validation failed: Missing orderId, name, or email.");
+        return res.status(400).json({ error: "Missing required fields (orderId, name, email)." });
+      }
+
+      console.log(`[QUEUE] Saving metadata to Firestore for: ${orderId}`);
+      const reportRef = doc(db, 'reports', orderId);
+      
+      // Store amount directly in Rupees
+      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+
+      const reportData = {
+        orderId, paymentId, amount: parsedAmount, name, email, phone, dob, tob, birthPlace, lang, plan, geoData: geoData || null,
+        partnerName: partnerName || null,
+        partnerDob: partnerDob || null,
+        partnerTob: partnerTob || null,
+        partnerBirthPlace: partnerBirthPlace || null,
+        couponCode: couponCode || null,
+        status: req.body.status || 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      };
+      
+      try {
+        await setDoc(reportRef, reportData);
+        console.log(`[QUEUE] Firestore save successful for: ${orderId}`);
+      } catch (dbErr: any) {
+        console.error(`[QUEUE-DB-ERROR] Failed to save to Firestore for ${orderId}:`, dbErr);
+        throw new Error(`Database Error: ${dbErr.message}`);
+      }
+
+      // Mark the coupon as redeemed if applicable
+      if (couponCode) {
+        try {
+          const couponRef = doc(db, 'coupons', couponCode.toUpperCase().trim());
+          const couponSnap = await getDoc(couponRef);
+          if (couponSnap.exists() && !couponSnap.data().used) {
+            await updateDoc(couponRef, {
+              used: true,
+              usedByEmail: email,
+              usedAt: serverTimestamp()
+            });
+            console.log(`[QUEUE] Coupon code ${couponCode} successfully marked as used for ${email}`);
+          }
+        } catch (couponErr) {
+          console.error("[QUEUE-COUPON-USE-ERR]", couponErr);
+        }
+      }
+
+      // Respond immediately to UI
+      res.json({ success: true, message: "Report queued for background generation." });
+
+      // Create Cloud Task for reliable processing
+      if (req.body.status !== 'completed') {
+        const isTestOrder = orderId.startsWith('TEST-');
+        
+        try {
+          let taskName = null;
+          
+          if (!isTestOrder) {
+            console.log(`[QUEUE] Initiating task creation for: ${orderId}`);
+            // Send all birth details to worker
+            taskName = await createCloudTask(orderId, { ...req.body });
+          } else {
+            console.log(`[QUEUE] Test order detected, bypassing Cloud Tasks for: ${orderId}`);
+          }
+
+          if (!taskName) {
+            // Fallback for local dev, test orders, or missing config
+            console.log(`[TASKS] No task created, falling back to local background processing for: ${orderId}`);
+            processReportInBackground(orderId, { ...req.body }, true).catch(err => {
+              console.error(`[BACKGROUND-FALLBACK] Final failure for ${orderId}:`, err);
+            });
+          } else {
+            console.log(`[TASKS] Task created successfully: ${taskName}`);
+          }
+        } catch (taskErr: any) {
+          if (taskErr.message?.includes('PERMISSION_DENIED')) {
+            console.warn(`[TASKS-WARN] IAM Permission Denied for Cloud Tasks. Falling back to local processing for ${orderId}.`);
+          } else {
+            console.error(`[TASKS-ERROR] Failed to create task for ${orderId}:`, taskErr);
+          }
+          
+          // Fallback
+          console.log(`[QUEUE] Falling back to local background processing for: ${orderId}`);
+          processReportInBackground(orderId, { ...req.body }, true).catch(err => {
+            console.error(`[BACKGROUND-LOCAL] Final failure for ${orderId}:`, err);
+          });
+        }
+      }
+    } catch (error: any) {
+      console.error(`[QUEUE-CRITICAL] Error in /queue-report for ${req.body.orderId || 'unknown'}:`, error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message, stack: process.env.NODE_ENV === 'development' ? error.stack : undefined });
+      }
+    }
+  });
+
+  // Dedicated Worker Endpoint for Cloud Tasks
+  apiRouter.post("/worker/process-report", async (req, res) => {
+    const { reportId, data } = req.body;
+    const taskSecret = req.headers['x-task-secret'];
+    const expectedSecret = process.env.TASK_SECRET || 'dev-secret';
+    
+    // Cloud Tasks headers for retries
+    const retryCount = parseInt(req.headers['x-cloudtasks-taskretrycount'] as string || '0');
+    const maxRetries = 3;
+
+    if (taskSecret !== expectedSecret) {
+      console.warn("[WORKER] Unauthorized task attempt from:", req.ip);
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    if (!reportId || !data) {
+      return res.status(400).json({ error: "Invalid payload" });
+    }
+
+    try {
+      console.log(`[WORKER] Start processing ${reportId} (Attempt ${retryCount + 1})`);
+      await processReportInBackground(reportId, data);
+      console.log(`[WORKER] Successfully processed ${reportId}`);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error(`[WORKER-ERROR] Report failed for ${reportId} (Attempt ${retryCount + 1}):`, error);
+      
+      // If we've reached the maximum retries, handle refund
+      if (retryCount >= maxRetries) {
+        console.error(`[WORKER-CRITICAL] Max retries reached for ${reportId}. Initiating refund flow.`);
+        try {
+          await handleTaskFailureAndRefund(reportId, data, error.message);
+          console.log(`[WORKER] Refund flow completed for ${reportId}`);
+        } catch (refundErr: any) {
+          console.error(`[WORKER-REFUND-ERROR] Failed to process refund for ${reportId}:`, refundErr);
+        }
+        // Return 200 so Cloud Tasks stops retrying after we've handled the "final" failure
+        return res.json({ success: false, message: "Max retries reached, refund initiated.", error: error.message });
+      }
+
+      // Return 500 to trigger Cloud Task retry
+      res.status(500).json({ 
+        error: error.message, 
+        attempt: retryCount + 1,
+        reportId 
+      });
+    }
+  });
+
+  async function handleTaskFailureAndRefund(reportId: string, data: any, errorMessage: string) {
+    const reportRef = doc(db, 'reports', reportId);
+    const reportSnap = await getDoc(reportRef);
+    const reportData = reportSnap.data();
+    
+    const paymentId = reportData?.paymentId || data.paymentId;
+    const amount = reportData?.amount !== undefined ? reportData.amount : data.amount;
+    const email = reportData?.email || data.email;
+    const name = reportData?.name || data.name;
+
+    const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+    const isFreePlan = parsedAmount === 0 || paymentId?.startsWith('free_') || reportData?.plan?.toLowerCase().includes('basic') || data?.plan?.toLowerCase().includes('basic');
+
+    console.log(`[REFUND] Processing for Order: ${reportId}, Payment: ${paymentId}, Database Amount: ${amount}, isFreePlan: ${isFreePlan}`);
+
+    let refundStatus = isFreePlan ? "N/A - Free Plan" : "Not attempted - no payment ID";
+    let refundId = null;
+
+    if (!isFreePlan && paymentId && key_id && key_secret) {
+      try {
+        const razorpay = new Razorpay({ key_id, key_secret });
+        // Razorpay expects refund amount in paise. Since we store everything in Rupees, always multiply by 100.
+        let refundAmountInPaise = 0;
+        if (typeof amount === 'number') {
+          refundAmountInPaise = Math.round(amount * 100);
+        } else if (typeof amount === 'string') {
+          const parsed = parseFloat(amount);
+          if (!isNaN(parsed)) {
+            refundAmountInPaise = Math.round(parsed * 100);
+          }
+        }
+        
+        console.log(`[REFUND] Attempting Razorpay refund of ${refundAmountInPaise} paise for payment ${paymentId}`);
+        const refundResponse = await razorpay.payments.refund(paymentId, {
+          amount: refundAmountInPaise, // Full refund in paise
+          notes: { reason: "Automated refund due to report generation failure", orderId: reportId }
+        });
+        refundId = refundResponse.id;
+        refundStatus = "Refund Successful";
+        console.log(`[REFUND] Success for ${reportId}: ${refundId}`);
+      } catch (err: any) {
+        refundStatus = `Refund Failed: ${err.message}`;
+        console.error(`[REFUND] Razorpay Error:`, err);
+      }
+    }
+
+    // Update Status in DB
+    await updateDoc(reportRef, { 
+      status: (!isFreePlan && refundStatus.includes('Successful')) ? 'refunded' : 'failed', 
+      refundId, 
+      refundStatus,
+      refundAmount: (!isFreePlan && refundStatus.includes('Successful')) ? parsedAmount : null,
+      lastError: errorMessage,
+      updatedAt: serverTimestamp() 
+    });
+
+    // Send generic professional email to customer notifying the failure (without technical details)
+    const resend = getResend();
+    if (resend && email) {
+      try {
+        const isHindi = ['hi', 'hindi'].includes((reportData?.lang || data.lang || '').toLowerCase());
+        const emailSubject = isHindi
+          ? (isFreePlan 
+              ? `⚠️ आपकी कुंडली रिपोर्ट के संबंध में महत्वपूर्ण सूचना - ${name}` 
+              : `⚠️ आपके रिफंड और रिपोर्ट के संबंध में महत्वपूर्ण सूचना - ${name}`)
+          : (isFreePlan
+              ? `⚠️ Important Update regarding your Kundli Report - ${name}`
+              : `⚠️ Important Update regarding your Refund & Report - ${name}`);
+
+        const customerHtml = isHindi
+          ? `<div style="font-family: serif; padding: 40px; background: #fffaf0; border: 1px solid #f59e0b; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
+               <h1 style="color: #92400e; font-size: 22px; margin-bottom: 20px;">प्रणाम ${name} 🙏</h1>
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">हम आपको सूचित करने के लिए लिख रहे हैं कि आपकी प्रीमियम वैदिक कुंडली रिपोर्ट (ऑर्डर आईडी: <strong>${reportId}</strong>) तैयार करते समय हमें एक अप्रत्याशित तकनीकी रुकावट का सामना करना पड़ा।</p>
+               
+               ${isFreePlan ? `
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">इस रुकावट के लिए हम ईमानदारी से क्षमा चाहते हैं। हमारी तकनीकी टीम इस समस्या के समाधान पर सक्रिय रूप से कार्य कर रही है। हम आपसे कुछ समय बाद पुनः प्रयास करने का अनुरोध करते हैं।</p>
+               ` : `
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">चूंकि आपकी संतुष्टि हमारी सर्वोच्च प्राथमिकता है, हमने स्वचालित रूप से आपके भुगतान का पूरा रिफंड शुरू कर दिया है। आपको कोई अतिरिक्त कार्रवाई करने की आवश्यकता नहीं है। रिफंड की गई राशि 2-3 व्यावसायिक दिनों के भीतर आपके बैंक खाते में आ जाएगी।</p>
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">इस असुविधा के लिए हमें गहरा खेद है। हम आपसे अनुरोध करते हैं कि सितारों के अनुकूल होने पर आप पुनः प्रयास करें।</p>
+               `}
+               
+               <p style="font-size: 14px; color: #78350f; margin-top: 30px; line-height: 1.5;">सादर,<br><strong>एस्ट्रोकुंडली AI टीम</strong></p>
+             </div>`
+          : `<div style="font-family: serif; padding: 40px; background: #fffaf0; border: 1px solid #f59e0b; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
+               <h1 style="color: #92400e; font-size: 22px; margin-bottom: 20px;">Pranam ${name} 🙏</h1>
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">We are writing to inform you that we encountered an unexpected technical interruption while generating your premium Vedic Kundli report (Order ID: <strong>${reportId}</strong>).</p>
+               
+               ${isFreePlan ? `
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">We sincerely apologize for this interruption. Our engineering team has been notified and is actively resolving the issue. We would like to warmly invite you to try generating your free report again in a short while.</p>
+               ` : `
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">Because your satisfaction is our highest priority, we have automatically initiated a full refund of your payment. No action is required on your part. The refunded amount should reflect in your bank account within 2-3 business days.</p>
+               <p style="font-size: 15px; line-height: 1.6; margin-bottom: 15px;">We apologize for the inconvenience and invite you to try generating your report again soon.</p>
+               `}
+               
+               <p style="font-size: 14px; color: #78350f; margin-top: 30px; line-height: 1.5;">Warm regards,<br><strong>AstroKundli AI Team</strong></p>
+             </div>`;
+
+        await resend.emails.send({
+          from: "AstroKundli AI <reports@astrokundliai.com>",
+          to: [email],
+          subject: emailSubject,
+          html: customerHtml
+        });
+        console.log(`[REFUND] Generic notification email sent to customer ${email}`);
+      } catch (custEmailErr: any) {
+        console.error(`[REFUND] Failed to send customer failure email:`, custEmailErr);
+      }
+    }
+
+    // Alert Admin
+    if (resend) {
+      const adminSubject = isFreePlan 
+        ? `🚨 FAILED (FREE PLAN): Order ${reportId}`
+        : `🚨 FAILED & REFUNDED: Order ${reportId}`;
+
+      await resend.emails.send({
+        from: "AstroKundli System <alerts@astrokundliai.com>",
+        to: ["ayush.mawandia90@gmail.com"], // Admin
+        subject: adminSubject,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #fee2e2; border-radius: 8px;">
+            <h2 style="color: #991b1b;">Report Generation Failure</h2>
+            <p><strong>Order ID:</strong> ${reportId}</p>
+            <p><strong>Customer:</strong> ${name} (${email})</p>
+            <p><strong>Payment ID:</strong> ${paymentId || "N/A"}</p>
+            <p><strong>Refund Status:</strong> ${refundStatus}</p>
+            <p><strong>Refund ID:</strong> ${refundId || "N/A"}</p>
+            <hr />
+            <p><strong>Error Message:</strong></p>
+            <pre style="background: #f8fafc; padding: 10px; border-radius: 4px;">${errorMessage}</pre>
+          </div>
+        `
+      });
+    }
+  }
+
+  async function processReportInBackground(reportId: string, data: any, shouldRefundOnFailure = false) {
+    try {
+      console.log(`[BACKGROUND] Processing ${reportId} for ${data.name}...`);
+      await updateDoc(doc(db, 'reports', reportId), { status: 'processing', updatedAt: serverTimestamp() });
+
+      const genAI = getGemini();
+      const resend = getResend();
+      if (!genAI) throw new Error("GEMINI_API_KEY missing");
+
+      // 1. Backend Astronomical Calculation (VedAstro API)
+      let astroData = null;
+      let astroError = null;
+      try {
+        const { dob, tob, geoData } = data;
+        const [year, month, day] = dob.split('-').map(Number);
+        let [timePart, ampm] = tob.split(' ');
+        let [hours, minutes] = timePart.split(':').map(Number);
+        
+        if (ampm === 'PM' && hours < 12) hours += 12;
+        if (ampm === 'AM' && hours === 12) hours = 0;
+
+        const lat = geoData?.lat || "19.07";
+        const lon = geoData?.lon || "72.87";
+        const offset = geoData?.offset || "+05:30";
+        const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+        const dateStr = `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`;
+
+        console.info(`[BACKGROUND-ASTRO] Fetching data for: ${dateStr} ${timeStr} at ${lat},${lon}`);
+        
+        // Use AbortController for timeout
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000); // Increased timeout for dual fetches
+
+        const encodedOffset = encodeURIComponent(offset);
+        
+        // Fetch AllPlanetData and AllHouseData in parallel
+        const [planetsData, housesData] = await Promise.all([
+          fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
+            .then(res => res.json()),
+          fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
+            .then(res => res.json())
+        ]).finally(() => clearTimeout(timeout));
+
+        if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
+          const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+          const results: any[] = [];
+          
+          // 1. Extract Lagna from House 1
+          const house1 = housesData.Payload.AllHouseData.find((h: any) => h.House1)?.House1;
+          if (house1) {
+            const longStr = house1.HouseLongitude || "";
+            const middleMatch = longStr.match(/Middle:([\d.]+)/);
+            const lagnaTotalDegrees = middleMatch ? parseFloat(middleMatch[1]) : 0;
+            const lagnaSignIdx = Math.floor(lagnaTotalDegrees / 30) % 12;
+            
+            results.push({
+              PlanetName: "Lagna",
+              SignName: house1.HouseSignName || signs[lagnaSignIdx],
+              Degree: (lagnaTotalDegrees % 30).toFixed(2),
+              House: 1
+            });
+          }
+
+          // 2. Extract Planets
+          planetsData.Payload.AllPlanetData.forEach((item: any) => {
+            const planetName = Object.keys(item)[0];
+            const p = item[planetName];
+            const degree = parseFloat(p.PlanetNirayanaLongitude?.TotalDegrees || p.NirayanaDegree || "0");
+            const houseStr = p.HousePlanetOccupiesBasedOnSign || p.HousePlanetOccupiesBasedOnLongitudes || "House1";
+            const house = parseInt(houseStr.replace('House', '')) || 1;
+            const signIdx = Math.floor(degree / 30) % 12;
+
+            results.push({
+              PlanetName: planetName,
+              SignName: signs[signIdx],
+              Degree: (degree % 30).toFixed(2),
+              House: house
+            });
+          });
+          
+          astroData = results;
+          console.info(`[BACKGROUND-ASTRO] Hybrid calculation complete: ${results.length} entities (including Lagna).`);
+        } else {
+          console.warn("[BACKGROUND-ASTRO] Hybrid API response issue.", { 
+            planets: planetsData?.Status, 
+            houses: housesData?.Status 
+          });
+          throw new Error("VedAstro Hybrid APIs failed or returned unexpected structure");
+        }
+      } catch (err: any) {
+        astroError = err.message;
+        console.warn("[BACKGROUND-ASTRO] Falling back to Gemini for astronomical estimation due to:", err.message);
+      }
+
+      // 2. Report Generation with Gemini
+      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-3.1-pro-preview" : "gemini-3.5-flash";
+      const modelInstance = genAI.getGenerativeModel({ model: modelToUse });
+
+      const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+      const currentDateRaw = new Date();
+      const currentYear = currentDateRaw.getFullYear(); 
+      const currentDateStr = currentDateRaw.toLocaleDateString('en-GB');
+      
+      let basePrompt = "";
+      const isMatchPlan = (data.plan || "").toLowerCase().includes("compatibility") || (data.plan || "").toLowerCase().includes("match");
+      
+      if (isMatchPlan) {
+        basePrompt = `
+          ACT AS A SENIOR INDEPENDENT VEDIC ASTROLOGER SPECIALIZING IN RELATIONSHIP COMPATIBILITY (KUNDLI MILAN).
+          CURRENT DATE: ${currentDateStr} (Compatibility Analysis for ${currentYear})
+          PARTNER 1: ${data.name} (Birth details: ${data.dob} ${data.tob} at ${data.birthPlace})
+          PARTNER 2: ${data.partnerName || 'Partner'} (Birth details: ${data.partnerDob || data.dob} ${data.partnerTob || data.tob} at ${data.partnerBirthPlace || data.birthPlace})
+          REPORT TYPE: ${data.plan}
+          LANGUAGE: ${data.lang}
+
+          TASK: Generate a comprehensive, professional Kundli Compatibility Report (Gun Milan / Astakoota Analysis) for these two partners. 
+          Your report MUST contain the following sections:
+          1. **Vedic Compatibility Overview & Overall Gun Score**: A summary of compatibility and an estimated Gun score out of 36 (e.g. 24/36).
+          2. **Mental & Emotional Resonance (Manas & Gana)**: How their minds align, communication styles, and temperament compatibility.
+          3. **Physical & Attraction Dynamics (Yoni & Varna)**: Mutual attraction, compatibility in day-to-day life, and work-union energy.
+          4. **Destiny & Longevity Alignment (Bhakoot & Nadi)**: Health, lineage, long-term longevity, and any potential Dosha warnings.
+          5. **Potential Obstacles & Strengths**: Clear caution areas and key strengths of this union.
+          6. **Astro-Remedies for Relationship Harmony**: Specific remedies (such as Mantras, donation choices, or mutual actions) to resolve conflicts.
+
+          Provide detailed paragraphs for each section. If the language is Hindi, output exclusively in beautiful Devanagari script.
+        `;
+      } else if (astroData) {
+        basePrompt = `
+          ACT AS A SENIOR VEDIC ASTROLOGER.
+          CURRENT DATE: ${currentDateStr} (Analysis is for the period starting in ${currentYear})
+          CLIENT: ${data.name}
+          REPORT TYPE: ${data.plan}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          LANGUAGE: ${data.lang}
+          
+          PLANETARY POSITIONS (Vedic Nirayana):
+          ${JSON.stringify(astroData, null, 2)}
+          
+          TASK: Generate a professional, deeply accurate Vedic analysis. Use the exact degrees and houses provided. 
+          Focus on ${data.plan} aspects for the year ${currentYear} and beyond. Provide specific predictions and remedies.
+          If Lagna is not in the data, estimate it based on the birth details provided.
+        `;
+      } else {
+        basePrompt = `
+          ACT AS A SENIOR VEDIC ASTROLOGER. 
+          CURRENT DATE: ${currentDateStr} (Comprehensive Analysis for ${currentYear})
+          CLIENT: ${data.name}
+          REPORT TYPE: ${data.plan}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          LANGUAGE: ${data.lang}
+          
+          CRITICAL: EXTERNAL ASTRONOMICAL ENGINE OFFLINE. PLEASE CALCULATE/ESTIMATE THE PLANETARY POSITIONS (CALCULATION-BASED ESTIMATION) USING YOUR INTERNAL VEDIC DATABASE FOR THESE BIRTH DETAILS.
+          
+          TASK: provide an accurate analysis based on your astronomical estimations. Focus on ${data.plan} aspects for the year ${currentYear}. Provide specific predictions and remedies.
+        `;
+      }
+
+      const aiNoHumanAstrologerClaimInstruction = `
+CRITICAL FORMATTING INSTRUCTIONS:
+- You must write the report as an objective, calculated AI analysis (AstroKundli AI).
+- DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
+- At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
+\n\n`;
+
+      const languageInstruction = isHindi
+        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए — सभी ज्योतिषीय शब्द जैसे ग्रहों के नाम (सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु), भावों के नाम, योगों के नाम, अनुभाग शीर्षक, सिफारिशें और समापन वाक्य — सब कुछ पूर्ण हिंदी में। कोई भी अंग्रेजी शब्द, रोमन/लैटिन लिपि या transliteration का प्रयोग सख्त वर्जित है। सभी तकनीकी ज्योतिष पदों का शुद्ध हिंदी अनुवाद करें।\n\n`
+        : '';
+      const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
+
+      // Add timeout to Gemini generation
+      const generationPromise = modelInstance.generateContent(finalPrompt);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Gemini generation timed out")), 180000) // 3 mins timeout
+      );
+
+      const result = await Promise.race([generationPromise, timeoutPromise]) as any;
+      const reportText = result.response.text();
+
+      if (!reportText) throw new Error("Empty report generated");
+
+      // 3. PDF Generation (Puppeteer Helper)
+      if (astroData) {
+        data.astroData = astroData;
+      }
+      const pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+
+      // 4. Update DB
+      await updateDoc(doc(db, 'reports', reportId), {
+        reportText,
+        astroData: astroData || null,
+        status: 'completed',
+        updatedAt: serverTimestamp()
+      });
+
+      // 5. Coupon Auto-Generation & Email Dispatch
+      if (resend && data.email) {
+        let voucherCode = "";
+        try {
+          voucherCode = "AK-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+          await setDoc(doc(db, 'coupons', voucherCode), {
+            code: voucherCode,
+            discount: 100,
+            used: false,
+            usedByEmail: null,
+            createdByEmail: data.email,
+            createdAt: serverTimestamp()
+          });
+          console.log(`[BACKGROUND] Generated and saved unique voucher ${voucherCode} for ${data.email}`);
+        } catch (voucherErr: any) {
+          console.error("[BACKGROUND-VOUCHER-ERR] Failed to create coupon code:", voucherErr);
+        }
+
+        const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+        const emailSubject = isHindi 
+          ? `✨ आपकी दिव्य कुंडली रिपोर्ट - ${data.name}`
+          : `✨ Your Celestial Kundli Report - ${data.name}`;
+
+        const emailHtml = isHindi 
+          ? `<div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #b45309; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
+               <h1 style="color: #92400e; font-size: 24px; margin-bottom: 20px;">प्रणाम ${data.name} 🙏</h1>
+               <p style="font-size: 16px; line-height: 1.6; margin-bottom: 20px;">आपकी प्रीमियम वैदिक कुंडली रिपोर्ट तैयार है और इस ईमेल में पीडीएफ (PDF) अटैमेंट के रूप में संलग्न है।</p>
+               
+               <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
+                 <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ आपकी प्रतिक्रिया हमारे लिए मूल्यवान है!</h3>
+                 <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">क्या हमारे वैदिक ज्योतिष गणित और व्यापक स्पष्टीकरणों ने आपका सही मार्गदर्शन किया? अपनी प्रतिक्रिया और अनुभव हमारे साथ साझा करें। नीचे दिए गए लिंक पर क्लिक करें और अपनी ऑर्डर आईडी <strong>${reportId}</strong> का उपयोग कर सत्यापित समीक्षा दर्ज करें।</p>
+                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">समीक्षा सबमिट करें</a>
+               </div>
+
+               ${voucherCode ? `
+               <div style="margin: 30px 0; padding: 25px; background: #fff; border: 2px dashed #d97706; border-radius: 12px; text-align: center;">
+                 <h2 style="color: #d97706; margin-top: 0; font-size: 18px;">🎁 आपके लिए एक उपहार: ₹100 का डिस्काउंट वाउचर!</h2>
+                 <p style="font-size: 14px; margin-bottom: 15px; color: #4b5563;">हमारे प्लेटफॉर्म पर विश्वास करने के लिए धन्यवाद। आप इस वाउचर का उपयोग अपनी अगली रिपोर्ट पर ₹100 की छूट पाने के लिए कर सकते हैं (अपने परिवार, दोस्तों या किसी अन्य ज्योतिषीय प्लान के लिए)।</p>
+                 <div style="font-family: monospace; font-size: 24px; font-weight: bold; background: #fef3c7; color: #92400e; padding: 12px 20px; display: inline-block; border-radius: 8px; letter-spacing: 2px; border: 1px solid #fcd34d;">${voucherCode}</div>
+                 <p style="font-size: 11px; color: #78350f; margin-top: 10px;">* यह कूपन कोड केवल एक बार इस्तेमाल किया जा सकता है।</p>
+               </div>
+               ` : ''}
+               
+               <p style="font-size: 14px; color: #78350f; margin-top: 30px;">शुभकामनाएँ,<br><strong>एस्ट्रोकुंडली AI टीम</strong></p>
+             </div>`
+          : `<div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #b45309; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
+               <h1 style="color: #92400e; font-size: 24px; margin-bottom: 20px;">Pranam ${data.name} 🙏</h1>
+               <p style="font-size: 16px; line-height: 1.6; margin-bottom: 20px;">Your premium Vedic Kundli report has been successfully prepared by our Neural Engine. It is attached to this email as a PDF document.</p>
+               
+               <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
+                 <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ We Value Your Feedback!</h3>
+                 <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">Did our Vedic calculations and neural explanations guide you well? We'd love to hear your experiences. Click below to submit a verified purchase review using your ID: <strong>${reportId}</strong>.</p>
+                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">Submit Verified Review</a>
+               </div>
+
+               ${voucherCode ? `
+               <div style="margin: 30px 0; padding: 25px; background: #fff; border: 2px dashed #d97706; border-radius: 12px; text-align: center;">
+                 <h2 style="color: #d97706; margin-top: 0; font-size: 18px;">🎁 A Gift for You: ₹100 Discount Voucher!</h2>
+                 <p style="font-size: 14px; margin-bottom: 15px; color: #4b5563;">Thank you for trusting AstroKundli AI. You can use this coupon to get an instant ₹100 discount on your next report (for friends, family, or other cosmic plans).</p>
+                 <div style="font-family: monospace; font-size: 24px; font-weight: bold; background: #fef3c7; color: #92400e; padding: 12px 20px; display: inline-block; border-radius: 8px; letter-spacing: 2px; border: 1px solid #fcd34d;">${voucherCode}</div>
+                 <p style="font-size: 11px; color: #78350f; margin-top: 10px;">* This coupon can be redeemed exactly once on checkout.</p>
+               </div>
+               ` : ''}
+               
+               <p style="font-size: 14px; color: #78350f; margin-top: 30px;">Peace & Happiness,<br><strong>AstroKundli AI Team</strong></p>
+             </div>`;
+
+        await resend.emails.send({
+          from: "AstroKundli AI <reports@astrokundliai.com>",
+          to: [data.email],
+          subject: emailSubject,
+          html: emailHtml,
+          attachments: [{ filename: `${data.name}_Report.pdf`, content: Buffer.from(pdfBase64, 'base64') }]
+        });
+        console.log(`[BACKGROUND] Email sent to ${data.email}`);
+      }
+
+    } catch (error: any) {
+      console.error(`[BACKGROUND] Failed for ${reportId}:`, error.message);
+      if (shouldRefundOnFailure) {
+        await handleTaskFailureAndRefund(reportId, data, error.message).catch(refundErr => {
+          console.error(`[BACKGROUND-REFUND-ERROR] for ${reportId}:`, refundErr);
+        });
+      }
+      throw error;
+    }
+  }
+
+  apiRouter.post("/dispatch-report", async (req, res) => {
+    try {
+      const { email, report, name, attachment } = req.body;
+      const resend = getResend();
+      if (!resend) throw new Error("Resend not configured");
+      const emailOptions: any = {
+        from: "AstroKundli AI <reports@astrokundliai.com>",
+        to: [email],
+        subject: `✨ Your Celestial Kundli Report - ${name}`,
+        html: `<div style="font-family: serif; padding: 40px; background: #fffbeb;"><h1>Pranam ${name}</h1><p>Your Vedic report is ready and attached below.</p></div>`
+      };
+      if (attachment) {
+        emailOptions.attachments = [{ filename: `${name}_Report.pdf`, content: Buffer.from(attachment.includes(',') ? attachment.split(',')[1] : attachment, 'base64') }];
+      }
+      await resend.emails.send(emailOptions);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  apiRouter.get("/config/maps", (req, res) => res.json({ apiKey: process.env.VITE_GOOGLE_PLACES_API_KEY || '' }));
+  apiRouter.post("/contact-support", async (req, res) => {
+    try {
+      const { name, contact, message, orderId } = req.body;
+      
+      const transporter = getTransporter();
+      if (transporter) {
+        // Use Gmail SMTP if configured
+        await transporter.sendMail({
+          from: `"AstroKundli Support" <${process.env.SMTP_USER}>`,
+          to: "monikajhnjhnwl@gmail.com",
+          subject: `Support Request from ${name}`,
+          html: `<p><strong>Name:</strong> ${name}</p><p><strong>Contact:</strong> ${contact}</p><p><strong>Order:</strong> ${orderId}</p><p>${message}</p>`
+        });
+        console.log("[CONTACT] Support email sent via Gmail SMTP");
+      } else {
+        // Fallback to Resend if SMTP not configured
+        const resend = getResend();
+        if (!resend) throw new Error("Email service (SMTP/Resend) not configured");
+        await resend.emails.send({
+          from: "AstroKundli Support <reports@astrokundliai.com>",
+          to: ["monikajhnjhnwl@gmail.com"],
+          subject: `Support Request from ${name}`,
+          html: `<p><strong>Name:</strong> ${name}</p><p><strong>Contact:</strong> ${contact}</p><p><strong>Order:</strong> ${orderId}</p><p>${message}</p>`
+        });
+        console.log("[CONTACT] Support email sent via Resend");
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("[CONTACT-ERR]", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  apiRouter.post("/validate-coupon", async (req, res) => {
+    try {
+      const { code } = req.body;
+      if (!code) {
+        return res.status(400).json({ error: "Coupon code is required." });
+      }
+
+      const codeUpper = code.toUpperCase().trim();
+      const couponRef = doc(db, 'coupons', codeUpper);
+      const snap = await getDoc(couponRef);
+
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Coupon code not found." });
+      }
+
+      const data = snap.data();
+      if (data.used) {
+        return res.status(400).json({ error: "This coupon has already been used." });
+      }
+
+      res.json({ success: true, code: data.code, discount: data.discount || 100 });
+    } catch (error: any) {
+      console.error("[VALIDATE-COUPON-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.get("/testimonials", async (req, res) => {
+    try {
+      const feedbackCol = collection(db, 'feedback');
+      const snap = await getDocs(feedbackCol);
+      const list: any[] = [];
+      snap.forEach(docSnap => {
+        const item = docSnap.data();
+        if (item && item.rating >= 4) {
+          list.push({ id: docSnap.id, ...item });
+        }
+      });
+      list.sort((a, b) => {
+        const timeA = a.createdAt?.seconds || 0;
+        const timeB = b.createdAt?.seconds || 0;
+        return timeB - timeA;
+      });
+      const defaults = [
+        { id: 'f0', name: "Vikram & Neha", rating: 5, comment: "Did not expect this level of accuracy. We are married for 8 years now, and can completely relate to 90% of things said in our report. Honestly I never believed in such things and only tried it out because of my wife, but I must confess this was super realistic." },
+        { id: 'f1', name: "Aarav Sharma", rating: 5, comment: "Incredible accuracy. The Yearly Mood 2026 forecast perfectly matched several major events in my life. The translation in Hindi is super helpful." },
+        { id: 'f2', name: "Priya Patel", rating: 5, comment: "I purchased the Career Zenith plan. The layout is beautiful, easy to download, and the insights on my core strengths was spot-on. Highly recommended!" },
+        { id: 'f3', name: "Rahul Verma", rating: 4, comment: "Very detailed Kundli analysis. The integration of high-precision calculations with AI-guided explanation is simply stunning." },
+        { id: 'f5', name: "Anonymous", rating: 5, comment: "Extremely fast delivery. Got my basic PDF report in just under two minutes. The remedies are highly sensible and practical." }
+      ];
+      // Combining user generated feedback from firestore on top, followed by premium defaults
+      res.json([...list, ...defaults]);
+    } catch (err: any) {
+      console.error("[GET-TESTIMONIALS-ERR]", err);
+      res.json([
+        { id: 'f0', name: "Vikram & Neha", rating: 5, comment: "Did not expect this level of accuracy. We are married for 8 years now, and can completely relate to 90% of things said in our report. Honestly I never believed in such things and only tried it out because of my wife, but I must confess this was super realistic." },
+        { id: 'f1', name: "Aarav Sharma", rating: 5, comment: "Incredible accuracy. The Yearly Mood 2026 forecast perfectly matched several major events in my life. The translation in Hindi is super helpful." },
+        { id: 'f2', name: "Priya Patel", rating: 5, comment: "I purchased the Career Zenith plan. The layout is beautiful, easy to download, and the insights on my core strengths was spot-on. Highly recommended!" },
+        { id: 'f3', name: "Rahul Verma", rating: 4, comment: "Very detailed Kundli analysis. The integration of high-precision calculations with AI-guided explanation is simply stunning." },
+        { id: 'f5', name: "Anonymous", rating: 5, comment: "Extremely fast delivery. Got my basic PDF report in just under two minutes. The remedies are highly sensible and practical." }
+      ]);
+    }
+  });
+
+  apiRouter.post("/feedback", async (req, res) => {
+    try {
+      const { name, rating, comment, orderId, isAnonymous } = req.body;
+      if (!rating || !comment) {
+        return res.status(400).json({ error: "Rating and comment are required." });
+      }
+
+      if (!orderId) {
+        return res.status(400).json({ error: "Order ID (e.g., AK-XXXXXXXX or FREE-XXXXXX) is required to submit a verified review." });
+      }
+
+      // Verify purchase
+      const cleanOrderId = orderId.toUpperCase().trim();
+      const reportRef = doc(db, 'reports', cleanOrderId);
+      const reportSnap = await getDoc(reportRef);
+
+      if (!reportSnap.exists()) {
+        return res.status(404).json({ error: `Order ID "${cleanOrderId}" could not be found. Only customers with verified reports can submit testimonials.` });
+      }
+
+      const reportData = reportSnap.data();
+      if (reportData.status === 'failed') {
+        return res.status(400).json({ error: "The order associated with this ID has failed. Only verified orders can submit testimonials." });
+      }
+
+      const ratingNum = parseInt(rating);
+      if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+        return res.status(400).json({ error: "Rating must be between 1 and 5." });
+      }
+
+      // Anonymous posting logic: if selected, do not store user's name
+      const storeName = (isAnonymous || !name) ? "Anonymous" : name.trim();
+
+      const feedbackId = `FB-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+      await setDoc(doc(db, 'feedback', feedbackId), {
+        id: feedbackId,
+        name: storeName,
+        rating: ratingNum,
+        comment: comment.trim(),
+        orderId: cleanOrderId,
+        verified: true,
+        isAnonymous: !!isAnonymous,
+        createdAt: serverTimestamp()
+      });
+      res.json({ success: true, message: "Thank you! Your verified review has been successfully posted." });
+    } catch (err: any) {
+      console.error("[SUBMIT-FEEDBACK-ERR]", err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  apiRouter.post("/support/chat", async (req, res) => {
+    try {
+      const { messages, orderId } = req.body;
+      if (!messages || !Array.isArray(messages)) {
+        return res.status(400).json({ error: "Messages array is required." });
+      }
+
+      // Check if orderId is provided or can be found in the user messages
+      let lookupId = orderId;
+      if (!lookupId) {
+        // Look for pattern "AK-XXXXXXXX" (AK- followed by 8 hex characters)
+        const textToSearch = messages.map((m: any) => m.content || m.text || "").join(" ");
+        const match = textToSearch.match(/AK-[0-9A-F]{8}/i);
+        if (match) {
+          lookupId = match[0].toUpperCase();
+          console.log(`[CHATBOT] Auto-detected order ID in message content: ${lookupId}`);
+        }
+      }
+
+      let orderContext = "";
+      let orderInfo: any = null;
+      if (lookupId) {
+        try {
+          const reportRef = doc(db, 'reports', lookupId.toUpperCase());
+          const snap = await getDoc(reportRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            const rawDate = data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : null);
+            const formattedDate = rawDate ? rawDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Pending alignment';
+
+            orderInfo = {
+              orderId: lookupId.toUpperCase(),
+              name: data.name || 'N/A',
+              email: data.email || 'N/A',
+              status: data.status || 'pending',
+              createdAt: formattedDate,
+              reportText: data.reportText || ''
+            };
+
+            orderContext = `
+[ORDER INFORMATION RETRIEVED FROM DATABASE]
+Order ID: ${lookupId.toUpperCase()}
+Customer Name: ${data.name || 'N/A'}
+Customer Email: ${data.email || 'N/A'}
+Report Language: ${data.lang || 'en'}
+Birth Details: Date: ${data.dob || '(unprovided)'}, Time: ${data.tob || '(unprovided)'}, Place: ${data.birthPlace || '(unprovided)'}
+Order Cost: ₹${data.amount || '2.99'}
+Status of Order: ${data.status || 'pending'}
+Refund Details:
+ - Status: ${data.refundStatus || 'Not attempted'}
+ - Amount: ₹${data.refundAmount === null || data.refundAmount === undefined ? '0.00' : data.refundAmount}
+ - ID: ${data.refundId || 'N/A'}
+Creation Date: ${formattedDate}
+`;
+          } else {
+            orderContext = `\n[ORDER LOOKUP ATTEMPTED] Order ID "${lookupId.toUpperCase()}" was searched but NOT found in our system. Advise the user to double check their order ID format (e.g. AK-XXXXXXXX).\n`;
+          }
+        } catch (dbErr: any) {
+          console.error("[CHATBOT-DB-ERR]", dbErr);
+        }
+      }
+
+      const client = getGoogleGenAI();
+      if (!client) {
+        return res.status(500).json({ error: "Support API is not configured. Please add GEMINI_API_KEY." });
+      }
+
+      // Format custom system instruction
+      const systemInstruction = `You are "AstroKundli Support AI Advisor", an extremely polite, warm, and highly brief automated support agent for AstroKundli AI.
+
+STRICT RULE 1: Give extremely short and crisp answers (1-2 sentences maximum). Do not write long paragraphs.
+STRICT RULE 2: NEVER claim that reports can be downloaded or accessed directly on our website. We do not have a PDF download option on the website. Reports are exclusively delivered via email as PDF attachments.
+STRICT RULE 3: NEVER claim that we can "instantly trigger a re-send" or automatically resend reports. Customers can request a re-send, which submits a manual verification ticket to our administration team who will verify and resend it manually.
+STRICT RULE 4: We now proudly offer Horoscope / Kundli Matching ("Match your Kundli") services for ₹349! If asked, explain that we generate comprehensive couple compatibility reports detailing Vedic Gun Milan (out of 36 points), mental resonance, physical attraction, longevity, caution areas, and conflict-resolution remedies.
+STRICT RULE 5: If the user provides an order ID that was searched but NOT found in our database (indicated in the search context below), explicitly state that the Order ID was not found in our records. Suggest double-checking their entry or billing email, and advise them that if they feel the order ID is correct, they can reach out to support for further assistance.
+
+Key Policies & FAQs:
+1. **Accuracy & Calculations**: AstroKundli AI utilizes precise computational calculations based on Vedic mathematical models and AI-guided interpretive analysis for detailed cosmic insights.
+2. **Delivery**: Reports take 2-3 minutes to process and are delivered exclusively as PDF attachments via email.
+3. **Refunds**: No refund once a report is generated successfully. Auto-refunds on calculational failures.
+4. **Horoscope/Kundli Matching**: Yes, we do offer couples' horoscope matching ("Match your Kundli") for ₹349. We also offer single-person detailed Vedic Kundli reports (Basic, Career, Marriage, and Yearly).
+
+CRITICAL INSTRUCTIONS REGARDING ORDER INFORMATION:
+If order details are provided in the context below, output ONLY this exact format and nothing else:
+📌 **Order Reference Detected:** [OrderID]
+• **Customer Name:** [Name]
+• **Request Date:** [Request Date]
+• **Order Status:** [Status]
+
+Then immediately explain how they can contact our support team using the Contact Us link below if they need any manual re-send or help.`;
+
+      // Translate the incoming message list to standard GoogleGenAI format structure
+      // Format should be { role: 'user' | 'model', parts: [{ text: "..." }] }
+      const formattedContents = messages.map((msg: any) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.content || msg.text || "" }]
+      }));
+
+      const genRes = await client.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: formattedContents,
+        config: {
+          systemInstruction: orderContext ? `${systemInstruction}\n\n[ORDER LOOKUP CONTEXT]\n${orderContext}` : systemInstruction,
+          temperature: 0.7,
+        }
+      });
+
+      const replyText = genRes.text || "I apologize, Pranam. I experienced a slight alignment lag. Could you please repeat that?";
+      res.json({ 
+        text: replyText, 
+        orderDetected: lookupId ? lookupId.toUpperCase() : null,
+        orderInfo
+      });
+
+    } catch (error: any) {
+      console.error("[SUPPORT-CHAT-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  apiRouter.post("/support/update-email", async (req, res) => {
+    try {
+      const { orderId, email } = req.body;
+      if (!orderId || !email) {
+        return res.status(400).json({ error: "Order ID and email are required." });
+      }
+      const reportRef = doc(db, 'reports', orderId.toUpperCase());
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found." });
+      }
+      
+      // Update email in the database
+      await updateDoc(reportRef, { 
+        email, 
+        updatedAt: serverTimestamp() 
+      });
+      console.log(`[CHATBOT] Updated email to ${email} for order ${orderId}`);
+      res.json({ success: true, message: "Email updated successfully in database." });
+    } catch (error: any) {
+      console.error("[UPDATE-EMAIL-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Search Engine Indexing Enhancements
+  app.get("/robots.txt", (req, res) => {
+    res.type("text/plain");
+    res.send(`User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://${req.get('host') || 'astrokundli.ai'}/sitemap.xml
+`);
+  });
+
+  app.get("/sitemap.xml", (req, res) => {
+    const host = req.get('host') || 'astrokundli.ai';
+    const protocol = req.secure ? 'https' : 'http';
+    res.type("application/xml");
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${protocol}://${host}/</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`);
+  });
+
+  app.use("/api", apiRouter);
+  return app;
+}
+
+async function seedDefaultCoupons() {
+  // Static coupons are disabled per user guidelines, uniquely generated dynamic coupons are generated on successful purchase
+}
+
+async function startLocalServer() {
+  const app = await createExpressApp();
+  await seedDefaultCoupons();
+  const PORT = process.env.PORT || 3000;
+  if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
+    const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (req, res) => res.sendFile(path.join(distPath, 'index.html')));
+  }
+  app.listen(Number(PORT), "0.0.0.0", () => console.log(`Server running on port ${PORT}`));
+}
+
+startLocalServer().catch(err => console.error("Failed to start server:", err));
