@@ -34,7 +34,7 @@ export default function FeatureCarousel({
     if (isHovered) return;
     const interval = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % 4);
-    }, 6000);
+    }, 4000);
     return () => clearInterval(interval);
   }, [isHovered]);
 
@@ -92,8 +92,8 @@ export default function FeatureCarousel({
   };
 
   // Card size metrics
-  const cardWidth = isMobile ? 280 : 360;
-  const offsetDistance = isMobile ? 210 : 290;
+  const cardWidth = isMobile ? 260 : 340;
+  const offsetDistance = isMobile ? 165 : 240;
 
   return (
     <div 
@@ -102,8 +102,8 @@ export default function FeatureCarousel({
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Carousel Outer Container with overflow-hidden */}
-      <div className="relative w-full overflow-hidden h-[280px] sm:h-[310px] flex items-center justify-center select-none">
-        <div className="relative w-full max-w-lg md:max-w-xl h-full flex items-center justify-center">
+      <div className="relative w-full overflow-hidden h-[280px] sm:h-[310px] flex items-center justify-center select-none px-4">
+        <div className="relative w-full max-w-2xl md:max-w-3xl h-full flex items-center justify-center">
           {cards.map((card, idx) => {
             const diff = getWrappedDistance(idx, activeIndex);
             const isActive = diff === 0;
@@ -112,11 +112,11 @@ export default function FeatureCarousel({
             if (!isVisible) return null;
 
             // Compute inline visual transformations
-            const scale = isActive ? 1.0 : 0.9;
-            const opacity = isActive ? 1.0 : isMobile ? 0.55 : 0.65;
+            const scale = isActive ? 1.0 : 0.86;
+            const opacity = isActive ? 1.0 : isMobile ? 0.70 : 0.85;
             const zIndex = isActive ? 30 : 20;
             const xOffset = diff * offsetDistance;
-            const blurAmount = isActive ? '0px' : '2px';
+            const blurAmount = isActive ? '0px' : '0.5px';
 
             return (
               <motion.div

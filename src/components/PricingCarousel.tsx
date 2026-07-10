@@ -42,13 +42,13 @@ export default function PricingCarousel({
     }
   }, [selectedPlan, plans]);
 
-  // Auto-rotate every 5 seconds
+  // Auto-rotate every 4 seconds
   useEffect(() => {
     if (isHovered || !plans.length) return;
     const interval = setInterval(() => {
       const nextIdx = (activeIndex + 1) % plans.length;
       setActiveIndex(nextIdx);
-    }, 5000);
+    }, 4000);
     return () => clearInterval(interval);
   }, [activeIndex, plans, isHovered]);
 

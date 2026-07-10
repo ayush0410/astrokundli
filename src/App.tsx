@@ -532,7 +532,7 @@ export default function App() {
           body: JSON.stringify({
             name: chatbotActiveOrder?.name || formData.name || 'Chatbot User',
             contact: chatbotActiveOrder?.email || formData.email || formData.phone || 'No contact details',
-            message: `User inquiry via Chat with us: "${textToSend}"`,
+            message: `User inquiry via Need Help? support bot: "${textToSend}"`,
             orderId: chatbotActiveOrder?.orderId || supportOrderId || 'None matched',
             type: 'Query'
           })
@@ -1671,9 +1671,8 @@ export default function App() {
               </div>
             </section>
 
-            <section id="benefits" className="py-32 px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
-              <div className="max-w-7xl mx-auto text-center mb-16">
-                <p className="text-amber-600 font-bold uppercase tracking-[0.4em] text-[10px] mb-4">Excellence</p>
+            <section id="benefits" className="py-24 px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
+              <div className="max-w-7xl mx-auto text-center mb-12">
                 <h2 className="text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.benefits.title}</h2>
               </div>
               <div className="max-w-7xl mx-auto grid md:grid-cols-4 gap-8 mb-16">
@@ -1695,9 +1694,8 @@ export default function App() {
               </div>
             </section>
 
-            <section id="how-it-works" className="py-32 px-6 max-w-7xl mx-auto">
-              <div className="text-center mb-24">
-                <p className="text-amber-600 font-bold uppercase tracking-[0.4em] text-[10px] mb-4">The Process</p>
+            <section id="how-it-works" className="py-24 px-6 max-w-7xl mx-auto">
+              <div className="text-center mb-16">
                 <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A]">{t.howItWorks.title}</h2>
               </div>
               
@@ -1740,11 +1738,10 @@ export default function App() {
               activeTab={freeZodiacTab}
             />
 
-            <section id="pricing" className="py-32 px-6 bg-[#fffcf5]">
+            <section id="pricing" className="py-24 px-6 bg-[#fffcf5]">
               <div className="max-w-7xl mx-auto">
-                <div className="text-center mb-16">
-                  <p className="text-amber-600 font-bold uppercase tracking-[0.4em] text-[10px] mb-4">Choose Your Path</p>
-                  <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A] mb-6">Choose Your Analysis</h2>
+                <div className="text-center mb-12">
+                  <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A] mb-4">Choose Your Analysis</h2>
                   <p className="text-slate-500 max-w-2xl mx-auto italic text-lg leading-relaxed">{t.pricing.sub}</p>
                 </div>
 
@@ -1765,9 +1762,8 @@ export default function App() {
               </div>
             </section>
 
-            <section id="faq" className="py-32 px-6 max-w-4xl mx-auto">
-              <div className="text-center mb-20">
-                <p className="text-amber-600 font-bold uppercase tracking-[0.4em] text-[10px] mb-4">Clarity</p>
+            <section id="faq" className="py-24 px-6 max-w-4xl mx-auto">
+              <div className="text-center mb-12">
                 <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A]">{t.faq.title}</h2>
               </div>
               <div className="space-y-4">
@@ -3333,184 +3329,195 @@ export default function App() {
       </AnimatePresence>
 
       {/* Floating Chat Support Widget */}
-      <div ref={supportBotRef} className="fixed bottom-6 right-6 z-[100] flex flex-col items-end">
-        {/* Floating Toggle Button */}
-        {!showSupportBot && (
-          <button
-            onClick={() => setShowSupportBot(true)}
-            className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-2xl hover:shadow-amber-500/20 shadow-amber-900/40 border border-amber-500/30 transition-all font-bold tracking-wider text-xs uppercase cursor-pointer"
+      <AnimatePresence>
+        {scrolled && (
+          <motion.div
+            ref={supportBotRef}
+            initial={{ opacity: 0, scale: 0.8, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8, y: 20 }}
+            transition={{ duration: 0.3 }}
+            className="fixed bottom-6 right-6 z-[100] flex flex-col items-end"
           >
-            <span className="relative flex h-2 w-2 mr-1">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span>Chat with us</span>
-          </button>
-        )}
-
-        <AnimatePresence>
-          {showSupportBot && (
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.95 }}
-              className="w-[330px] sm:w-[380px] h-[550px] bg-[#0c082e]/95 backdrop-blur-md rounded-3xl shadow-2xl border border-amber-500/20 flex flex-col overflow-hidden transform origin-bottom-right mt-2"
-            >
-              {/* Chat Header */}
-              <div className="bg-[#08051e] border-b border-white/5 px-5 py-4 flex items-center justify-between text-white shrink-0">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shrink-0" />
-                  <h3 className="font-serif font-bold text-sm tracking-wide text-amber-400">
-                    How can we help you today?
-                  </h3>
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      setSupportMessages([{ id: Date.now(), role: 'assistant', text: "Namaste! I am AstroKundli Support AI. How can I assist you with your report or order today?" }]);
-                      setSupportOrderId('');
-                      setChatbotActiveOrder(null);
-                    }}
-                    className="text-[10px] font-mono uppercase tracking-widest text-amber-500 font-bold cursor-pointer mr-2 hover:text-amber-400 transition-colors"
-                  >
-                    Reset
-                  </button>
-                  <button 
-                    type="button"
-                    onClick={() => setShowSupportBot(false)}
-                    className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-all transform active:scale-95 cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Chat Content Panel */}
-              <div className="flex-1 overflow-y-auto bg-transparent flex flex-col p-4 relative">
-                {/* Chat Bubble List */}
-                <div ref={supportScrollRef} className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-none">
-                  {supportMessages.map((msg) => (
-                    <div
-                       key={msg.id}
-                       className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[85%] rounded-2xl p-3.5 shadow-sm text-xs leading-relaxed ${
-                          msg.role === 'user'
-                            ? 'bg-indigo-600/30 border border-indigo-500/20 text-white font-medium rounded-tr-none shadow-[0_0_15px_rgba(99,102,241,0.1)]'
-                            : 'bg-amber-500/10 border border-amber-500/20 text-white rounded-tl-none font-medium shadow-[0_0_15px_rgba(245,158,11,0.05)]'
-                        }`}
-                      >
-                        {msg.role === 'assistant' ? (
-                          <div className="markdown-body select-text">
-                            <Markdown>{msg.text}</Markdown>
-                          </div>
-                        ) : (
-                          <div className="whitespace-pre-wrap">{msg.text}</div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-
-                  {isSupportLoading && (
-                    <div className="flex justify-start">
-                      <div className="bg-amber-500/5 border border-amber-500/15 max-w-[85%] rounded-2xl rounded-tl-none p-3.5 text-xs text-slate-300 italic flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
-                        <span>Consulting celestial archives...</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-
-
-                {/* Quick suggestion tags selection / recovery */}
-                {showQuickSuggestions ? (
-                  <div className="mt-2 py-1 flex flex-wrap gap-1.5 text-[10px] bg-[#0c082e]/80 p-2 rounded-xl border border-amber-500/10 shadow-sm max-h-[85px] overflow-y-auto shrink-0 scrollbar-none">
-                    <button
-                      type="button"
-                      onClick={() => handleSendSupportMessage(undefined, "Where is my report PDF / I didn't receive an email?")}
-                      className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-left cursor-pointer"
-                    >
-                      📬 Missing Email PDF?
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSendSupportMessage(undefined, "How do I check my order status and track details?")}
-                      className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
-                    >
-                      🔍 Check my Order Status
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSendSupportMessage(undefined, "What is the refund policy if something goes wrong?")}
-                      className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
-                    >
-                      💸 Refund Policy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSendSupportMessage(undefined, "How accurate is the report / calculation data?")}
-                      className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
-                    >
-                      🎯 How accurate is this?
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-2 py-2 px-3 bg-amber-500/10 rounded-xl border border-amber-500/20 text-[11px] flex justify-between items-center transition-all shrink-0">
-                    <span className="font-bold text-amber-200">Need assistance topics?</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowQuickSuggestions(true)}
-                      className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-black text-[10px] uppercase cursor-pointer transition-all active:scale-95"
-                    >
-                      Yes, Show Topics
-                    </button>
-                  </div>
-                )}
-
-                {/* Chat Input */}
-                <form onSubmit={handleSendSupportMessage} className="mt-3 flex gap-2 shrink-0">
-                  <input
-                    type="text"
-                    value={supportInput}
-                    onChange={(e) => setSupportInput(e.target.value)}
-                    placeholder="Type your query (e.g. status of AK-[id])..."
-                    className="flex-1 bg-[#0f0c2d]/90 border border-amber-500/20 text-white px-3 py-2.5 rounded-xl text-xs font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20"
-                    disabled={isSupportLoading}
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSupportLoading || !supportInput.trim()}
-                    className="bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
-                  >
-                    Send
-                  </button>
-                </form>
-              </div>
-
-              {/* Bot Footer message */}
-              <div className="px-4 py-2.5 bg-[#08051e] border-t border-white/5 flex items-center justify-end gap-3.5 text-[10px] text-slate-400 shrink-0">
-                <span className="font-medium text-slate-300">
-                  Need more help?
+            {/* Floating Toggle Button */}
+            {!showSupportBot && (
+              <button
+                onClick={() => setShowSupportBot(true)}
+                className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-2xl hover:shadow-amber-500/20 shadow-amber-900/40 border border-amber-500/30 transition-all font-bold tracking-wider text-xs uppercase cursor-pointer animate-fade-in"
+              >
+                <span className="relative flex h-2 w-2 mr-1">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-                <span 
-                  onClick={() => {
-                    setShowContactForm(true);
-                    setShowSupportBot(false);
-                  }}
-                  className="hover:text-amber-400 text-amber-500 font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                <span>Need Help?</span>
+              </button>
+            )}
+
+            <AnimatePresence>
+              {showSupportBot && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 20, scale: 0.95 }}
+                  className="w-[330px] sm:w-[380px] h-[550px] bg-[#0c082e]/95 backdrop-blur-md rounded-3xl shadow-2xl border border-amber-500/20 flex flex-col overflow-hidden transform origin-bottom-right mt-2"
                 >
-                  <Headphones className="w-3.5 h-3.5" />
-                  Contact us
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+                  {/* Chat Header */}
+                  <div className="bg-[#08051e] border-b border-white/5 px-5 py-4 flex items-center justify-between text-white shrink-0">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shrink-0" />
+                      <h3 className="font-serif font-bold text-sm tracking-wide text-amber-400">
+                        How can we help you today?
+                      </h3>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <button 
+                        type="button"
+                        onClick={() => {
+                          setSupportMessages([{ id: Date.now(), role: 'assistant', text: "Namaste! I am AstroKundli Support AI. How can I assist you with your report or order today?" }]);
+                          setSupportOrderId('');
+                          setChatbotActiveOrder(null);
+                        }}
+                        className="text-[10px] font-mono uppercase tracking-widest text-amber-500 font-bold cursor-pointer mr-2 hover:text-amber-400 transition-colors"
+                      >
+                        Reset
+                      </button>
+                      <button 
+                        type="button"
+                        onClick={() => setShowSupportBot(false)}
+                        className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-all transform active:scale-95 cursor-pointer"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Chat Content Panel */}
+                  <div className="flex-1 overflow-y-auto bg-transparent flex flex-col p-4 relative">
+                    {/* Chat Bubble List */}
+                    <div ref={supportScrollRef} className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-none">
+                      {supportMessages.map((msg) => (
+                        <div
+                           key={msg.id}
+                           className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                        >
+                          <div
+                            className={`max-w-[85%] rounded-2xl p-3.5 shadow-sm text-xs leading-relaxed ${
+                              msg.role === 'user'
+                                ? 'bg-indigo-600/30 border border-indigo-500/20 text-white font-medium rounded-tr-none shadow-[0_0_15px_rgba(99,102,241,0.1)]'
+                                : 'bg-amber-500/10 border border-amber-500/20 text-white rounded-tl-none font-medium shadow-[0_0_15px_rgba(245,158,11,0.05)]'
+                            }`}
+                          >
+                            {msg.role === 'assistant' ? (
+                              <div className="markdown-body select-text">
+                                <Markdown>{msg.text}</Markdown>
+                              </div>
+                            ) : (
+                              <div className="whitespace-pre-wrap">{msg.text}</div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      {isSupportLoading && (
+                        <div className="flex justify-start">
+                          <div className="bg-amber-500/5 border border-amber-500/15 max-w-[85%] rounded-2xl rounded-tl-none p-3.5 text-xs text-slate-300 italic flex items-center gap-2">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
+                            <span>Consulting celestial archives...</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+
+
+                    {/* Quick suggestion tags selection / recovery */}
+                    {showQuickSuggestions ? (
+                      <div className="mt-2 py-1 flex flex-wrap gap-1.5 text-[10px] bg-[#0c082e]/80 p-2 rounded-xl border border-amber-500/10 shadow-sm max-h-[85px] overflow-y-auto shrink-0 scrollbar-none">
+                        <button
+                          type="button"
+                          onClick={() => handleSendSupportMessage(undefined, "Where is my report PDF / I didn't receive an email?")}
+                          className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-left cursor-pointer"
+                        >
+                          📬 Missing Email PDF?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSendSupportMessage(undefined, "How do I check my order status and track details?")}
+                          className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
+                        >
+                          🔍 Check my Order Status
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSendSupportMessage(undefined, "What is the refund policy if something goes wrong?")}
+                          className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
+                        >
+                          💸 Refund Policy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSendSupportMessage(undefined, "How accurate is the report / calculation data?")}
+                          className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/20 rounded-full font-bold transition-all text-[10px] text-left cursor-pointer"
+                        >
+                          🎯 How accurate is this?
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="mt-2 py-2 px-3 bg-amber-500/10 rounded-xl border border-amber-500/20 text-[11px] flex justify-between items-center transition-all shrink-0">
+                        <span className="font-bold text-amber-200">Need assistance topics?</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickSuggestions(true)}
+                          className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-black text-[10px] uppercase cursor-pointer transition-all active:scale-95"
+                        >
+                          Yes, Show Topics
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Chat Input */}
+                    <form onSubmit={handleSendSupportMessage} className="mt-3 flex gap-2 shrink-0">
+                      <input
+                        type="text"
+                        value={supportInput}
+                        onChange={(e) => setSupportInput(e.target.value)}
+                        placeholder="Type your query (e.g. status of AK-[id])..."
+                        className="flex-1 bg-[#0f0c2d]/90 border border-amber-500/20 text-white px-3 py-2.5 rounded-xl text-xs font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20"
+                        disabled={isSupportLoading}
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSupportLoading || !supportInput.trim()}
+                        className="bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
+                      >
+                        Send
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Bot Footer message */}
+                  <div className="px-4 py-2.5 bg-[#08051e] border-t border-white/5 flex items-center justify-end gap-3.5 text-[10px] text-slate-400 shrink-0">
+                    <span className="font-medium text-slate-300">
+                      Need more help?
+                    </span>
+                    <span 
+                      onClick={() => {
+                        setShowContactForm(true);
+                        setShowSupportBot(false);
+                      }}
+                      className="hover:text-amber-400 text-amber-500 font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                    >
+                      <Headphones className="w-3.5 h-3.5" />
+                      Contact us
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );
