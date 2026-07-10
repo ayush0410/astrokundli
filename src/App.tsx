@@ -1805,22 +1805,28 @@ export default function App() {
 
             {showOrderForm && (
               <section id="order" className="py-20 px-6 max-w-2xl mx-auto scroll-mt-24">
-                <div className="text-center mb-10">
-                  <h2 className="text-3xl font-serif font-extrabold bg-gradient-to-r from-amber-600 via-orange-500 to-amber-700 bg-clip-text text-transparent mb-2 animate-pulse flex items-center justify-center gap-2">
-                    <Sparkles className="w-5 h-5 text-amber-500 shrink-0" />
+                <div className="text-center mb-6 flex flex-col items-center">
+                  <span className="text-amber-600 font-bold uppercase tracking-[0.4em] text-[10px] mb-3">
+                    {lang === 'en' ? "Celestial Blueprint" : "दैवीय मार्गदर्शन"}
+                  </span>
+                  
+                  <h2 className="text-3xl md:text-4xl font-serif font-black tracking-tight text-[#0F172A] mb-4">
                     {lang === 'en' ? "Unlock Your Cosmic Analysis" : "खगोलीय विश्लेषण अनलॉक करें"}
-                    <Sparkles className="w-5 h-5 text-amber-500 shrink-0" />
                   </h2>
-                  {selectedPlan?.id !== 'basic' && (
-                    <p className="text-amber-600 font-bold uppercase tracking-[0.2em] text-[9px]">{t.common.selectedPlan} {selectedPlan?.name}</p>
-                  )}
+                  
+                  {/* Premium gold star divider */}
+                  <div className="flex items-center gap-3 w-32 justify-center mb-1">
+                    <div className="h-[1px] bg-gradient-to-r from-transparent to-amber-500/50 flex-1" />
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <div className="h-[1px] bg-gradient-to-l from-transparent to-amber-500/50 flex-1" />
+                  </div>
                 </div>
                 <div className="bg-white p-12 rounded-[50px] shadow-2xl border border-amber-600/5 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-50 group-hover:scale-110 transition-transform duration-1000"></div>
                   
                   <div className="flex justify-start items-center mb-8 relative z-10 text-left w-full">
-                    <h2 className="text-[14px] font-sans font-normal italic text-slate-600 leading-relaxed max-w-lg text-left">
-                      {lang === 'en' ? "Your birth time & place unlock your real planetary chart" : "आपका जन्म समय और स्थान आपकी वास्तविक कुंडली का रहस्य खोलते हैं"}
+                    <h2 className="text-xs md:text-sm font-sans font-medium text-slate-500 border-l-2 border-amber-500/80 pl-3.5 leading-relaxed max-w-lg text-left">
+                      {lang === 'en' ? "Your birth details unlock your authentic celestial planetary chart" : "आपके जन्म का विवरण आपकी वास्तविक दिव्य कुंडली का रहस्य खोलता है"}
                     </h2>
                   </div>
                   {selectedPlan && selectedPlan.id !== 'basic' && (
