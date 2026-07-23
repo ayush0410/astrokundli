@@ -1639,6 +1639,15 @@ export default function App() {
               </div>
             </section>
 
+            {/* Free Zodiac Compatibility & Find My Partner Section */}
+            <FreeZodiacCenter 
+              lang={lang}
+              activeTab={freeZodiacTab}
+              onCtaSelect={() => {
+                document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            />
+
             <section id="whats-inside" className="py-16 md:py-32 px-6 bg-[#0F172A] text-white">
               <div className="max-w-7xl mx-auto">
                 <div className="grid md:grid-cols-2 gap-8 md:gap-20 items-center">
