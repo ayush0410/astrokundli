@@ -37,6 +37,9 @@ import Admin from './Admin';
 import FreeZodiacCenter from './components/FreeZodiacCenter';
 import FeatureCarousel from './components/FeatureCarousel';
 import PricingCarousel from './components/PricingCarousel';
+import { sampleReports } from './data/sampleReports';
+import { PremiumCompatibilityReport } from './components/PremiumCompatibilityReport';
+import { calculateKundliMatch, calculateCompatibility } from './lib/zodiacCompatibility';
 import vedicHeroBg from './assets/images/vedic_hero_bg_1783680263334.jpg';
 
 const INDIAN_STATES = [
@@ -331,6 +334,7 @@ export default function App() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showSampleModal, setShowSampleModal] = useState(false);
+  const [samplePlanId, setSamplePlanId] = useState<string>('career');
   const [sampleLang, setSampleLang] = useState<'en' | 'hi'>('en');
   const [contactForm, setContactForm] = useState({ name: '', contact: '', message: '', orderId: '', type: 'Query' });
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
@@ -371,6 +375,7 @@ export default function App() {
   // Testimonials and Feedback States
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [testimonials, setTestimonials] = useState<Array<{ id: string, name: string, rating: number, comment: string }>>([]);
+  const [visibleReviewCount, setVisibleReviewCount] = useState<number>(6);
   const [isFetchingTestimonials, setIsFetchingTestimonials] = useState(false);
   const [feedbackName, setFeedbackName] = useState('');
   const [feedbackRating, setFeedbackRating] = useState(5);
@@ -731,6 +736,29 @@ export default function App() {
   const [astroData, setAstroData] = useState<any[] | null>(null);
   const chartRef = useRef<HTMLDivElement>(null);
 
+  const getZodiacFromDateLocal = (dobString: string): string => {
+    if (!dobString) return 'Aries';
+    const parts = dobString.split('-');
+    if (parts.length < 3) return 'Aries';
+    const month = parseInt(parts[1], 10);
+    const day = parseInt(parts[2], 10);
+    if (isNaN(month) || isNaN(day)) return 'Aries';
+    
+    if ((month === 3 && day >= 21) || (month === 4 && day <= 19)) return 'Aries';
+    if ((month === 4 && day >= 20) || (month === 5 && day <= 20)) return 'Taurus';
+    if ((month === 5 && day >= 21) || (month === 6 && day <= 20)) return 'Gemini';
+    if ((month === 6 && day >= 21) || (month === 7 && day <= 22)) return 'Cancer';
+    if ((month === 7 && day >= 23) || (month === 8 && day <= 22)) return 'Leo';
+    if ((month === 8 && day >= 23) || (month === 9 && day <= 22)) return 'Virgo';
+    if ((month === 9 && day >= 23) || (month === 10 && day <= 22)) return 'Libra';
+    if ((month === 10 && day >= 23) || (month === 11 && day <= 21)) return 'Scorpio';
+    if ((month === 11 && day >= 22) || (month === 12 && day <= 21)) return 'Sagittarius';
+    if ((month === 12 && day >= 22) || (month === 1 && day <= 19)) return 'Capricorn';
+    if ((month === 1 && day >= 20) || (month === 2 && day <= 18)) return 'Aquarius';
+    if ((month === 2 && day >= 19) || (month === 3 && day <= 20)) return 'Pisces';
+    return 'Aries';
+  };
+
   const [formData, setFormData] = useState({
     name: '', email: '', phone: '', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
     timeHour: '12', timeMinute: '00', timeAmPm: 'AM'
@@ -759,6 +787,7 @@ export default function App() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [showVoucherField, setShowVoucherField] = useState(false);
   const [showQuickSuggestions, setShowQuickSuggestions] = useState(true);
+  const [testMode, setTestMode] = useState<boolean>(false);
 
   const getFinalAmount = () => {
     if (!selectedPlan) return 0;
@@ -988,6 +1017,16 @@ export default function App() {
     doc.save(`AstroKundli_Receipt_${latestOrderId}.pdf`);
   };
 
+  const generateStandardOrderId = () => {
+    try {
+      const bytes = new Uint8Array(4);
+      crypto.getRandomValues(bytes);
+      return 'AK-' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    } catch (e) {
+      return 'AK-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+    }
+  };
+
   const handlePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreementAccepted) return;
@@ -998,18 +1037,18 @@ export default function App() {
     const isFree = selectedPlan?.id === 'basic';
     const amount = getFinalAmount();
 
-    if (isFree || amount === 0) {
-      // Free plan directly calls generateAIReport
+    if (isFree || amount === 0 || testMode) {
+      // Free plan or test mode directly calls generateAIReport
       try {
-        const trackingId = 'free_' + Date.now();
+        const trackingId = generateStandardOrderId();
         await generateAIReport({
-          id: 'free_' + Date.now(),
-          amount: 0,
+          id: trackingId,
+          amount: testMode ? amount : 0,
           trackingId,
           geoData: null
         });
       } catch (err: any) {
-        setGenerationError(err.message || "Failed to generate free report");
+        setGenerationError(err.message || `Failed to generate ${testMode ? 'test' : 'free'} report`);
       } finally {
         setIsProcessing(false);
       }
@@ -1052,6 +1091,8 @@ export default function App() {
         throw new Error(orderData.error || "Failed to create payment order");
       }
 
+      const standardOrderId = orderData.orderId || generateStandardOrderId();
+
       // 3. Open Razorpay checkout options
       const options = {
         key: keyData.keyId,
@@ -1078,7 +1119,7 @@ export default function App() {
               await generateAIReport({
                 id: response.razorpay_payment_id,
                 amount: amount,
-                trackingId: response.razorpay_order_id,
+                trackingId: standardOrderId,
                 geoData: null
               });
             } else {
@@ -1732,72 +1773,36 @@ export default function App() {
               </div>
             </section>
 
-            <FreeZodiacCenter 
-              lang={lang} 
-              onCtaSelect={() => handleServiceSelect('match')} 
-              activeTab={freeZodiacTab}
-            />
-
-            <section id="pricing" className="py-24 px-6 bg-[#fffcf5]">
-              <div className="max-w-7xl mx-auto">
-                <div className="text-center mb-12">
-                  <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A] mb-4">Choose Your Analysis</h2>
-                  <p className="text-slate-500 max-w-2xl mx-auto italic text-lg leading-relaxed">{t.pricing.sub}</p>
-                </div>
-
-                {(() => {
-                  const basicPlan = t.pricing.plans.find((p: any) => p.id === 'basic');
-                  const otherPlans = t.pricing.plans.filter((p: any) => p.id !== 'basic');
-                  const orderedPlans = basicPlan ? [basicPlan, ...otherPlans] : otherPlans;
-                  
-                  return (
-                    <PricingCarousel
-                      lang={lang}
-                      plans={orderedPlans}
-                      selectedPlan={selectedPlan}
-                      onSelectPlan={(plan) => selectPlan(plan)}
-                    />
-                  );
-                })()}
+            {/* Choose Kundli / Pricing Carousel Section */}
+            <section id="pricing" className="py-24 px-6 bg-[#03010a] relative overflow-hidden border-t border-white/10 scroll-mt-20">
+              <div className="max-w-7xl mx-auto text-center mb-6 relative z-10">
+                <span className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-3 block">
+                  {lang === 'en' ? "Celestial Reports & Blueprints" : "अपनी वैदिक कुंडली चुनें"}
+                </span>
+                <h2 className="text-3xl md:text-5xl font-serif font-black text-white mb-4">
+                  {t.pricing.title}
+                </h2>
+                <p className="text-slate-400 max-w-2xl mx-auto text-sm md:text-base leading-relaxed">
+                  {t.pricing.sub}
+                </p>
               </div>
-            </section>
 
-            <section id="faq" className="py-24 px-6 max-w-4xl mx-auto">
-              <div className="text-center mb-12">
-                <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A]">{t.faq.title}</h2>
-              </div>
-              <div className="space-y-4">
-                {t.faq.items.map((item: any, i: number) => {
-                  const isOpen = !!openFaqs[i];
-                  return (
-                    <div key={i} className="bg-white rounded-3xl border border-slate-100 overflow-hidden hover:border-amber-200 transition-colors">
-                      <button 
-                        type="button"
-                        onClick={() => setOpenFaqs(prev => ({ ...prev, [i]: !prev[i] }))}
-                        className="w-full px-8 py-5 text-left flex justify-between items-center group cursor-pointer outline-none"
-                      >
-                        <span className="text-lg font-bold text-slate-800 group-hover:text-amber-700 transition-colors">{item.q}</span>
-                        <ChevronDown className={`w-5 h-5 text-slate-400 group-hover:text-amber-600 transition-transform duration-300 ${isOpen ? 'rotate-180 text-amber-600' : ''}`} />
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25, ease: "easeInOut" }}
-                            className="overflow-hidden"
-                          >
-                            <div className="px-8 pb-8 text-slate-500 leading-relaxed pt-0 text-sm md:text-base select-text">
-                              {item.a}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-              </div>
+              <PricingCarousel
+                lang={lang}
+                plans={t.pricing.plans}
+                selectedPlan={selectedPlan}
+                onSelectPlan={(plan) => {
+                  setSelectedPlan(plan);
+                  setShowOrderForm(true);
+                  setTimeout(() => {
+                    document.getElementById('order')?.scrollIntoView({ behavior: 'smooth' });
+                  }, 100);
+                }}
+                onViewSample={(planId) => {
+                  setSamplePlanId(planId);
+                  setShowSampleModal(true);
+                }}
+              />
             </section>
 
             {showOrderForm && (
@@ -1821,20 +1826,50 @@ export default function App() {
                 <div className="bg-white p-12 rounded-[50px] shadow-2xl border border-amber-600/5 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-50 group-hover:scale-110 transition-transform duration-1000"></div>
                   
-                  <div className="flex justify-start items-center mb-8 relative z-10 text-left w-full">
-                    <h2 className="text-xs md:text-sm font-sans font-medium text-slate-500 border-l-2 border-amber-500/80 pl-3.5 leading-relaxed max-w-lg text-left">
+                  <div className="flex justify-start items-center mb-6 relative z-10 text-left w-full">
+                    <h2 className="text-xs md:text-sm font-sans font-medium text-slate-500 border-l-2 border-amber-500 pl-3.5 leading-relaxed text-left">
                       {lang === 'en' ? "Your birth details unlock your authentic celestial planetary chart" : "आपके जन्म का विवरण आपकी वास्तविक दिव्य कुंडली का रहस्य खोलता है"}
                     </h2>
                   </div>
-                  {selectedPlan && selectedPlan.id !== 'basic' && (
-                    <div className="bg-amber-50 p-4 rounded-xl mb-8 flex justify-between items-center border border-amber-200">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-amber-800 block">Selected Plan</span>
-                        <span className="font-bold">{selectedPlan.name}</span>
-                      </div>
-                      <div className="text-amber-600 font-bold">{selectedPlan.price}</div>
+
+                  {/* Selected Plan Bar - Premium compact style matching form inputs */}
+                  <div className="mb-6 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 text-left flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500 block leading-tight">
+                        {lang === 'en' ? "SELECTED PLAN" : "चयनित योजना"}
+                      </span>
+                      <h3 className="text-sm md:text-base font-bold text-white mt-0.5">
+                        {selectedPlan?.name || (lang === 'en' ? "Discover Yourself (Free)" : "स्वयं को खोजें (मुफ्त)")}
+                      </h3>
                     </div>
-                  )}
+
+                    <div className="text-right shrink-0">
+                      {(!selectedPlan || selectedPlan.id === 'basic' || selectedPlan.price === 'Free' || selectedPlan.price === '₹0') ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const pricingEl = document.getElementById('pricing');
+                            if (pricingEl) {
+                              pricingEl.scrollIntoView({ behavior: 'smooth' });
+                            } else {
+                              window.scrollTo({ top: 800, behavior: 'smooth' });
+                            }
+                          }}
+                          className="text-xs font-bold text-amber-400 hover:text-amber-300 underline decoration-amber-500 decoration-dotted underline-offset-4 flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                          <span>{lang === 'en' ? "Explore Premium Kundlis" : "प्रीमियम कुंडलियां देखें"} →</span>
+                        </button>
+                      ) : (
+                        <span className="text-base md:text-lg font-black text-purple-200 tracking-tight">
+                          {selectedPlan.price}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
                   <form className="space-y-6" onSubmit={handlePayment}>
                     {selectedPlan?.id === 'match' && (
                       <div className="text-sm font-serif font-bold text-amber-900 border-b border-amber-200/50 pb-2 mb-4">
@@ -1995,16 +2030,32 @@ export default function App() {
                         </div>
                       )}
                       <div className="col-span-2 md:col-span-1">
-                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">Report Language</label>
-                        <div className="flex gap-4">
-                          <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-amber-600/20 cursor-pointer transition-all hover:bg-amber-50 hover:border-amber-500 has-[:checked]:bg-gradient-to-r has-[:checked]:from-amber-500 has-[:checked]:to-orange-500 has-[:checked]:text-white has-[:checked]:border-transparent text-slate-700 bg-amber-50/20 shadow-sm font-bold">
-                            <input type="radio" name="reportLang" value="English" checked={formData.lang === 'English'} onChange={() => setFormData(prev => ({...prev, lang: 'English'}))} className="hidden" />
-                            <span className="text-sm">English</span>
-                          </label>
-                          <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-amber-600/20 cursor-pointer transition-all hover:bg-amber-50 hover:border-amber-500 has-[:checked]:bg-gradient-to-r has-[:checked]:from-amber-500 has-[:checked]:to-orange-500 has-[:checked]:text-white has-[:checked]:border-transparent text-slate-700 bg-amber-50/20 shadow-sm font-bold">
-                            <input type="radio" name="reportLang" value="Hindi" checked={formData.lang === 'Hindi'} onChange={() => setFormData(prev => ({...prev, lang: 'Hindi'}))} className="hidden" />
-                            <span className="text-sm">हिन्दी</span>
-                          </label>
+                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">
+                          {lang === 'en' ? 'Report Language' : 'रिपोर्ट की भाषा'}
+                        </label>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setFormData(prev => ({...prev, lang: 'English'}))}
+                            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
+                              formData.lang === 'English'
+                                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
+                                : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
+                            }`}
+                          >
+                            <span>English</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormData(prev => ({...prev, lang: 'Hindi'}))}
+                            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
+                              formData.lang === 'Hindi'
+                                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
+                                : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
+                            }`}
+                          >
+                            <span>हिन्दी</span>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -2069,6 +2120,8 @@ export default function App() {
                       )
                     )}
 
+
+
                     <div className="flex gap-4">
                       <label className="flex items-center gap-2 text-xs opacity-70 cursor-pointer">
                         <input type="checkbox" checked={agreementAccepted} onChange={e => setAgreementAccepted(e.target.checked)} className="accent-amber-600" />
@@ -2089,6 +2142,8 @@ export default function App() {
                         ) : (
                           selectedPlan?.id === 'basic' ? (
                             lang === 'en' ? "Get Your Free Report" : "अपनी मुफ्त रिपोर्ट अभी प्राप्त करें"
+                          ) : testMode ? (
+                            lang === 'en' ? "Generate Premium Report (Test Mode)" : "प्रीमियम रिपोर्ट जेनरेट करें (परीक्षण मोड)"
                           ) : (
                             lang === 'en' ? `Proceed to Pay ₹${getFinalAmount()}` : `₹${getFinalAmount()} का भुगतान करें`
                           )
@@ -2146,36 +2201,53 @@ export default function App() {
                         {lang === 'en' ? "No verified testimonials found. Be the first to share your journey!" : "कोई सत्यापित अनुभव उपलब्ध नहीं है। अपना अनुभव साझा करने वाले पहले व्यक्ति बनें!"}
                       </div>
                     ) : (
-                      <div className={`grid md:grid-cols-2 ${showFeedbackForm ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-6`}>
-                        {testimonials.map((item) => (
-                          <motion.div 
-                            key={item.id}
-                            initial={{ opacity: 0, y: 15 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all duration-300"
-                          >
-                            <div className="flex items-center gap-1.5 mb-4 select-none">
-                              {[...Array(5)].map((_, i) => (
-                                <Star 
-                                  key={i} 
-                                  className={`w-4 h-4 ${i < item.rating ? 'text-orange-500 fill-orange-500' : 'text-slate-200'}`} 
-                                />
-                              ))}
-                            </div>
-                            <p className="text-slate-600 text-xs leading-relaxed mb-4 italic select-text">
-                              "{item.comment}"
-                            </p>
-                            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                              <span className="font-serif font-bold text-xs text-slate-800">
-                                {item.name === 'Anonymous' ? (lang === 'en' ? 'Anonymous' : 'अज्ञात') : item.name}
+                      <>
+                        <div className={`grid md:grid-cols-2 ${showFeedbackForm ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-6`}>
+                          {testimonials.slice(0, visibleReviewCount).map((item) => (
+                            <motion.div 
+                              key={item.id}
+                              initial={{ opacity: 0, y: 15 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all duration-300"
+                            >
+                              <div className="flex items-center gap-1.5 mb-4 select-none">
+                                {[...Array(5)].map((_, i) => (
+                                  <Star 
+                                    key={i} 
+                                    className={`w-4 h-4 ${i < item.rating ? 'text-orange-500 fill-orange-500' : 'text-slate-200'}`} 
+                                  />
+                                ))}
+                              </div>
+                              <p className="text-slate-600 text-xs leading-relaxed mb-4 italic select-text">
+                                "{item.comment}"
+                              </p>
+                              <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                                <span className="font-serif font-bold text-xs text-slate-800">
+                                  {item.name === 'Anonymous' ? (lang === 'en' ? 'Anonymous' : 'अज्ञात') : item.name}
+                                </span>
+                                <span className="text-[9px] font-black tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full select-none">
+                                  {lang === 'en' ? "Verified Seeker" : "सत्यापित साधक"}
+                                </span>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+
+                        {testimonials.length > visibleReviewCount && (
+                          <div className="mt-8 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setVisibleReviewCount(prev => prev + 3)}
+                              className="text-amber-600 hover:text-amber-700 font-extrabold text-sm underline decoration-amber-400 decoration-2 underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <Sparkles className="w-4 h-4 text-amber-500" />
+                              <span>
+                                {lang === 'en' ? "Read More Reviews" : "और भी समीक्षाएं देखें"}
                               </span>
-                              <span className="text-[9px] font-black tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full select-none">
-                                {lang === 'en' ? "Verified Seeker" : "सत्यापित साधक"}
-                              </span>
-                            </div>
-                          </motion.div>
-                        ))}
-                      </div>
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -3023,309 +3095,174 @@ export default function App() {
 
       {/* Sample Report Modal */}
       <AnimatePresence>
-        {showSampleModal && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[150] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-white p-4 md:p-12 rounded-3xl max-w-4xl w-full relative max-h-[95vh] overflow-hidden flex flex-col">
-              <button className="absolute top-6 right-6 z-10 opacity-30 hover:opacity-100" onClick={() => setShowSampleModal(false)}><X /></button>
-              
-              <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 px-4 pt-4">
-                <div className="text-center md:text-left">
-                  <h2 className="text-2xl font-serif font-bold">Sample Vedic Blueprint</h2>
-                  <p className="text-xs opacity-50 uppercase tracking-widest font-bold">Preview your 2026 report</p>
-                </div>
-                <div className="flex bg-slate-100 p-1 rounded-full border border-slate-200">
-                  <button 
-                    onClick={() => setSampleLang('en')} 
-                    className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase transition-all ${sampleLang === 'en' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}`}
-                  >
-                    English
-                  </button>
-                  <button 
-                    onClick={() => setSampleLang('hi')} 
-                    className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase transition-all ${sampleLang === 'hi' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}`}
-                  >
-                    हिन्दी
-                  </button>
-                </div>
-              </div>
-              
-              <div className="flex-1 overflow-y-auto px-2 md:px-4 pb-8">
-                <style>{`
-                  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap');
-                  .serif-eb { font-family: 'EB Garamond', 'Tiro Devanagari Hindi', 'Times New Roman', serif; }
-                  .serif-cormorant { font-family: 'Cormorant Garamond', 'Tiro Devanagari Hindi', serif; }
-                `}</style>
+        {showSampleModal && (() => {
+          const activeSample = sampleReports[samplePlanId] || sampleReports['career'];
+          
+          const userSignLocal = getZodiacFromDateLocal(formData.dob);
+          const partnerSignLocal = getZodiacFromDateLocal(partnerDetails.dob);
+          const hasCustomMatchDetails = !!(formData.dob && partnerDetails.dob);
+          
+          const compatibilityData = (samplePlanId === 'match')
+            ? (hasCustomMatchDetails ? calculateKundliMatch(userSignLocal, partnerSignLocal) : activeSample.compatibility)
+            : null;
+            
+          const isCustomMatch = samplePlanId === 'match' && hasCustomMatchDetails;
 
-                {sampleLang === 'en' ? (
-                  <div className="font-serif text-[#1a0f00] leading-relaxed text-[14.5px] max-w-3xl mx-auto border-[1.5px] border-[#b45309] p-6 md:p-10 relative bg-white">
-                    <div className="absolute top-4 left-4 w-1.5 h-1.5 bg-[#b45309] rounded-full"></div>
-                    
-                    <div className="serif-cormorant text-[#92400e] text-2xl font-bold uppercase tracking-[1.5px] leading-snug mt-2 mb-2 text-center border-b border-[#b45309]/30 pb-4">
-                       Vedic Career Zenith Report
-                    </div>
-                    
-                    <div className="serif-cormorant italic text-[17px] text-[#3b1f00] mb-[22px] tracking-[0.3px]">
-                       Pranaam User,
-                    </div>
-                    
-                    <div className="border border-[#d97706] bg-[#fffbf2] p-[18px] px-[22px] mb-[28px] grid grid-cols-1 sm:grid-cols-2 gap-y-[14px] gap-x-[28px]">
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">Name</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">User</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">Date of Birth</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">1990-03-04</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">Time of Birth</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">3:30 AM</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">Place of Birth</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">XXX, India</span>
-                       </div>
-                       <div className="flex flex-col sm:col-span-2">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">Kundli Type</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">Career Zenith</span>
-                       </div>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      1. EXECUTIVE SUMMARY: THE COSMIC BLUEPRINT
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>Your birth chart has been analyzed based on the provided data. You are born under the Sagittarius (Dhanu) Ascendant, ruled by Jupiter. Your Moon is placed in Taurus (Vrishabha), meaning your birth Nakshatra is Rohini, the star of growth and creation.</p>
-                      <p>Your chart is characterized by a "High-Octane Professional Alignment." You possess two of the most powerful placements for material success: an Exalted Moon (mental stability and luxury) and an Exalted Mars (raw executive power and drive).</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      2. THE CAREER ZENITH ANALYSIS
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      THE 10TH HOUSE (KARMA BHAVA): THE VOCATION
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>Your 10th house falls in Virgo, ruled by Mercury. Mercury is placed in your 3rd house (Aquarius) alongside the Sun.</p>
-                      <p><strong>Analysis:</strong> This indicates that your "Career Zenith" is reached through communication, networking, technical skills, or entrepreneurship. You are not meant for a static 9-to-5 job; you are meant for a role that involves strategic planning, negotiation, and high-level intellectual output.</p>
-                    </div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      THE POWERHOUSE: EXALTED MARS IN THE 2ND HOUSE
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>Mars is exalted in Capricorn in your 2nd house of wealth and speech.</p>
-                      <p><strong>The Zenith Factor:</strong> This is a Dhana Yoga (Wealth Alignment). It suggests you have the "Midas Touch" in financial management or administrative leadership. You possess a commanding presence. When you speak, people in the professional hierarchy listen.</p>
-                    </div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      THE SATURN-LAGNA INFLUENCE
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify text-justify">
-                      <p>Saturn is placed in your 1st house (Ascendant).</p>
-                      <p><strong>The Zenith Factor:</strong> This indicates that your rise to the top will be steady rather than overnight. Saturn demands discipline. Your "Career Zenith" is designed to be permanent, not a flash in the pan. You will likely see your greatest heights after the age of 32, with a massive peak starting now (age 34-36).</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      3. CURRENT DASHA & TIMING OF PEAK SUCCESS
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>You are currently undergoing the Jupiter Mahadasha (The Great Period of Jupiter).</p>
-                      <p><strong>Jupiter’s Placement:</strong> Jupiter is in your 7th house (Gemini), aspecting your Lagna. This is a period of massive expansion through partnerships, public image, and legal ventures.</p>
-                      <p><strong>The Zenith Window:</strong> The period between 2026 and 2031 is your "Golden Window." This is when the seeds you planted in your 20s will bear fruit. You are moving toward a leadership role or a significant expansion of your own business/consultancy.</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      4. STRATEGIC PREDICTIONS
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify text-justify">
-                      <p>1. <strong>Mid-2026 Shift:</strong> You will likely experience a significant change in your professional designation or a pivot into a more lucrative industry. This shift will be driven by a desire for more "creative freedom."</p>
-                      <p>2. <strong>Financial Peak:</strong> Due to the exalted Mars and Venus placement in the 2nd house, substantial wealth accumulation is predicted through assets, real estate, or high-level corporate incentives.</p>
-                      <p>3. <strong>The Global Connection:</strong> With the 10th lord in the 3rd house (short travels/communication) and Jupiter in the 7th (others/foreigners), your career zenith involves dealing with international clients or working for a global entity.</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      5. POTENTIAL CHALLENGES (THE SHADOW SIDE)
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p><strong>Communication Rigidity:</strong> With Mars exalted in the house of speech, you can sometimes be too blunt or aggressive in professional meetings. This can create secret enemies.</p>
-                      <p><strong>Restlessness:</strong> Your Rohini Moon seeks constant growth, leading to burnout.</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      6. REMEDIAL MEASURES FOR PROFESSIONAL ACCELERATION
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>To ensure your path to the "Zenith" is unobstructed, the following Vedic prescriptions are recommended:</p>
-                      <p><strong>Primary Gemstone:</strong> Wear a high-quality Yellow Sapphire (Pukhraj) of approximately 5-7 carats in a gold ring on the index finger of your right hand on a Thursday morning. This strengthens your Lagna Lord, Jupiter.</p>
-                      <p><strong>Astro-Ritual:</strong> Offer water to the Sun (Arghya) every morning. This strengthens your 9th Lord (Fortune) and 10th Lord (Career) connection.</p>
-                      <p><strong>Mars Propitiation:</strong> On Tuesdays, donate red lentils or honey to a temple or a community kitchen. This balances the "Ugra" (fierce) energy of your exalted Mars, turning it into constructive leadership rather than conflict.</p>
-                      <p><strong>Mantra:</strong> Chant the "Om Brim Brihaspataye Namah" 108 times on Thursdays to maximize the benefits of your current Jupiter Mahadasha.</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      FINAL VEDIC ANALYSIS VERDICT
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>User, your chart shows the signature of a "Builder of Empires." Whether you are building a corporate career or your own enterprise, your Career Zenith is marked by authority, financial abundance, and intellectual dominance.</p>
-                      <p><strong>Focus Area for 2026:</strong> Strengthening professional partnerships. Do not walk alone; the Zenith is reached through the leverage of others.</p>
-                    </div>
-                    
-                    <div className="mt-[44px] border-t border-[#d97706] pt-[18px] serif-cormorant italic text-[16px] text-[#3b1f00]">
-                      <p>Peace & Happiness,<br /><strong className="not-italic font-bold text-[#92400e] tracking-[0.5px]">AstroKundli AI</strong></p>
-                    </div>
+          return (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[150] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="bg-[#0b0826] p-4 md:p-12 rounded-3xl max-w-4xl w-full relative max-h-[95vh] overflow-hidden flex flex-col shadow-2xl border border-amber-500/20">
+                <button className="absolute top-6 right-6 z-10 text-slate-400 hover:text-white transition-colors cursor-pointer" onClick={() => setShowSampleModal(false)}><X /></button>
+                
+                <div className="flex flex-col md:flex-row justify-between items-center mb-4 gap-4 px-4 pt-4 shrink-0">
+                  <div className="text-center md:text-left">
+                    <h2 className="text-2xl font-serif font-bold text-white tracking-wide">{sampleLang === 'en' ? "Sample Vedic Blueprints" : "वैदिक सैंपल ब्लूप्रिंट"}</h2>
+                    <p className="text-xs uppercase tracking-widest font-bold text-amber-500/80 mt-1">
+                      {sampleLang === 'en' ? "Preview premium astrology reports" : "प्रीमियम ज्योतिषीय रिपोर्ट का पूर्वावलोकन"}
+                    </p>
                   </div>
-                ) : (
-                  <div className="font-serif text-[#1a0f00] leading-relaxed text-[15px] max-w-3xl mx-auto border-[1.5px] border-[#b45309] p-6 md:p-10 relative bg-white" style={{ direction: 'ltr' }}>
-                    <div className="absolute top-4 left-4 w-1.5 h-1.5 bg-[#b45309] rounded-full"></div>
-                    
-                    <div className="serif-cormorant text-[#92400e] text-2xl font-bold uppercase tracking-[1.5px] leading-snug mt-2 mb-2 text-center border-b border-[#b45309]/30 pb-4">
-                       वैदिक करियर शिखर रिपोर्ट
-                    </div>
-                    
-                    <div className="serif-cormorant italic text-[17px] text-[#3b1f00] mb-[22px] tracking-[0.3px]">
-                       प्रणाम,
-                    </div>
-                    
-                    <div className="border border-[#d97706] bg-[#fffbf2] p-[18px] px-[22px] mb-[28px] grid grid-cols-1 sm:grid-cols-2 gap-y-[14px] gap-x-[28px]">
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">नाम</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">User</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">जन्म तिथि</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">1990-03-04</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">जन्म समय</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">प्रातः 3:30</span>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">जन्म स्थान</span>
-                         <span className="serif-cormorant font-semibold text-[14px] text-[#1a0f00]">XXX, भारत</span>
-                       </div>
-                       <div className="flex flex-col sm:col-span-2">
-                         <span className="serif-eb uppercase text-[9.5px] tracking-[1px] text-[#92400e] mb-[1px]">कुंडली प्रकार</span>
-                         <span className="serif-cormorant font-semibold text-[#14px] text-[#1a0f00]">करियर शिखर</span>
-                       </div>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      1. मुख्य सारांश: ब्रह्मांडीय खाका
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>प्रदान किए गए विवरणों के आधार पर आपकी जन्म कुंडली का विश्लेषण किया गया है। आपका जन्म धनु लग्न में हुआ है, जिसके स्वामी बृहस्पति हैं। आपका चंद्रमा वृषभ राशि में स्थित है, जिसका अर्थ है कि आपका जन्म नक्षत्र रोहिणी है, जो विकास और सृजन का तारा माना जाता है।</p>
-                      <p>आपके चार्ट की विशेषता एक "उच्च-तीव्रता वाले व्यावसायिक संरेखण" से है। आपके पास भौतिक सफलता के लिए दो सबसे शक्तिशाली सुयोग हैं: उच्च का चंद्रमा (मानसिक स्थिरता और विलासिता) और उच्च का मंगल (प्रशासनिक शक्ति और प्रेरणा)।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      2. करियर शिखर विश्लेषण
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      दशम भाव (कर्म भाव): आजीविका
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>आपका दशम भाव कन्या राशि में है, जिसके स्वामी बुध हैं। बुध आपके तृतीय भाव (कुंभ राशि) में सूर्य के साथ विराजमान हैं।</p>
-                      <p><strong>विश्लेषण:</strong> यह दर्शाता है कि आपका करियर शिखर संचार, नेटवर्किंग, तकनीकी कौशल या उद्यमशीलता के माध्यम से प्राप्त होगा। आप एक गतिहीन नौ-से-पांच की नौकरी के लिए नहीं बने हैं; आप एक ऐसी भूमिका के लिए बने हैं जिसमें रणनीतिक योजना, बातचीत और उच्च-स्तरीय बौद्धिक परिणाम शामिल हों।</p>
-                    </div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      शक्तिशाली केंद्र: द्वितीय भाव में उच्च का मंगल
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>मंगल आपकी कुंडली के वाणी और धन के द्वितीय भाव में मकर राशि में उच्च के हैं।</p>
-                      <p><strong>शिखर कारक:</strong> यह एक धन योग है। यह संकेत देता है कि आपके पास वित्तीय प्रबंधन या प्रशासनिक नेतृत्व में "पारस पत्थर" जैसी प्रतिभा है। आपका व्यक्तित्व बेहद प्रभावशाली है। जब आप बोलते हैं, तो पेशेवर स्तर पर लोग आपकी बात ध्यान से सुनते हैं।</p>
-                    </div>
-
-                    <div className="serif-eb font-bold text-[15px] text-[#92400e] mb-1">
-                      शनि-लग्न का प्रभाव
-                    </div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>शनि आपके प्रथम भाव (लग्न) में स्थित हैं।</p>
-                      <p><strong>शिखर कारक:</strong> यह दर्शाता है कि शिखर तक आपका उदय रात-रात में होने के बजाय स्थिर और क्रमिक होगा। शनि अनुशासन की मांग करते हैं। आपका करियर शिखर स्थायी रहने के लिए बना है, कोई अल्पकालिक बुलबुला नहीं। आप 32 वर्ष की आयु के बाद अपने जीवन की सबसे बड़ी ऊंचाइयों को देखेंगे, जिसका एक विशाल शिखर अभी (34-36 वर्ष की आयु में) शुरू हो रहा है।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      3. वर्तमान दशा और शिखर सफलता का समय
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>आप वर्तमान में बृहस्पति की महादशा (बृहस्पति की शुभ अवधि) से गुजर रहे हैं।</p>
-                      <p><strong>बृहस्पति की स्थिति:</strong> बृहस्पति आपके सप्तम भाव (मिथुन) में हैं, जो आपके लग्न को देख रहे हैं। यह साझेदारी, सार्वजनिक छवि और कानूनी उपक्रमों के माध्यम से बड़े विस्तार की अवधि है।</p>
-                      <p><strong>शिखर अंतराल:</strong> 2026 से 2031 की अवधि आपकी "सुनहरी खिड़की" है। यही वह समय है जब आपके द्वारा अपनी युवावस्था में बोए गए बीज फल देंगे। आप एक नेतृत्व भूमिका या अपने स्वयं के व्यवसाय/परामर्श के महत्वपूर्ण विस्तार की ओर बढ़ रहे हैं।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      4. रणनीतिक भविष्यवाणियां
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>1. <strong>2026 के मध्य का बदलाव:</strong> आप अपने पेशेवर पदनाम में एक महत्वपूर्ण बदलाव या अधिक आकर्षक उद्योग में बदलाव का अनुभव कर सकते हैं। यह बदलाव "रचनात्मक स्वतंत्रता" की इच्छा से प्रेरित होगा।</p>
-                      <p>2. <strong>वित्तीय शिखर:</strong> द्वितीय भाव में उच्च के मंगल और शुक्र की स्थिति के कारण, संपत्ति, अचल संपत्ति या उच्च-स्तरीय कॉर्पोरेट प्रोत्साहन के माध्यम से पर्याप्त धन संचय की भविष्यवाणी की गई है।</p>
-                      <p>3. <strong>वैश्विक संबंध:</strong> तृतीय भाव में दशमेश (लघु यात्रा/संचार) और सप्तम भाव में बृहस्पति (विदेशी संबंध) के साथ, आपका करियर शिखर अंतरराष्ट्रीय ग्राहकों से निपटने या वैश्विक इकाई के साथ काम करने से जुड़ा है।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      5. संभावित चुनौतियाँ (छाया पक्ष)
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p><strong>वाणी में कठोरता:</strong> वाणी के भाव में मंगल के उच्च होने से, आप कभी-कभी पेशेवर बैठकों में बहुत सीधे या आक्रामक हो सकते हैं। इससे गुप्त शत्रु पैदा हो सकते हैं।</p>
-                      <p><strong>बेचैनी:</strong> आपका रोहिणी चंद्रमा निरंतर विकास की तलाश में रहता है, जिससे मानसिक रूप से थकान हो सकती है।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      6. व्यावसायिक गति बढ़ाने के वैदिक उपाय
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>यह सुनिश्चित करने के लिए कि आपके करियर शिखर का मार्ग निष्कंटक रहे, निम्नलिखित वैदिक उपायों की सलाह दी जाती है:</p>
-                      <p><strong>मुख्य रत्न:</strong> गुरुवार की सुबह अपने दाहिने हाथ की तर्जनी उंगली में सोने की अंगूठी में लगभग 5-7 कैरेट का उच्च गुणवत्ता वाला पुखराज धारण करें। यह आपके लग्नेश बृहस्पति को बल देता है।</p>
-                      <p><strong>आदित्य अनुष्ठान:</strong> प्रतिदिन सुबह सूर्य को जल (अर्घ्य) अर्पित करें। यह आपकी किस्मत (नवमेश) और करियर (दशमेश) के संबंध को दृढ़ करता है।</p>
-                      <p><strong>मंगल की शांति:</strong> मंगलवार के दिन किसी मंदिर या सामुदायिक रसोई में लाल मसूर की दाल या शहद का दान करें। यह आपके उच्च के मंगल की उष्ण ऊर्जा को संतुलित करता है और इसे संघर्ष के बजाय रचनात्मक नेतृत्व में बदलता है।</p>
-                      <p><strong>मंत्र जप:</strong> अपनी वर्तमान बृहस्पति महादशा के लाभों को अधिकतम करने के लिए गुरुवार को 108 बार "ॐ बृं बृहस्पतये नमः" मंत्र का जाप करें।</p>
-                    </div>
-
-                    <div className="serif-cormorant font-bold text-[17px] text-[#92400e] mt-[32px] mb-[4px] uppercase tracking-[1px]">
-                      अंतिम वैदिक विश्लेषण
-                    </div>
-                    <div className="h-[1px] bg-[#1a0f00] opacity-25 w-full mb-[14px]"></div>
-                    <div className="serif-eb space-y-[13px] mb-6 text-justify">
-                      <p>User, आपका चार्ट एक "साम्राज्य निर्माता" के हस्ताक्षर दिखाता है। चाहे आप एक कॉर्पोरेट करियर का निर्माण कर रहे हों या अपना खुद का उद्यम, आपका करियर शिखर अधिकार, वित्तीय प्रचुरता और बौद्धिक प्रभुत्व द्वारा चिन्हित है।</p>
-                      <p><strong>फोकस क्षेत्र:</strong> व्यावसायिक साझेदारियों को मजबूत करना। अकेले न चलें; शिखर दूसरों के सहयोग और जुड़ाव से प्राप्त होता है।</p>
-                    </div>
-                    
-                    <div className="mt-[44px] border-t border-[#d97706] pt-[18px] serif-cormorant italic text-[16px] text-[#3b1f00]">
-                      <p>शांति एवं प्रसन्नता,<br /><strong className="not-italic font-bold text-[#92400e] tracking-[0.5px]">एस्ट्रोकुंडली एआई</strong></p>
-                    </div>
+                  <div className="flex bg-slate-950/60 p-1 rounded-full border border-white/10 shadow-inner shrink-0">
+                    <button 
+                      onClick={() => setSampleLang('en')} 
+                      className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-all cursor-pointer ${
+                        sampleLang === 'en' 
+                          ? 'bg-amber-600 text-white shadow-md shadow-amber-900/20 font-black' 
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      English
+                    </button>
+                    <button 
+                      onClick={() => setSampleLang('hi')} 
+                      className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-all cursor-pointer ${
+                        sampleLang === 'hi' 
+                          ? 'bg-amber-600 text-white shadow-md shadow-amber-900/20 font-black' 
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      हिन्दी
+                    </button>
                   </div>
-                )}
+                </div>
+
+                {/* Plan Selection Tabs */}
+                <div className="flex overflow-x-auto gap-2 pb-3 mb-6 scrollbar-thin px-4 border-b border-white/10 shrink-0">
+                  {t.pricing.plans.map((p: any) => {
+                    const isActive = samplePlanId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => setSamplePlanId(p.id)}
+                        className={`px-4 py-2 rounded-full text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer border ${
+                          isActive
+                            ? 'bg-gradient-to-r from-amber-500 to-amber-700 text-slate-950 border-transparent shadow-lg shadow-amber-500/10 scale-105 font-black'
+                            : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                
+                <div className="flex-1 overflow-y-auto px-2 md:px-4 pb-8">
+                  <style>{`
+                    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght=0,300;0,400;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght=0,400;0,500;0,700;1,400&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap');
+                    .serif-eb { font-family: 'EB Garamond', 'Tiro Devanagari Hindi', 'Times New Roman', serif; }
+                    .serif-cormorant { font-family: 'Cormorant Garamond', 'Tiro Devanagari Hindi', serif; }
+                    
+                    .sample-report-paper {
+                      background-color: #ffffff !important;
+                      background-image: none !important;
+                      color: #1a0f00 !important;
+                      border: 2px solid #b45309 !important;
+                      border-radius: 16px !important;
+                      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25) !important;
+                      backdrop-filter: none !important;
+                    }
+                    
+                    .sample-report-paper * {
+                      text-shadow: none !important;
+                    }
+                    
+                    .sample-report-paper .bg-\[\#fffbf2\] {
+                      background-color: #fffaf0 !important;
+                      background-image: none !important;
+                      border: 1px solid rgba(217, 119, 6, 0.25) !important;
+                    }
+                    
+                    .sample-report-paper .bg-\[\#fffdf9\] {
+                      background-color: #fffdf9 !important;
+                      background-image: none !important;
+                      border: 1px solid rgba(180, 83, 9, 0.15) !important;
+                    }
+                    
+                    .sample-report-paper .bg-white\/85 {
+                      background-color: #ffffff !important;
+                      background-image: none !important;
+                      border: 1px solid rgba(180, 83, 9, 0.12) !important;
+                    }
+                    
+                    .sample-report-paper .text-\[\#1a0f00\] {
+                      color: #1a0f00 !important;
+                    }
+                    
+                    .sample-report-paper .text-\[\#92400e\] {
+                      color: #92400e !important;
+                    }
+                    
+                    .sample-report-paper .text-\[\#3b1f00\] {
+                      color: #3b1f00 !important;
+                    }
+                    
+                    .sample-report-paper .text-slate-600 {
+                      color: #334155 !important;
+                    }
+                    
+                    .sample-report-paper .text-slate-500 {
+                      color: #475569 !important;
+                    }
+                    
+                    .sample-report-paper .text-slate-400 {
+                      color: #64748b !important;
+                    }
+
+                    .sample-report-paper circle.text-white\/5 {
+                      stroke: rgba(217, 119, 6, 0.1) !important;
+                    }
+                    
+                    .sample-report-paper .bg-\[\#fef3c7\] {
+                      background-color: #fef3c7 !important;
+                      background-image: none !important;
+                    }
+                    
+                    .sample-report-paper .bg-\[\#d97706\] {
+                      background-color: #d97706 !important;
+                      background-image: none !important;
+                    }
+                  `}</style>
+
+                  <PremiumCompatibilityReport 
+                    lang={sampleLang}
+                    activeSample={activeSample}
+                    compatibilityData={samplePlanId === 'match' ? compatibilityData : null}
+                    formData={formData}
+                    partnerDetails={samplePlanId === 'match' ? partnerDetails : {}}
+                    isCustomMatch={samplePlanId === 'match' ? isCustomMatch : false}
+                  />
+                </div>
+                
+                <div className="mt-4 flex justify-center shrink-0">
+                  <button 
+                    onClick={() => setShowSampleModal(false)} 
+                    className="px-12 py-3 bg-amber-600 text-white rounded-full font-bold uppercase tracking-widest shadow-xl hover:bg-amber-700 transition-all text-xs cursor-pointer"
+                  >
+                    {sampleLang === 'en' ? "Close Sample" : "नमूना बंद करें"}
+                  </button>
+                </div>
               </div>
-              
-              <div className="mt-4 flex justify-center shrink-0">
-                <button 
-                  onClick={() => setShowSampleModal(false)} 
-                  className="px-12 py-3 bg-amber-600 text-white rounded-full font-bold uppercase tracking-widest shadow-xl hover:bg-amber-700 transition-all text-xs cursor-pointer"
-                >
-                  Close Sample
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
 
       {/* Floating Chat Support Widget */}

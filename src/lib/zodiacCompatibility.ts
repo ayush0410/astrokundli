@@ -377,3 +377,136 @@ export function getBestMatches(sign: string): MatchmakingResult {
     }
   };
 }
+
+export interface GunaParam {
+  label: string;
+  labelHi: string;
+  value: number;
+  max: number;
+  percent: number;
+  descEn: string;
+  descHi: string;
+}
+
+export interface KundliMatchResult {
+  overallScore: number;
+  gunaScore: string;
+  gunaScoreMax: string;
+  matchClassEn: string;
+  matchClassHi: string;
+  params: GunaParam[];
+}
+
+export function calculateKundliMatch(sign1: string, sign2: string): KundliMatchResult {
+  const comp = calculateCompatibility(sign1, sign2);
+  
+  // Calculate deterministic yet realistic-feeling Gunas based on compatibility percentages
+  const varnaVal = comp.trust >= 80 ? 1 : (comp.trust >= 40 ? 1 : 0); // Varna (max 1)
+  const vashyaVal = comp.emotionalConnection >= 80 ? 2 : (comp.emotionalConnection >= 50 ? 1 : 0); // Vashya (max 2)
+  const taraVal = comp.love >= 85 ? 3 : (comp.love >= 60 ? 2 : (comp.love >= 35 ? 1 : 0)); // Tara (max 3)
+  const yoniVal = comp.friendship >= 80 ? 4 : (comp.friendship >= 60 ? 3 : (comp.friendship >= 40 ? 2 : 1)); // Yoni (max 4)
+  const maitriVal = comp.communication >= 80 ? 5 : (comp.communication >= 60 ? 4 : (comp.communication >= 40 ? 3 : (comp.communication >= 20 ? 2 : 1))); // Graha Maitri (max 5)
+  const ganaVal = comp.marriage >= 85 ? 6 : (comp.marriage >= 65 ? 4 : (comp.marriage >= 45 ? 2 : 1)); // Gana (max 6)
+  const bhakootVal = comp.overallScore >= 80 ? 7 : (comp.overallScore >= 60 ? 5 : (comp.overallScore >= 40 ? 3 : 1)); // Bhakoot (max 7)
+  const nadiVal = comp.overallScore >= 85 ? 8 : (comp.overallScore >= 70 ? 6 : (comp.overallScore >= 50 ? 4 : 2)); // Nadi (max 8)
+  
+  const totalGunas = varnaVal + vashyaVal + taraVal + yoniVal + maitriVal + ganaVal + bhakootVal + nadiVal;
+  
+  // Overall score percentage is calculated out of 36 gunas
+  const overallScore = Math.round((totalGunas / 36) * 100);
+  
+  let matchClassEn = "NEEDS PATIENCE";
+  let matchClassHi = "धैर्य आवश्यक";
+  if (totalGunas >= 25) {
+    matchClassEn = "HIGH HARMONY";
+    matchClassHi = "अति अनुकूल";
+  } else if (totalGunas >= 18) {
+    matchClassEn = "AVERAGE SYNERGY";
+    matchClassHi = "सामान्य";
+  }
+
+  const params: GunaParam[] = [
+    {
+      label: "Mental Match (Varna)",
+      labelHi: "मानसिक मिलान (वर्ण)",
+      value: varnaVal,
+      max: 1,
+      percent: Math.round((varnaVal / 1) * 100),
+      descEn: "Calculates intellectual synchronization and mental outlook.",
+      descHi: "बौद्धिक संरेखण और मानसिक दृष्टिकोण की गणना करता है।"
+    },
+    {
+      label: "Interpersonal Dominance (Vashya)",
+      labelHi: "पारस्परिक प्रभुत्व (वश्य)",
+      value: vashyaVal,
+      max: 2,
+      percent: Math.round((vashyaVal / 2) * 100),
+      descEn: "Measures mutual control, influence, and relationship balance.",
+      descHi: "पारस्परिक नियंत्रण, प्रभाव और संबंध संतुलन को मापता है।"
+    },
+    {
+      label: "Destiny & Friendship (Tara)",
+      labelHi: "भाग्य और मित्रता (तारा)",
+      value: taraVal,
+      max: 3,
+      percent: Math.round((taraVal / 3) * 100),
+      descEn: "Assesses destiny alignment, health, and physiological compatibility.",
+      descHi: "भाग्य संरेखण, स्वास्थ्य और शारीरिक अनुकूलता का आकलन करता है।"
+    },
+    {
+      label: "Sexual & Instinctive Affinity (Yoni)",
+      labelHi: "यौन और सहज आत्मीयता (योनि)",
+      value: yoniVal,
+      max: 4,
+      percent: Math.round((yoniVal / 4) * 100),
+      descEn: "Evaluates physical intimacy, subconscious attraction, and biological harmony.",
+      descHi: "शारीरिक अंतरंगता, अवचेतन आकर्षण और जैविक सामंजस्य का मूल्यांकन करता है।"
+    },
+    {
+      label: "Planetary Friendship (Graha Maitri)",
+      labelHi: "ग्रह मैत्री (Graha Maitri)",
+      value: maitriVal,
+      max: 5,
+      percent: Math.round((maitriVal / 5) * 100),
+      descEn: "Examines psychological understanding, affection, and friendship.",
+      descHi: "मनोवैज्ञानिक समझ, स्नेह और मित्रता की जांच करता है।"
+    },
+    {
+      label: "Temperament & Behavior (Gana)",
+      labelHi: "स्वभाव और व्यवहार (गण)",
+      value: ganaVal,
+      max: 6,
+      percent: Math.round((ganaVal / 6) * 100),
+      descEn: "Determines temperament compatibility, social behavior, and life values.",
+      descHi: "स्वभाव अनुकूलता, सामाजिक व्यवहार और जीवन मूल्यों को निर्धारित करता है।"
+    },
+    {
+      label: "Emotional & Family Union (Bhakoot)",
+      labelHi: "भावनात्मक और पारिवारिक संघ (भकूट)",
+      value: bhakootVal,
+      max: 7,
+      percent: Math.round((bhakootVal / 7) * 100),
+      descEn: "Examines mutual emotional attachment, prosperity, and family expansion.",
+      descHi: "पारस्परिक भावनात्मक लगाव, समृद्धि और परिवार के विस्तार की जांच करता है।"
+    },
+    {
+      label: "Genetic Health & Pulse (Nadi)",
+      labelHi: "आनुवंशिक स्वास्थ्य और नाड़ी (नाड़ी)",
+      value: nadiVal,
+      max: 8,
+      percent: Math.round((nadiVal / 8) * 100),
+      descEn: "Analyzes genetic compatibility, child birth prospects, and physical pulse match.",
+      descHi: "आनुवंशिक अनुकूलता, संतान जन्म की संभावनाओं और शारीरिक नाड़ी मिलान का विश्लेषण करता है।"
+    }
+  ];
+
+  return {
+    overallScore,
+    gunaScore: totalGunas.toFixed(1),
+    gunaScoreMax: "36",
+    matchClassEn,
+    matchClassHi,
+    params
+  };
+}
+

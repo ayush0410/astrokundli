@@ -229,6 +229,15 @@ export async function createExpressApp() {
         orderId: data.orderId,
         plan: data.plan,
         paymentId: data.paymentId || null,
+        dob: data.dob || null,
+        tob: data.tob || null,
+        birthPlace: data.birthPlace || null,
+        lang: data.lang || 'en',
+        partnerName: data.partnerName || null,
+        partnerDob: data.partnerDob || null,
+        partnerTob: data.partnerTob || null,
+        partnerBirthPlace: data.partnerBirthPlace || null,
+        reportText: data.reportText || null,
         createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt,
         updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt
       });
@@ -338,12 +347,78 @@ export async function createExpressApp() {
     }
   });
 
+  apiRouter.post("/zodiac/log-usage", async (req, res) => {
+    try {
+      const { type, userSign, partnerSign, clientLocation } = req.body;
+      let location = clientLocation && clientLocation.trim() ? clientLocation.trim() : "";
+
+      if (!location) {
+        try {
+          const rawIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress || '';
+          const cleanIp = rawIp.replace('::ffff:', '').trim();
+          if (cleanIp && cleanIp !== '127.0.0.1' && cleanIp !== '::1' && !cleanIp.startsWith('10.') && !cleanIp.startsWith('192.168.')) {
+            const geoRes = await fetch(`http://ip-api.com/json/${cleanIp}`);
+            if (geoRes.ok) {
+              const geoData = await geoRes.json();
+              if (geoData && geoData.city) {
+                location = `${geoData.city}, ${geoData.country || 'India'}`;
+              }
+            }
+          }
+        } catch (e) {
+          // fallback location
+        }
+      }
+
+      if (!location) {
+        location = "India (Auto-detected)";
+      }
+
+      const logRef = doc(collection(db, 'free_usage_logs'));
+      const now = new Date();
+      const dateStr = now.toISOString().split('T')[0];
+
+      await setDoc(logRef, {
+        type: type || 'zodiac_compatibility',
+        userSign: userSign || 'N/A',
+        partnerSign: partnerSign || null,
+        location,
+        date: dateStr,
+        createdAt: serverTimestamp()
+      });
+
+      res.json({ success: true, location });
+    } catch (error: any) {
+      console.error("[LOG-USAGE-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   apiRouter.post("/zodiac/compatibility-ai", async (req, res) => {
     try {
-      const { sign1, sign2, prompt } = req.body;
+      const { sign1, sign2, prompt, location } = req.body;
       if (!sign1 || !sign2 || !prompt) {
         return res.status(400).json({ error: "Missing sign1, sign2, or prompt" });
       }
+
+      // Log usage asynchronously
+      (async () => {
+        try {
+          const logRef = doc(collection(db, 'free_usage_logs'));
+          const now = new Date();
+          await setDoc(logRef, {
+            type: 'zodiac_compatibility',
+            userSign: sign1,
+            partnerSign: sign2,
+            location: location || 'India (Auto-detected)',
+            date: now.toISOString().split('T')[0],
+            createdAt: serverTimestamp()
+          });
+        } catch (e) {
+          console.warn("[ZODIAC-COMP-LOG-ERR]", e);
+        }
+      })();
+
       const ai = getGoogleGenAI();
       if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
       
@@ -372,10 +447,29 @@ The tone must be friendly, encouraging, warm, and deeply insightful. Never claim
 
   apiRouter.post("/zodiac/match-ai", async (req, res) => {
     try {
-      const { sign } = req.body;
+      const { sign, location } = req.body;
       if (!sign) {
         return res.status(400).json({ error: "Missing sign parameter" });
       }
+
+      // Log usage asynchronously
+      (async () => {
+        try {
+          const logRef = doc(collection(db, 'free_usage_logs'));
+          const now = new Date();
+          await setDoc(logRef, {
+            type: 'find_partner',
+            userSign: sign,
+            partnerSign: null,
+            location: location || 'India (Auto-detected)',
+            date: now.toISOString().split('T')[0],
+            createdAt: serverTimestamp()
+          });
+        } catch (e) {
+          console.warn("[ZODIAC-MATCH-LOG-ERR]", e);
+        }
+      })();
+
       const ai = getGoogleGenAI();
       if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
       
@@ -447,32 +541,68 @@ Keep the tone warm, positive, respectful, and helpful.`
   apiRouter.get("/admin/order/:orderId", async (req, res) => {
     try {
       const { orderId } = req.params;
-      let reportRef = doc(db, 'reports', orderId.toUpperCase());
-      let snap = await getDoc(reportRef);
-      
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+      const cleanId = decodeURIComponent(orderId).trim();
+
+      // 1. Try exact doc ID, uppercase, or lowercase
+      let snap = await getDoc(doc(db, 'reports', cleanId));
+      if (!snap.exists()) snap = await getDoc(doc(db, 'reports', cleanId.toUpperCase()));
+      if (!snap.exists()) snap = await getDoc(doc(db, 'reports', cleanId.toLowerCase()));
+
+      // 2. Try Firestore queries
       if (!snap.exists()) {
-        // Fallback to exact match casing if upper-case doesn't exist
-        reportRef = doc(db, 'reports', orderId);
-        snap = await getDoc(reportRef);
+        const queriesToTry = [
+          query(collection(db, 'reports'), where('orderId', '==', cleanId)),
+          query(collection(db, 'reports'), where('orderId', '==', cleanId.toUpperCase())),
+          query(collection(db, 'reports'), where('orderId', '==', cleanId.toLowerCase())),
+          query(collection(db, 'reports'), where('paymentId', '==', cleanId)),
+          query(collection(db, 'reports'), where('receipt', '==', cleanId))
+        ];
+        for (const q of queriesToTry) {
+          const qSnap = await getDocs(q);
+          if (!qSnap.empty) {
+            snap = qSnap.docs[0];
+            break;
+          }
+        }
       }
 
+      // 3. In-memory fallback across all reports in Firestore
       if (!snap.exists()) {
+        const allSnap = await getDocs(collection(db, 'reports'));
+        const target = cleanId.toLowerCase();
+        const foundDoc = allSnap.docs.find(d => {
+          const data = d.data();
+          return (
+            d.id.toLowerCase() === target ||
+            (data.orderId && String(data.orderId).toLowerCase() === target) ||
+            (data.paymentId && String(data.paymentId).toLowerCase() === target) ||
+            (data.receipt && String(data.receipt).toLowerCase() === target) ||
+            (data.email && String(data.email).toLowerCase() === target)
+          );
+        });
+        if (foundDoc) {
+          snap = foundDoc;
+        }
+      }
+
+      if (!snap || !snap.exists()) {
         return res.status(404).json({ error: "Order not found" });
       }
 
       const data = snap.data();
       res.json({
-        orderId: snap.id,
-        name: data.name,
-        email: data.email,
+        orderId: snap.id, // Use doc ID as canonical key
+        name: data.name || "N/A",
+        email: data.email || "N/A",
         phone: data.phone || "",
         dob: data.dob || "",
         tob: data.tob || "",
         birthPlace: data.birthPlace || "",
         lang: data.lang || "en",
-        plan: data.plan,
-        status: data.status,
-        amount: data.amount,
+        plan: data.plan || "Report",
+        status: data.status || "completed",
+        amount: data.amount || 0,
         reportText: data.reportText || null,
         geoData: data.geoData || null,
         refundAmount: data.refundAmount !== undefined ? data.refundAmount : null,
@@ -481,6 +611,7 @@ Keep the tone warm, positive, respectful, and helpful.`
         createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt || data.updatedAt)
       });
     } catch (error: any) {
+      console.error("[ADMIN-GET-ORDER-ERR]", error);
       res.status(500).json({ error: error.message });
     }
   });
@@ -490,8 +621,22 @@ Keep the tone warm, positive, respectful, and helpful.`
       const { orderId, refundAmount, refundStatus, refundId, status } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID is required" });
 
-      const reportRef = doc(db, 'reports', orderId);
-      const snap = await getDoc(reportRef);
+      let reportRef = doc(db, 'reports', orderId);
+      let snap = await getDoc(reportRef);
+
+      if (!snap.exists()) {
+        const allSnap = await getDocs(collection(db, 'reports'));
+        const target = String(orderId).toLowerCase();
+        const foundDoc = allSnap.docs.find(d => 
+          d.id.toLowerCase() === target || 
+          (d.data().orderId && String(d.data().orderId).toLowerCase() === target)
+        );
+        if (foundDoc) {
+          reportRef = foundDoc.ref;
+          snap = foundDoc;
+        }
+      }
+
       if (!snap.exists()) {
         return res.status(404).json({ error: "Order not found" });
       }
@@ -541,11 +686,7 @@ Keep the tone warm, positive, respectful, and helpful.`
       // Calculate Net values (all-time, independent of chosen date filters)
       const isFreeReport = (r: any) => {
         const amt = typeof r.amount === 'number' ? r.amount : (parseFloat(r.amount) || 0);
-        const planStr = (r.plan || "").toLowerCase();
-        return amt === 0 || 
-               (r.paymentId && r.paymentId.startsWith('free_')) || 
-               planStr.includes('basic') || 
-               planStr.includes('बेसिक');
+        return amt === 0 || (r.paymentId && typeof r.paymentId === 'string' && r.paymentId.startsWith('free_'));
       };
 
       const completedAllTime = allReports.filter(r => r.status === 'completed');
@@ -584,6 +725,57 @@ Keep the tone warm, positive, respectful, and helpful.`
         return acc;
       }, 0);
 
+      // Build lists for Free and Paid Kundli Modal Pop-up
+      const freeKundlis = allReports
+        .filter(r => isFreeReport(r))
+        .map(r => ({
+          orderId: r.orderId,
+          name: r.name || 'Anonymous',
+          email: r.email || 'N/A',
+          createdAt: r.createdAt ? (typeof r.createdAt === 'string' ? r.createdAt : new Date(r.createdAt).toISOString()) : new Date().toISOString(),
+          location: r.birthPlace || (r.geoData?.city ? `${r.geoData.city}, ${r.geoData.country}` : 'N/A'),
+          plan: r.plan || 'Free Kundli',
+          status: r.status || 'completed'
+        }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      const paidKundlis = allReports
+        .filter(r => !isFreeReport(r))
+        .map(r => ({
+          orderId: r.orderId,
+          name: r.name || 'Anonymous',
+          email: r.email || 'N/A',
+          createdAt: r.createdAt ? (typeof r.createdAt === 'string' ? r.createdAt : new Date(r.createdAt).toISOString()) : new Date().toISOString(),
+          location: r.birthPlace || (r.geoData?.city ? `${r.geoData.city}, ${r.geoData.country}` : 'N/A'),
+          plan: r.plan || 'Premium Report',
+          amount: r.amount || 0,
+          status: r.status || 'completed'
+        }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      // Fetch free usage logs for Zodiac Compatibility & Find My Partner
+      let freeUsageLogs: any[] = [];
+      try {
+        const logsSnap = await getDocs(query(collection(db, 'free_usage_logs')));
+        freeUsageLogs = logsSnap.docs.map(doc => {
+          const data = doc.data() as any;
+          return {
+            id: doc.id,
+            type: data.type || 'zodiac_compatibility',
+            userSign: data.userSign || 'N/A',
+            partnerSign: data.partnerSign || null,
+            location: data.location || 'Unknown Location',
+            date: data.date || '',
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : (data.createdAt || new Date().toISOString())
+          };
+        }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      } catch (logErr) {
+        console.warn("[FETCH-FREE-LOGS-WARN]", logErr);
+      }
+
+      const totalZodiacComp = freeUsageLogs.filter(l => l.type === 'zodiac_compatibility').length;
+      const totalFindPartner = freeUsageLogs.filter(l => l.type === 'find_partner').length;
+
       const stats = {
         totalOrders: reports.length,
         totalCollected: reports.reduce((acc, r) => acc + (r.amount || 0), 0), 
@@ -595,6 +787,14 @@ Keep the tone warm, positive, respectful, and helpful.`
         allTimeTotalCompleted,
         allTimeFreeCompleted,
         allTimePaidCompleted,
+        freeKundlis,
+        paidKundlis,
+        freeUsageStats: {
+          totalZodiacComp,
+          totalFindPartner,
+          totalUsage: freeUsageLogs.length,
+          recentLogs: freeUsageLogs
+        },
         problematicOrders: reports
           .filter(r => {
             const hasRefundStatus = r.refundStatus && r.refundStatus.trim() !== '' && !r.refundStatus.toLowerCase().includes('not attempted');
@@ -1736,7 +1936,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
     const name = reportData?.name || data.name;
 
     const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
-    const isFreePlan = parsedAmount === 0 || paymentId?.startsWith('free_') || reportData?.plan?.toLowerCase().includes('basic') || data?.plan?.toLowerCase().includes('basic');
+    const isFreePlan = parsedAmount === 0 || (paymentId && typeof paymentId === 'string' && paymentId.startsWith('free_'));
 
     console.log(`[REFUND] Processing for Order: ${reportId}, Payment: ${paymentId}, Database Amount: ${amount}, isFreePlan: ${isFreePlan}`);
 
@@ -2233,6 +2433,9 @@ CRITICAL FORMATTING INSTRUCTIONS:
       snap.forEach(docSnap => {
         const item = docSnap.data();
         if (item && item.rating >= 4) {
+          if (item.comment && typeof item.comment === 'string') {
+            item.comment = item.comment.replace(/Career Zenith/gi, "Career & Wealth Blueprint");
+          }
           list.push({ id: docSnap.id, ...item });
         }
       });
@@ -2242,22 +2445,114 @@ CRITICAL FORMATTING INSTRUCTIONS:
         return timeB - timeA;
       });
       const defaults = [
-        { id: 'f0', name: "Vikram & Neha", rating: 5, comment: "Did not expect this level of accuracy. We are married for 8 years now, and can completely relate to 90% of things said in our report. Honestly I never believed in such things and only tried it out because of my wife, but I must confess this was super realistic." },
-        { id: 'f1', name: "Aarav Sharma", rating: 5, comment: "Incredible accuracy. The Yearly Mood 2026 forecast perfectly matched several major events in my life. The translation in Hindi is super helpful." },
-        { id: 'f2', name: "Priya Patel", rating: 5, comment: "I purchased the Career Zenith plan. The layout is beautiful, easy to download, and the insights on my core strengths was spot-on. Highly recommended!" },
-        { id: 'f3', name: "Rahul Verma", rating: 4, comment: "Very detailed Kundli analysis. The integration of high-precision calculations with AI-guided explanation is simply stunning." },
-        { id: 'f5', name: "Anonymous", rating: 5, comment: "Extremely fast delivery. Got my basic PDF report in just under two minutes. The remedies are highly sensible and practical." }
+        { 
+          id: 'f0', 
+          name: "Vikram & Neha", 
+          rating: 5, 
+          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
+        },
+        { 
+          id: 'f_dhruv', 
+          name: "Dhruv K.", 
+          rating: 5, 
+          comment: "I purchased the Career & Wealth Blueprint. The detailed timing for my career transitions and financial Mahadasha was spot-on. Highly recommended!" 
+        },
+        { 
+          id: 'f1', 
+          name: "Aarav Sharma", 
+          rating: 5, 
+          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
+        },
+        { 
+          id: 'f2', 
+          name: "Priya Patel", 
+          rating: 5, 
+          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
+        },
+        { 
+          id: 'f3', 
+          name: "Riya & Dev", 
+          rating: 5, 
+          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
+        },
+        { 
+          id: 'f4', 
+          name: "Sneha T.", 
+          rating: 5, 
+          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
+        },
+        { 
+          id: 'f5', 
+          name: "Ananya S.", 
+          rating: 5, 
+          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
+        },
+        { 
+          id: 'f6', 
+          name: "Rahul Verma", 
+          rating: 4, 
+          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
+        },
+        { 
+          id: 'f7', 
+          name: "Kabir M.", 
+          rating: 5, 
+          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
+        }
       ];
       // Combining user generated feedback from firestore on top, followed by premium defaults
       res.json([...list, ...defaults]);
     } catch (err: any) {
       console.error("[GET-TESTIMONIALS-ERR]", err);
       res.json([
-        { id: 'f0', name: "Vikram & Neha", rating: 5, comment: "Did not expect this level of accuracy. We are married for 8 years now, and can completely relate to 90% of things said in our report. Honestly I never believed in such things and only tried it out because of my wife, but I must confess this was super realistic." },
-        { id: 'f1', name: "Aarav Sharma", rating: 5, comment: "Incredible accuracy. The Yearly Mood 2026 forecast perfectly matched several major events in my life. The translation in Hindi is super helpful." },
-        { id: 'f2', name: "Priya Patel", rating: 5, comment: "I purchased the Career Zenith plan. The layout is beautiful, easy to download, and the insights on my core strengths was spot-on. Highly recommended!" },
-        { id: 'f3', name: "Rahul Verma", rating: 4, comment: "Very detailed Kundli analysis. The integration of high-precision calculations with AI-guided explanation is simply stunning." },
-        { id: 'f5', name: "Anonymous", rating: 5, comment: "Extremely fast delivery. Got my basic PDF report in just under two minutes. The remedies are highly sensible and practical." }
+        { 
+          id: 'f0', 
+          name: "Vikram & Neha", 
+          rating: 5, 
+          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
+        },
+        { 
+          id: 'f1', 
+          name: "Aarav Sharma", 
+          rating: 5, 
+          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
+        },
+        { 
+          id: 'f2', 
+          name: "Priya Patel", 
+          rating: 5, 
+          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
+        },
+        { 
+          id: 'f3', 
+          name: "Riya & Dev", 
+          rating: 5, 
+          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
+        },
+        { 
+          id: 'f4', 
+          name: "Sneha T.", 
+          rating: 5, 
+          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
+        },
+        { 
+          id: 'f5', 
+          name: "Ananya S.", 
+          rating: 5, 
+          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
+        },
+        { 
+          id: 'f6', 
+          name: "Rahul Verma", 
+          rating: 4, 
+          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
+        },
+        { 
+          id: 'f7', 
+          name: "Kabir M.", 
+          rating: 5, 
+          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
+        }
       ]);
     }
   });

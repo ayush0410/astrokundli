@@ -239,9 +239,10 @@ interface FreeZodiacCenterProps {
   lang: 'en' | 'hi';
   onCtaSelect: () => void;
   activeTab?: 'comp' | 'match';
+  userLocation?: string;
 }
 
-export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propActiveTab }: FreeZodiacCenterProps) {
+export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propActiveTab, userLocation }: FreeZodiacCenterProps) {
   const [activeTab, setActiveTab] = useState<'comp' | 'match'>('comp');
   const t = tMap[lang];
 
@@ -372,7 +373,8 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
         body: JSON.stringify({
           sign1,
           sign2,
-          prompt: result.summaryPrompt
+          prompt: result.summaryPrompt,
+          location: userLocation
         })
       })
       .then(res => res.json())
@@ -431,7 +433,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
       const response = await fetch('/api/zodiac/match-ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sign: activeSign })
+        body: JSON.stringify({ sign: activeSign, location: userLocation })
       });
       const data = await response.json();
       if (data.text) {
@@ -483,7 +485,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
         
         {/* Header Section */}
         <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 rounded-full border border-amber-500/20 text-amber-400 font-extrabold uppercase tracking-widest text-[9px] mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-amber-500/10 rounded-full border border-amber-500/20 text-amber-400 font-extrabold uppercase tracking-widest text-[13px] sm:text-[11px] mb-4">
             <Sparkles className="w-3.5 h-3.5 animate-spin-slow" /> {lang === 'en' ? "Love & Compatibility" : "प्यार और अनुकूलता"}
           </div>
           <h2 className="text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md mb-4">{t.title}</h2>
@@ -497,7 +499,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
           <div className="bg-[#0a0724] p-1.5 rounded-full border border-white/10 shadow-inner flex items-center gap-1.5">
             <button
               onClick={() => setActiveTab('comp')}
-              className={`px-6 py-3 rounded-full font-bold uppercase tracking-wider text-[11px] transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-6 py-3 rounded-full font-bold uppercase tracking-wider text-[14px] sm:text-[12px] transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'comp'
                   ? 'bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white shadow-md shadow-amber-500/10'
                   : 'text-slate-400 hover:text-white'
@@ -508,7 +510,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
             </button>
             <button
               onClick={() => setActiveTab('match')}
-              className={`px-6 py-3 rounded-full font-bold uppercase tracking-wider text-[11px] transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-6 py-3 rounded-full font-bold uppercase tracking-wider text-[14px] sm:text-[12px] transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'match'
                   ? 'bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white shadow-md shadow-amber-500/10'
                   : 'text-slate-400 hover:text-white'
@@ -543,13 +545,13 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                       <h3 className="font-serif font-bold text-lg text-white">
                         {lang === 'en' ? "Select Signs" : "राशियाँ चुनें"}
                       </h3>
-                      <p className="text-[10px] text-amber-500 font-bold uppercase tracking-widest">Traditional Astrology Match</p>
+                      <p className="text-[14px] sm:text-[12px] text-amber-500 font-bold uppercase tracking-widest">Traditional Astrology Match</p>
                     </div>
                   </div>
 
                   <form onSubmit={handleCalculateComp} className="space-y-5">
                     <div className="space-y-2">
-                      <label className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <label className="text-[13px] sm:text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         {t.yourSign}
                       </label>
@@ -574,7 +576,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: -8, scale: 0.95 }}
                                 transition={{ duration: 0.2 }}
-                                className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-2xl max-h-60 overflow-y-auto z-50 shadow-2xl py-2 scrollbar-thin divide-y divide-white/5"
+                                className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-[24px] max-h-60 overflow-y-auto z-50 shadow-2xl py-2.5 scrollbar-thin divide-y divide-white/5"
                               >
                                 {zodiacList.map(sign => (
                                   <div
@@ -584,7 +586,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                       setOpenDropdown(null);
                                       setFormError('');
                                     }}
-                                    className={`px-4 py-3 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 hover:bg-amber-500/10 hover:text-amber-300 ${sign1 === sign ? 'text-amber-400 bg-white/5' : 'text-white'}`}
+                                    className={`px-4 py-3 mx-2 my-0.5 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 rounded-xl hover:bg-amber-500/10 hover:text-amber-300 ${sign1 === sign ? 'text-amber-400 bg-white/5' : 'text-white'}`}
                                   >
                                     <span className="text-base text-amber-500/80">{zodiacSigns[sign].symbol}</span>
                                     <span>{sign}</span>
@@ -599,7 +601,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <label className="text-[13px] sm:text-[11px] font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                         {t.partnerSign}
                       </label>
@@ -624,7 +626,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: -8, scale: 0.95 }}
                                 transition={{ duration: 0.2 }}
-                                className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-2xl max-h-60 overflow-y-auto z-50 shadow-2xl py-2 scrollbar-thin divide-y divide-white/5"
+                                className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-[24px] max-h-60 overflow-y-auto z-50 shadow-2xl py-2.5 scrollbar-thin divide-y divide-white/5"
                               >
                                 {zodiacList.map(sign => (
                                   <div
@@ -634,7 +636,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                       setOpenDropdown(null);
                                       setFormError('');
                                     }}
-                                    className={`px-4 py-3 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 hover:bg-rose-500/10 hover:text-rose-300 ${sign2 === sign ? 'text-rose-400 bg-white/5' : 'text-white'}`}
+                                    className={`px-4 py-3 mx-2 my-0.5 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 rounded-xl hover:bg-rose-500/10 hover:text-rose-300 ${sign2 === sign ? 'text-rose-400 bg-white/5' : 'text-white'}`}
                                   >
                                     <span className="text-base text-rose-500/80">{zodiacSigns[sign].symbol}</span>
                                     <span>{sign}</span>
@@ -649,12 +651,12 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                     </div>
 
                     {formError && (
-                      <p className="text-xs text-rose-400 font-bold px-1">{formError}</p>
+                      <p className="text-[13px] sm:text-[11px] text-rose-400 font-bold px-1">{formError}</p>
                     )}
 
                     <button
                       type="submit"
-                      className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white py-4 px-6 rounded-2xl font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-md cursor-pointer mt-2 border border-amber-400/20"
+                      className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white py-4 px-6 rounded-2xl font-extrabold uppercase tracking-widest text-[13px] sm:text-[11px] hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-md cursor-pointer mt-2 border border-amber-400/20"
                     >
                       {t.checkBtn} <Sparkles className="w-4 h-4 text-amber-200" />
                     </button>
@@ -667,7 +669,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                           setIsZodiacModalOpen(true);
                           setCalculatedZodiac(null);
                         }}
-                        className="text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors underline cursor-pointer inline-flex items-center gap-1.5"
+                        className="text-[13px] sm:text-[11px] font-bold text-amber-400 hover:text-amber-300 transition-colors underline cursor-pointer inline-flex items-center gap-1.5"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         {lang === 'en' ? "Don't know your Zodiac sign? Find out" : "अपनी राशि नहीं जानते? पता लगाएं"}
@@ -705,19 +707,19 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                       <div className="bg-[#0f0b34]/60 backdrop-blur-md p-8 md:p-10 rounded-[32px] border border-white/10 shadow-2xl shadow-indigo-950/40 space-y-8 text-white">
                         
                         {/* Upper Control Bar with reset button */}
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-white/5 w-full">
+                        <div className="flex flex-col sm:flex-row justify-between items-center sm:items-center gap-5 pb-5 border-b border-white/5 w-full">
                           <button
                             onClick={() => {
                               setCompResult(null);
                               setIsAnalyzingComp(false);
                             }}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-xl font-bold text-xs text-amber-200 hover:text-white hover:scale-105 transition-all cursor-pointer shadow-sm shrink-0"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-xl font-bold text-[13px] sm:text-[11px] text-amber-200 hover:text-white hover:scale-105 transition-all cursor-pointer shadow-sm shrink-0"
                           >
                             <ArrowRight className="w-3.5 h-3.5 rotate-180 text-amber-500" />
                             {lang === 'en' ? "Change Signs" : "राशियाँ बदलें"}
                           </button>
                           
-                          <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <div className="px-3.5 py-1.5 bg-rose-500/10 border border-rose-500/20 rounded-full text-[13px] sm:text-[11px] text-rose-300 font-black uppercase tracking-widest flex items-center gap-1.5 shadow-sm">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
                             {lang === 'en' ? "Astrological Affinity Report" : "ज्योतिषीय अनुकूलता रिपोर्ट"}
                           </div>
@@ -780,7 +782,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                 </span>
                               </div>
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 font-sans mt-3">
+                            <span className="text-[12px] sm:text-[11px] font-black uppercase tracking-widest text-slate-400 font-sans mt-3">
                               {t.overallComp}
                             </span>
                           </div>
@@ -797,7 +799,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                 <ZodiacIcon sign={sign2} className="w-5 h-5 text-rose-400" />
                                 <span>{sign2}</span>
                               </div>
-                              <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] uppercase tracking-wider ${
+                              <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[12px] sm:text-[10px] uppercase tracking-wider ${
                                 compResult.overallScore >= 80 ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
                                 : compResult.overallScore >= 65 ? 'bg-sky-500/10 text-sky-300 border border-sky-500/20'
                                 : 'bg-rose-500/10 text-rose-300 border border-rose-500/20'
@@ -807,10 +809,10 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                 : (lang === 'en' ? "NEEDS PATIENCE" : "धैर्य आवश्यक")}
                               </span>
                             </div>
-                            <p className="text-white md:text-base leading-relaxed max-w-xl italic font-semibold">
+                            <p className="text-white md:text-base leading-relaxed max-w-xl italic font-semibold text-[15px] sm:text-[14px]">
                               "{compResult.description}"
                             </p>
-                            <p className="text-[10px] text-slate-400 font-semibold tracking-wide">
+                            <p className="text-[12px] sm:text-[10.5px] text-slate-400 font-semibold tracking-wide">
                               * Based on traditional zodiac sign compatibility.
                             </p>
                           </div>
@@ -818,7 +820,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
 
                         {/* Dimension Ratings Grid */}
                         <div className="space-y-4">
-                          <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                          <h4 className="text-[13px] sm:text-[12px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                             <Activity className="w-3.5 h-3.5 text-rose-400" />
                             {t.individualScores}
                           </h4>
@@ -833,8 +835,8 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                             ].map((dim, idx) => (
                               <div key={idx} className="p-3.5 bg-[#130f3a]/40 rounded-2xl border border-white/5 shadow-inner">
                                 <div className="flex justify-between items-center mb-1.5">
-                                  <span className="text-xs font-bold text-slate-300">{dim.label}</span>
-                                  <span className="text-xs font-black text-slate-100">{dim.value}%</span>
+                                  <span className="text-[13px] sm:text-[11.5px] font-bold text-slate-300">{dim.label}</span>
+                                  <span className="text-[13px] sm:text-[11.5px] font-black text-slate-100">{dim.value}%</span>
                                 </div>
                                 <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
                                   <div className={`h-full ${dim.color}`} style={{ width: `${dim.value}%` }} />
@@ -846,19 +848,19 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
 
                         {/* AI explanation segment */}
                         <div className="pt-6 border-t border-white/5 space-y-4">
-                          <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                          <h4 className="text-[13px] sm:text-[12px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                             <BookOpen className="w-3.5 h-3.5 text-amber-400" />
                             {t.aiTitle}
                           </h4>
                           
                           {!showDetailedAi ? (
                             <div className="text-center py-6 bg-amber-500/5 border border-amber-500/10 rounded-3xl">
-                              <p className="text-xs text-slate-300 mb-3 font-semibold px-4">
+                              <p className="text-[13px] sm:text-[11px] text-slate-300 mb-3 font-semibold px-4">
                                 {lang === 'en' ? "Curious about the deeper planetary alignments behind this score?" : "क्या आप इस स्कोर के पीछे के गहरे ग्रहों के योगों के बारे में जानना चाहते हैं?"}
                               </p>
                               <button
                                 onClick={() => setShowDetailedAi(true)}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-850 text-white font-bold uppercase tracking-wider text-[10px] rounded-xl transition-all shadow-sm cursor-pointer border border-amber-500/30"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-850 text-white font-bold uppercase tracking-wider text-[12px] sm:text-[10px] rounded-xl transition-all shadow-sm cursor-pointer border border-amber-500/30"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 {lang === 'en' ? "Read Astrological Explanation" : "ज्योतिषीय विवरण पढ़ें"}
@@ -910,7 +912,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                           </div>
                           <button
                             onClick={onCtaSelect}
-                            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white font-bold uppercase tracking-widest text-[9px] px-6 py-4 rounded-xl hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.03] shadow-md shrink-0 cursor-pointer border border-amber-400/25"
+                            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white font-bold uppercase tracking-widest text-[11px] sm:text-[9px] px-6 py-4 rounded-xl hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.03] shadow-md shrink-0 cursor-pointer border border-amber-400/25"
                           >
                             {t.ctaBtnComp} <ArrowRight className="w-3 h-3" />
                           </button>
@@ -944,7 +946,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                       <h3 className="font-serif font-bold text-lg text-white">
                         {lang === 'en' ? "Select Your Sign" : "अपनी राशि चुनें"}
                       </h3>
-                      <p className="text-[10px] text-amber-500 font-bold uppercase tracking-wider">Dynamic Match Generator</p>
+                      <p className="text-[12px] sm:text-[10px] text-amber-500 font-bold uppercase tracking-wider">Dynamic Match Generator</p>
                     </div>
                   </div>
                   
@@ -970,7 +972,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: -8, scale: 0.95 }}
                               transition={{ duration: 0.2 }}
-                              className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-2xl max-h-60 overflow-y-auto z-50 shadow-2xl py-2 scrollbar-thin divide-y divide-white/5"
+                              className="absolute left-0 right-0 mt-2 bg-[#120d3f] border border-white/10 rounded-[24px] max-h-60 overflow-y-auto z-50 shadow-2xl py-2.5 scrollbar-thin divide-y divide-white/5"
                             >
                               {zodiacList.map(sign => (
                                 <div
@@ -979,7 +981,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                                     setSelectedUserSign(sign);
                                     setOpenDropdown(null);
                                   }}
-                                  className={`px-4 py-3 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 hover:bg-amber-500/10 hover:text-amber-300 ${selectedUserSign === sign ? 'text-amber-400 bg-white/5' : 'text-white'}`}
+                                  className={`px-4 py-3 mx-2 my-0.5 text-sm font-bold transition-all cursor-pointer flex items-center gap-2.5 rounded-xl hover:bg-amber-500/10 hover:text-amber-300 ${selectedUserSign === sign ? 'text-amber-400 bg-white/5' : 'text-white'}`}
                                 >
                                   <span className="text-base text-amber-500/80">{zodiacSigns[sign].symbol}</span>
                                   <span>{sign}</span>

@@ -7,6 +7,7 @@ interface PricingCarouselProps {
   plans: any[];
   selectedPlan: any;
   onSelectPlan: (plan: any) => void;
+  onViewSample?: (planId: string) => void;
 }
 
 export default function PricingCarousel({
@@ -14,6 +15,7 @@ export default function PricingCarousel({
   plans,
   selectedPlan,
   onSelectPlan,
+  onViewSample,
 }: PricingCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
@@ -221,7 +223,7 @@ export default function PricingCarousel({
                   </div>
 
                   {/* Pricing CTA Button (rendered bottom) */}
-                  <div className="pt-5 mt-auto">
+                  <div className="pt-5 mt-auto flex flex-col gap-2.5">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -234,6 +236,16 @@ export default function PricingCarousel({
                       }`}
                     >
                       {plan.cta || (isBasic ? (lang === 'en' ? "Get Free" : "मुफ़्त प्राप्त करें") : (lang === 'en' ? "Select Plan" : "योजना चुनें"))}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onViewSample) onViewSample(plan.id);
+                      }}
+                      className="text-[10px] font-bold uppercase tracking-wider text-amber-500 hover:text-amber-400 transition-colors underline cursor-pointer"
+                    >
+                      {lang === 'en' ? "View Sample" : "नमूना देखें"}
                     </button>
                   </div>
                 </div>

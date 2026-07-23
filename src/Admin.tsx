@@ -21,10 +21,14 @@ import {
   Mail,
   Check,
   Copy,
-  FileText
+  FileText,
+  LogOut,
+  Filter,
+  RefreshCw,
+  Layers,
+  Activity
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { jsPDF } from 'jspdf';
 
 const formatAmount = (val: number) => {
   if (val === undefined || val === null || isNaN(val)) return '0';
@@ -44,6 +48,39 @@ interface Stats {
   allTimeTotalCompleted?: number;
   allTimeFreeCompleted?: number;
   allTimePaidCompleted?: number;
+  freeKundlis?: Array<{
+    orderId: string;
+    name: string;
+    email: string;
+    createdAt: string;
+    location: string;
+    plan: string;
+    status: string;
+  }>;
+  paidKundlis?: Array<{
+    orderId: string;
+    name: string;
+    email: string;
+    createdAt: string;
+    location: string;
+    plan: string;
+    amount: number;
+    status: string;
+  }>;
+  freeUsageStats?: {
+    totalZodiacComp: number;
+    totalFindPartner: number;
+    totalUsage: number;
+    recentLogs: Array<{
+      id: string;
+      type: string;
+      userSign: string;
+      partnerSign?: string | null;
+      location: string;
+      date: string;
+      createdAt: string;
+    }>;
+  };
   problematicOrders: Array<{
     orderId: string;
     name: string;
@@ -75,17 +112,29 @@ interface OrderDetails {
   createdAt: string;
 }
 
+type TabType = 'overview' | 'order_management' | 'problematic' | 'free_usage';
+
 const Admin: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
-  const [regenLoading, setRegenLoading] = useState(false);
   const [orderQuery, setOrderQuery] = useState('');
   const [foundOrder, setFoundOrder] = useState<OrderDetails | null>(null);
   const [msg, setMsg] = useState<{ text: string, type: 'success' | 'error' } | null>(null);
   const [loginError, setLoginError] = useState('');
+
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<TabType>('overview');
+
+  // Kundli Modal Pop-up states
+  const [kundliModalCategory, setKundliModalCategory] = useState<'free' | 'paid' | 'all' | null>(null);
+  const [kundliSearchQuery, setKundliSearchQuery] = useState('');
+
+  // Free Usage Filter states
+  const [freeUsageSearchQuery, setFreeUsageSearchQuery] = useState('');
+  const [freeUsageTypeFilter, setFreeUsageTypeFilter] = useState<'all' | 'zodiac_compatibility' | 'find_partner'>('all');
 
   // Manual generation & dispatch states
   const [scratchLoading, setScratchLoading] = useState(false);
@@ -98,7 +147,6 @@ const Admin: React.FC = () => {
   
   // Date range
   const today = new Date().toISOString().split('T')[0];
-  // Start from several months back to catch existing data if any
   const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const [dateRange, setDateRange] = useState({ start: monthAgo, end: today });
 
@@ -146,14 +194,21 @@ const Admin: React.FC = () => {
     }
   }, []);
 
+  const handleLogout = () => {
+    sessionStorage.removeItem('admin_auth');
+    setIsAuthenticated(false);
+  };
+
   const selectOrderById = async (id: string) => {
     if (!id) return;
+    const cleanId = id.trim();
     setSearching(true);
     setMsg(null);
     setFoundOrder(null);
-    setOrderQuery(id);
+    setOrderQuery(cleanId);
+    setActiveTab('order_management');
     try {
-      const res = await fetch(`/api/admin/order/${id.trim().toUpperCase()}`);
+      const res = await fetch(`/api/admin/order/${encodeURIComponent(cleanId)}`);
       const data = await res.json();
       if (res.ok) {
         setFoundOrder(data);
@@ -185,6 +240,7 @@ const Admin: React.FC = () => {
       });
       if (res.ok) {
         setFoundOrder(prev => prev ? { ...prev, ...fieldsToUpdate } : null);
+        setMsg({ text: 'Order details updated successfully!', type: 'success' });
         fetchStats();
       } else {
         const errData = await res.json().catch(() => ({}));
@@ -192,36 +248,6 @@ const Admin: React.FC = () => {
       }
     } catch (err) {
       setMsg({ text: 'Connection failed while updating details', type: 'error' });
-    }
-  };
-
-  const handleRegenerate = async (targetOrderId?: string) => {
-    const id = targetOrderId || foundOrder?.orderId;
-    if (!id) return;
-    
-    setRegenLoading(true);
-    setMsg(null);
-    try {
-      const res = await fetch('/api/admin/regenerate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: id })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setMsg({ text: 'Regeneration Flow Restarted!', type: 'success' });
-        if (!targetOrderId) {
-          setFoundOrder(null);
-          setOrderQuery('');
-        }
-        fetchStats(); // Refresh list
-      } else {
-        setMsg({ text: data.error || 'Failed to trigger', type: 'error' });
-      }
-    } catch (err) {
-      setMsg({ text: 'Network error', type: 'error' });
-    } finally {
-      setRegenLoading(false);
     }
   };
 
@@ -259,14 +285,12 @@ const Admin: React.FC = () => {
       });
       const data = await res.json();
       if (res.ok) {
-        setMsg({ text: 'Report regenerated from scratch successfully! Stored in database & downloaded.', type: 'success' });
-        // Retrieve fresh order metadata
+        setMsg({ text: 'Report regenerated from scratch successfully! PDF downloaded.', type: 'success' });
         const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
         if (freshRes.ok) {
           const freshData = await freshRes.json();
           setFoundOrder(freshData);
         }
-        // Trigger download of the regenerated PDF
         if (data.pdfBase64) {
           downloadBlobFromBase64(data.pdfBase64, `Regenerated_${foundOrder.name}_Order_${foundOrder.orderId}.pdf`);
         }
@@ -299,7 +323,7 @@ const Admin: React.FC = () => {
         setMsg({ text: data.error || 'Failed to generate PDF from existing stored data', type: 'error' });
       }
     } catch (err) {
-      setMsg({ text: 'Network representation error during existing PDF compilation', type: 'error' });
+      setMsg({ text: 'Network error during existing PDF compilation', type: 'error' });
     } finally {
       setDownloadingPdf(false);
     }
@@ -344,11 +368,9 @@ const Admin: React.FC = () => {
       const data = await res.json();
       if (res.ok) {
         setMsg({ text: data.message || 'Custom manual report file dispatched to customer successfully!', type: 'success' });
-        // Reset file local forms
         setUploadedFileBase64(null);
         setUploadedFileName('');
         setCustomEmailMessage('');
-        // Refresh display metadata to completed
         const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
         if (freshRes.ok) {
           const freshData = await freshRes.json();
@@ -365,332 +387,538 @@ const Admin: React.FC = () => {
     }
   };
 
+  // Login Screen
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 font-sans">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white w-full max-w-md p-10 rounded-[40px] shadow-2xl overflow-hidden relative"
+          className="bg-white w-full max-w-md p-8 rounded-2xl shadow-2xl border border-slate-200 relative overflow-hidden"
         >
-          <div className="absolute top-0 right-0 p-8 opacity-5">
-            <ShieldCheck className="w-48 h-48" />
-          </div>
-          <div className="relative z-10">
-            <div className="w-16 h-16 bg-amber-600 rounded-3xl flex items-center justify-center mb-8 mx-auto shadow-xl shadow-amber-600/20">
-              <Lock className="text-white w-8 h-8" />
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-12 h-12 bg-amber-600 text-white rounded-xl flex items-center justify-center shadow-md">
+              <ShieldCheck className="w-7 h-7" />
             </div>
-            <h1 className="text-3xl font-serif font-black text-center italic mb-2">Restricted Access</h1>
-            <p className="text-slate-400 text-center font-bold text-[10px] uppercase tracking-[0.3em] mb-10">Administrator Credentials Required</p>
-            
-            <form onSubmit={handleLogin} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Access Key</label>
-                <input 
-                  type="password" 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-slate-50 border border-slate-100 p-5 rounded-3xl text-center text-xl tracking-[0.5em] focus:ring-4 focus:ring-amber-500/10 placeholder:tracking-normal outline-none transition-all"
-                />
-              </div>
-              <button className="w-full bg-[#0F172A] text-white p-5 rounded-3xl font-bold uppercase tracking-[0.2em] text-xs hover:bg-slate-800 transition-all shadow-xl">
-                Unlock Console
-              </button>
-            </form>
-            <AnimatePresence>
-              {loginError && (
-                <motion.p 
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="mt-6 text-rose-500 text-center text-xs font-bold uppercase tracking-widest"
-                >
-                  {loginError}
-                </motion.p>
-              )}
-            </AnimatePresence>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">Admin Control Panel</h1>
+              <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">AstroKundli Management</p>
+            </div>
           </div>
+          
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                Administrator Password
+              </label>
+              <input 
+                type="password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full bg-slate-50 border border-slate-300 p-3.5 rounded-xl text-slate-900 text-base focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all font-mono"
+              />
+            </div>
+            <button className="w-full bg-slate-900 hover:bg-slate-800 text-white p-3.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all shadow-md">
+              Authenticate & Access
+            </button>
+          </form>
+
+          <AnimatePresence>
+            {loginError && (
+              <motion.p 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="mt-4 text-rose-600 text-center text-xs font-bold uppercase tracking-wider bg-rose-50 p-2.5 rounded-lg border border-rose-200"
+              >
+                {loginError}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 p-4 md:p-8">
-      <div className="max-w-6xl mx-auto">
-        <header className="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
+    <div className="min-h-screen bg-slate-100 font-sans text-slate-900 p-4 md:p-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        
+        {/* Top Header Bar */}
+        <header className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-amber-600 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-600/20">
-              <ShieldCheck className="text-white w-7 h-7" />
+            <div className="w-10 h-10 bg-slate-900 text-amber-400 rounded-xl flex items-center justify-center shadow-sm">
+              <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight">Admin Console</h1>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Command Center / Reports</p>
+              <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                AstroKundli Operations Center
+                <span className="px-2.5 py-0.5 bg-slate-900 text-amber-400 text-[10px] font-extrabold uppercase rounded-full border border-slate-700 shadow-sm">
+                  Admin
+                </span>
+              </h1>
+              <p className="text-xs text-slate-500 font-medium">Functional management console for Kundlis, Refunds, and Usage tracking</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center gap-2 px-3">
-              <Calendar className="w-4 h-4 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Quick Order Direct Search */}
+            <form onSubmit={findOrder} className="flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-700">
+              <Search className="w-4 h-4 text-amber-400 ml-2" />
+              <input
+                type="text"
+                placeholder="Search Order ID..."
+                value={orderQuery}
+                onChange={(e) => setOrderQuery(e.target.value)}
+                className="bg-transparent text-xs text-white font-mono font-bold outline-none w-32 md:w-40 placeholder:text-slate-400"
+              />
+              <button
+                type="submit"
+                disabled={searching || !orderQuery}
+                className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-lg text-xs font-extrabold transition-all disabled:opacity-50 border border-slate-600"
+              >
+                {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" /> : "Go"}
+              </button>
+            </form>
+
+            {/* Date Range Picker */}
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+              <Calendar className="w-4 h-4 text-slate-500" />
               <input 
                 type="date" 
                 value={dateRange.start}
                 onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
-                className="text-xs font-bold bg-transparent border-none focus:ring-0 p-0"
+                className="bg-transparent border-none text-xs font-bold text-slate-900 p-0 focus:ring-0"
               />
-            </div>
-            <div className="text-slate-300">to</div>
-            <div className="flex items-center gap-2 px-3 border-l border-slate-100">
+              <span className="text-slate-400">to</span>
               <input 
                 type="date" 
                 value={dateRange.end}
                 onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
-                className="text-xs font-bold bg-transparent border-none focus:ring-0 p-0"
+                className="bg-transparent border-none text-xs font-bold text-slate-900 p-0 focus:ring-0"
               />
             </div>
+
+            {/* Refresh Stats */}
+            <button
+              onClick={fetchStats}
+              title="Refresh Stats"
+              className="p-2.5 bg-slate-900 hover:bg-slate-800 text-amber-400 rounded-xl border border-slate-700 transition-all shadow-sm"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+
+            {/* Logout */}
+            <button
+              onClick={handleLogout}
+              title="Logout"
+              className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-rose-400 rounded-xl border border-slate-700 text-xs font-extrabold transition-all shadow-sm"
+            >
+              <LogOut className="w-4 h-4 text-rose-400" />
+              <span>Logout</span>
+            </button>
           </div>
         </header>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-          {loading ? (
-            Array(4).fill(0).map((_, i) => (
-              <div key={i} className="h-32 bg-slate-200 rounded-3xl animate-pulse" />
-            ))
-          ) : stats ? (
-            <>
-              <StatCard 
-                title="Net Revenue" 
-                value={`₹${formatAmount(stats.netRevenue)}`} 
-                icon={<TrendingUp className="w-6 h-6" />}
-                color="bg-emerald-500"
-                subtitle={`Collected: ₹${formatAmount(stats.totalCollected)}`}
-              />
-              <StatCard 
-                title="Total Orders" 
-                value={stats.totalOrders} 
-                icon={<Package className="w-6 h-6" />}
-                color="bg-amber-600"
-                subtitle={`${stats.completedOrders} Completed`}
-              />
-              <StatCard 
-                title="Refunds" 
-                value={`₹${formatAmount(stats.totalRefunded)}`} 
-                icon={<RotateCcw className="w-6 h-6" />}
-                color="bg-rose-500"
-                subtitle="Canceled/Failed flow"
-              />
-              <StatCard 
-                title="In Execution" 
-                value={stats.pendingOrders} 
-                icon={<Loader2 className="w-6 h-6" />}
-                color="bg-blue-500"
-                subtitle={`${stats.failedOrders} Final Failures`}
-              />
-            </>
-          ) : null}
+        {/* Global Feedback Banner */}
+        <AnimatePresence>
+          {msg && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between border shadow-sm ${
+                msg.type === 'success' 
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300' 
+                  : 'bg-rose-50 text-rose-900 border-rose-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {msg.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />}
+                <span>{msg.text}</span>
+              </div>
+              <button 
+                onClick={() => setMsg(null)}
+                className="text-slate-500 hover:text-slate-900 text-sm font-bold ml-4"
+              >
+                &times;
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-2 bg-slate-950 p-2.5 rounded-2xl border border-slate-800 shadow-md">
+          <button
+            onClick={() => setActiveTab('overview')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all border ${
+              activeTab === 'overview'
+                ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md'
+                : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4 text-amber-400" />
+            <span>Dashboard Overview</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('order_management')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all border ${
+              activeTab === 'order_management'
+                ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md'
+                : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+            }`}
+          >
+            <RotateCcw className="w-4 h-4 text-amber-400" />
+            <span>Order Lookup & Operations</span>
+            {foundOrder && (
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('problematic')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all border ${
+              activeTab === 'problematic'
+                ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md'
+                : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4 text-rose-400" />
+            <span>Attention Required / Issues</span>
+            {stats?.problematicOrders?.length ? (
+              <span className="px-2 py-0.5 bg-slate-950 text-rose-400 rounded-full text-[10px] font-black border border-rose-500/40 shadow-sm">
+                {stats.problematicOrders.length}
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('free_usage')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all border ${
+              activeTab === 'free_usage'
+                ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md'
+                : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            <span>Free Features Tracking</span>
+            {stats?.freeUsageStats?.totalUsage ? (
+              <span className="px-2 py-0.5 bg-slate-950 text-amber-400 rounded-full text-[10px] font-black border border-amber-500/30">
+                {stats.freeUsageStats.totalUsage}
+              </span>
+            ) : null}
+          </button>
         </div>
 
-        {/* Net All-Time Reports Summary */}
-        <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm mb-12">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold italic">All-Time Report Diagnostics (Net Value)</h2>
-              <p className="text-xs text-slate-400 font-semibold tracking-wider uppercase">Cumulative totals since system launch (independent of selected date range)</p>
-            </div>
-          </div>
-          
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {Array(3).fill(0).map((_, i) => (
-                <div key={i} className="h-24 bg-slate-100 rounded-2xl animate-pulse" />
-              ))}
-            </div>
-          ) : stats ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-6 bg-[#0F172A] text-white rounded-2xl border border-slate-100/10 shadow-lg relative overflow-hidden">
-                <div className="absolute right-0 bottom-0 p-4 opacity-5">
-                  <FileText className="w-20 h-20" />
-                </div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Total Reports Generated</p>
-                <p className="text-3xl font-black font-mono text-amber-400">{stats.allTimeTotalCompleted || 0}</p>
-                <p className="text-[10px] text-slate-400 mt-2">All successful calculations</p>
-              </div>
-              
-              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200/60 shadow-sm relative overflow-hidden">
-                <div className="absolute right-0 bottom-0 p-4 opacity-5">
-                  <Heart className="w-20 h-20 text-slate-800" />
-                </div>
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Free Reports Generated</p>
-                <p className="text-3xl font-black font-mono text-slate-800">{stats.allTimeFreeCompleted || 0}</p>
-                <p className="text-[10px] text-slate-400 mt-2">Basic free AI Kundlis</p>
-              </div>
-
-              <div className="p-6 bg-amber-50/50 rounded-2xl border border-amber-100 shadow-sm relative overflow-hidden">
-                <div className="absolute right-0 bottom-0 p-4 opacity-5">
-                  <IndianRupee className="w-20 h-20 text-amber-900" />
-                </div>
-                <p className="text-[10px] font-bold text-amber-800 uppercase tracking-widest mb-1">Paid Reports Generated</p>
-                <p className="text-3xl font-black font-mono text-amber-900">{stats.allTimePaidCompleted || 0}</p>
-                <p className="text-[10px] text-amber-600/80 mt-2">Premium professional plans</p>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Operations */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-1 space-y-6">
-            {/* Search Box */}
-            <div className="bg-white p-8 rounded-[32px] border border-slate-200 shadow-sm">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
-                  <RotateCcw className="w-5 h-5" />
-                </div>
-                <h2 className="text-xl font-bold italic">Regenerate Report</h2>
-              </div>
-              <p className="text-sm text-slate-500 mb-8">
-                Force the system to re-analyze astronomical alignments for a specific order.
-              </p>
-
-              {!foundOrder ? (
-                <form onSubmit={findOrder} className="space-y-4">
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
-                      <Search className="w-4 h-4" />
-                    </span>
-                    <input 
-                      type="text" 
-                      placeholder="Enter Order ID" 
-                      value={orderQuery}
-                      onChange={(e) => setOrderQuery(e.target.value)}
-                      className="w-full pl-11 pr-4 py-4 rounded-2xl border border-slate-200 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition-all font-mono text-sm"
-                    />
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold uppercase text-slate-500 tracking-wider">Net Revenue</span>
+                  <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg">
+                    <TrendingUp className="w-5 h-5" />
                   </div>
-                  <button 
+                </div>
+                <div>
+                  <p className="text-2xl font-black font-mono text-slate-900">
+                    ₹{loading ? '...' : formatAmount(stats?.netRevenue || 0)}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1 font-semibold">
+                    Gross Collected: <span className="font-mono text-slate-900">₹{formatAmount(stats?.totalCollected || 0)}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold uppercase text-slate-500 tracking-wider">Filtered Orders</span>
+                  <div className="p-2 bg-amber-100 text-amber-800 rounded-lg">
+                    <Package className="w-5 h-5" />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-2xl font-black font-mono text-slate-900">
+                    {loading ? '...' : stats?.totalOrders || 0}
+                  </p>
+                  <p className="text-xs text-emerald-700 mt-1 font-bold">
+                    {stats?.completedOrders || 0} Completed in range
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold uppercase text-slate-500 tracking-wider">Refunds Issued</span>
+                  <div className="p-2 bg-rose-100 text-rose-800 rounded-lg">
+                    <RotateCcw className="w-5 h-5" />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-2xl font-black font-mono text-rose-700">
+                    ₹{loading ? '...' : formatAmount(stats?.totalRefunded || 0)}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1 font-semibold">
+                    Refunded transactions
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold uppercase text-slate-500 tracking-wider">Pending / Failed</span>
+                  <div className="p-2 bg-slate-100 text-slate-800 rounded-lg">
+                    <Activity className="w-5 h-5" />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-2xl font-black font-mono text-amber-800">
+                    {loading ? '...' : (stats?.pendingOrders || 0)}
+                  </p>
+                  <p className="text-xs text-rose-700 mt-1 font-bold">
+                    {stats?.failedOrders || 0} Failed executions
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* All-Time Reports Diagnostics Block */}
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-amber-500" />
+                    All-Time Kundli Generation Records
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Cumulative totals since system launch. Click any category card to view detailed user list with dates & birthplaces.
+                  </p>
+                </div>
+                <div className="text-xs font-bold text-slate-200 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 shadow-sm">
+                  Total Completed: <span className="font-mono text-amber-400 text-sm font-black">{stats?.allTimeTotalCompleted || 0}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* All Reports Card */}
+                <div
+                  onClick={() => setKundliModalCategory('all')}
+                  className="p-5 bg-slate-900 text-white rounded-xl cursor-pointer hover:bg-slate-800 transition-all border border-slate-800 shadow-sm group"
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Total Kundlis</span>
+                    <span className="text-[10px] font-extrabold bg-slate-950 text-amber-400 border border-slate-700 px-2.5 py-1 rounded-md shadow-sm">
+                      View All &rarr;
+                    </span>
+                  </div>
+                  <p className="text-3xl font-black font-mono text-amber-400">
+                    {stats?.allTimeTotalCompleted || 0}
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2 font-medium">
+                    Complete list of free & paid reports
+                  </p>
+                </div>
+
+                {/* Free Reports Card */}
+                <div
+                  onClick={() => setKundliModalCategory('free')}
+                  className="p-5 bg-slate-900 text-white rounded-xl cursor-pointer hover:bg-slate-800 transition-all border border-slate-800 shadow-sm group"
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Free Reports</span>
+                    <span className="text-[10px] font-extrabold bg-slate-950 text-emerald-400 border border-slate-700 px-2.5 py-1 rounded-md shadow-sm">
+                      Details &rarr;
+                    </span>
+                  </div>
+                  <p className="text-3xl font-black font-mono text-emerald-400">
+                    {stats?.allTimeFreeCompleted || 0}
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2 font-medium">
+                    Free AI Kundlis generated (₹0)
+                  </p>
+                </div>
+
+                {/* Paid Reports Card */}
+                <div
+                  onClick={() => setKundliModalCategory('paid')}
+                  className="p-5 bg-slate-900 text-white rounded-xl cursor-pointer hover:bg-slate-800 transition-all border border-slate-800 shadow-sm group"
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Paid Reports</span>
+                    <span className="text-[10px] font-extrabold bg-slate-950 text-amber-400 border border-slate-700 px-2.5 py-1 rounded-md shadow-sm">
+                      Details &rarr;
+                    </span>
+                  </div>
+                  <p className="text-3xl font-black font-mono text-amber-400">
+                    {stats?.allTimePaidCompleted || 0}
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2 font-medium">
+                    Paid premium reports (₹199 / ₹499 / etc)
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Issues Preview */}
+            {stats?.problematicOrders && stats.problematicOrders.length > 0 && (
+              <div className="bg-amber-50 p-6 rounded-2xl border border-amber-300 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="w-6 h-6 text-amber-700 shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-bold text-amber-900">
+                      {stats.problematicOrders.length} Order(s) Require Attention
+                    </h3>
+                    <p className="text-xs text-amber-800 font-medium">
+                      There are failed, pending, or refunded orders logged in system.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveTab('problematic')}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-extrabold rounded-xl transition-all shadow-md shrink-0 border border-slate-700"
+                >
+                  Review Issues Table &rarr;
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: ORDER LOOKUP & OPERATIONS */}
+        {activeTab === 'order_management' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            {/* Left Column: Order Search & Selection */}
+            <div className="lg:col-span-1 space-y-6">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Search className="w-4 h-4 text-amber-600" />
+                  Order Direct Lookup
+                </h2>
+                <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                  Enter Order ID (e.g. <span className="font-mono font-bold text-slate-900">AK-C3475D59</span>) to view details, update refund status, or trigger manual actions.
+                </p>
+
+                <form onSubmit={findOrder} className="space-y-3">
+                  <input
+                    type="text"
+                    placeholder="e.g. AK-C3475D59"
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 p-3 rounded-xl text-slate-900 text-sm font-mono font-bold focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  />
+                  <button
+                    type="submit"
                     disabled={searching || !orderQuery}
-                    className="w-full bg-[#0F172A] text-white py-4 rounded-2xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 hover:bg-slate-800 disabled:opacity-50 transition-all shadow-lg"
+                    className="w-full bg-slate-900 hover:bg-slate-800 text-amber-400 p-3 rounded-xl font-extrabold uppercase tracking-wider text-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 border border-slate-700 shadow-md"
                   >
-                    {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search Order"}
+                    {searching ? <Loader2 className="w-4 h-4 animate-spin text-amber-400" /> : <Search className="w-4 h-4 text-amber-400" />}
+                    <span>Load Order Details</span>
                   </button>
                 </form>
-              ) : (
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="space-y-6"
-                >
-                  {/* Found Order Card */}
-                  <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
-                    <div className="flex justify-between items-start mb-6">
-                      <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-slate-200 text-[10px] font-black tracking-widest text-slate-500 font-mono">
-                        <User className="w-3 h-3 text-amber-600" />
-                        {foundOrder.orderId}
-                      </div>
-                      <button 
-                        onClick={() => {
-                          setFoundOrder(null);
-                          setUploadedFileBase64(null);
-                          setUploadedFileName('');
-                          setCustomEmailMessage('');
-                        }} 
-                        className="text-[10px] font-black text-amber-700 hover:underline hover:text-amber-800"
-                      >
-                        Reset / Search Another
-                      </button>
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-4 text-xs font-medium border-b border-slate-200/60 pb-4 mb-4">
-                      <div>
-                        <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Name</p>
-                        <p className="font-bold text-slate-800 text-sm mt-0.5">{foundOrder.name}</p>
-                      </div>
-                      <div>
-                        <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Status</p>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span className={`w-2 h-2 rounded-full ${foundOrder.status === 'completed' ? 'bg-emerald-500' : foundOrder.status === 'failed' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{foundOrder.status}</span>
-                        </div>
-                      </div>
-                      <div className="col-span-2">
-                        <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Email Address</p>
-                        <p className="text-slate-600 font-medium truncate mt-0.5">{foundOrder.email}</p>
-                      </div>
-                    </div>
+              </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-[11px] text-slate-500 bg-white/60 p-3 rounded-2xl border border-slate-100 font-mono">
-                      <div>
-                        <span className="text-slate-400 uppercase text-[8px] font-bold tracking-widest block font-sans">DOB:</span>
-                        <span className="text-slate-700 font-bold">{foundOrder.dob || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 uppercase text-[8px] font-bold tracking-widest block font-sans">TOB:</span>
-                        <span className="text-slate-700 font-bold">{foundOrder.tob || 'N/A'}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-slate-400 uppercase text-[8px] font-bold tracking-widest block font-sans">Birth Place:</span>
-                        <span className="text-slate-700 font-bold truncate block">{foundOrder.birthPlace || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 uppercase text-[8px] font-bold tracking-widest block font-sans">Language:</span>
-                        <span className="text-amber-800 font-bold uppercase">{foundOrder.lang || 'en'}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 uppercase text-[8px] font-bold tracking-widest block font-sans">Plan:</span>
-                        <span className="text-slate-700 font-bold truncate block">{foundOrder.plan || 'Premium'}</span>
-                      </div>
-                    </div>
+              {/* Order Info Summary Card */}
+              {foundOrder && (
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Selected Order</span>
+                    <span className="font-mono text-xs font-black text-amber-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-700 shadow-sm">
+                      {foundOrder.orderId}
+                    </span>
+                  </div>
 
-                    {/* Refund & Status Control */}
-                    <div className="mt-4 pt-4 border-t border-slate-200/60 bg-amber-50/20 p-4 rounded-2xl border border-amber-100/50 space-y-3">
-                      <p className="text-[10px] font-black uppercase text-amber-800 tracking-widest flex items-center gap-1.5">
-                        <IndianRupee className="w-3.5 h-3.5 text-amber-700" />
-                        Refund & Status Management
-                      </p>
-                      
-                      <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="space-y-2 text-xs text-slate-800">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Name:</span>
+                      <span className="font-bold text-slate-900">{foundOrder.name}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Email:</span>
+                      <span className="font-mono text-slate-900 font-semibold truncate max-w-[180px]">{foundOrder.email}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Plan:</span>
+                      <span className="font-bold text-slate-900">{foundOrder.plan || 'Standard'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Amount Paid:</span>
+                      <span className="font-mono font-bold text-slate-900">₹{foundOrder.amount || 0}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-500 font-semibold">Status:</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
+                        foundOrder.status === 'completed' ? 'bg-slate-900 text-emerald-400 border-emerald-500/40' :
+                        foundOrder.status === 'failed' ? 'bg-slate-900 text-rose-400 border-rose-500/40' :
+                        foundOrder.status === 'refunded' ? 'bg-slate-900 text-purple-400 border-purple-500/40' :
+                        'bg-slate-900 text-amber-400 border-amber-500/40'
+                      }`}>
+                        {foundOrder.status}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Birth Details:</span>
+                      <span className="font-mono text-[11px] text-slate-800">{foundOrder.dob} {foundOrder.tob}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-semibold">Location:</span>
+                      <span className="text-slate-800 font-medium truncate max-w-[180px]">{foundOrder.birthPlace}</span>
+                    </div>
+                  </div>
+
+                  {/* Refund & Status Manager */}
+                  <div className="pt-4 border-t border-slate-200 space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1">
+                      <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
+                      Refund & Status Controls
+                    </h3>
+
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">Set Order Status</label>
+                        <select 
+                          value={foundOrder.status}
+                          onChange={async (e) => {
+                            const newStatus = e.target.value;
+                            await handleUpdateRefundDetails({ status: newStatus });
+                          }}
+                          className="w-full bg-white p-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="processing">Processing</option>
+                          <option value="completed">Completed</option>
+                          <option value="failed">Failed</option>
+                          <option value="refunded">Refunded</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">Refund Status Text</label>
+                        <input 
+                          type="text"
+                          value={foundOrder.refundStatus || ""}
+                          placeholder="e.g. Refund Successful"
+                          onChange={(e) => {
+                            setFoundOrder({ ...foundOrder, refundStatus: e.target.value });
+                          }}
+                          onBlur={async () => {
+                            await handleUpdateRefundDetails({ refundStatus: foundOrder.refundStatus });
+                          }}
+                          className="w-full bg-white p-2 rounded-lg border border-slate-300 text-xs text-slate-900 font-medium focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Order Status</label>
-                          <select 
-                            value={foundOrder.status}
-                            onChange={async (e) => {
-                              const newStatus = e.target.value;
-                              await handleUpdateRefundDetails({ status: newStatus });
-                            }}
-                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-700 focus:outline-none focus:border-amber-500"
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="processing">Processing</option>
-                            <option value="completed">Completed</option>
-                            <option value="failed">Failed</option>
-                            <option value="refunded">Refunded</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Refund Status Text</label>
-                          <input 
-                            type="text"
-                            value={foundOrder.refundStatus || ""}
-                            placeholder="e.g. Refund Successful"
-                            onChange={(e) => {
-                              setFoundOrder({ ...foundOrder, refundStatus: e.target.value });
-                            }}
-                            onBlur={async () => {
-                              await handleUpdateRefundDetails({ refundStatus: foundOrder.refundStatus });
-                            }}
-                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-medium text-slate-700 focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Refund Amount (₹)</label>
+                          <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">Refund Amt (₹)</label>
                           <input 
                             type="number"
                             step="0.01"
                             value={foundOrder.refundAmount === null || foundOrder.refundAmount === undefined ? "" : foundOrder.refundAmount}
-                            placeholder="e.g. 2.99"
+                            placeholder="e.g. 199"
                             onChange={(e) => {
                               const val = e.target.value === "" ? null : parseFloat(e.target.value);
                               setFoundOrder({ ...foundOrder, refundAmount: val });
@@ -698,341 +926,588 @@ const Admin: React.FC = () => {
                             onBlur={async () => {
                               await handleUpdateRefundDetails({ refundAmount: foundOrder.refundAmount });
                             }}
-                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-amber-900 focus:outline-none focus:border-amber-500"
+                            className="w-full bg-white p-2 rounded-lg border border-slate-300 text-xs text-slate-900 font-bold focus:outline-none focus:border-amber-500 font-mono"
                           />
                         </div>
                         <div>
-                          <label className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Refund Txn ID</label>
+                          <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">Refund Txn ID</label>
                           <input 
                             type="text"
                             value={foundOrder.refundId || ""}
-                            placeholder="e.g. rfnd_ABC123"
+                            placeholder="e.g. rfnd_123"
                             onChange={(e) => {
                               setFoundOrder({ ...foundOrder, refundId: e.target.value });
                             }}
                             onBlur={async () => {
                               await handleUpdateRefundDetails({ refundId: foundOrder.refundId });
                             }}
-                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[10px] text-slate-700 focus:outline-none focus:border-amber-500"
+                            className="w-full bg-white p-2 rounded-lg border border-slate-300 text-xs text-slate-900 font-mono focus:outline-none focus:border-amber-500"
                           />
                         </div>
                       </div>
-                      <p className="text-[9px] text-slate-400 italic">
-                        * Values auto-save when clicking outside or changing option. Partial refunds (e.g. ₹2.99) can be captured here manually.
+                      <p className="text-[10px] text-slate-500 italic">
+                        * Changes auto-save when clicking outside input box.
                       </p>
                     </div>
                   </div>
+                </div>
+              )}
+            </div>
 
-                  {/* Option 1: Regenerate from Scratch */}
-                  <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            {/* Right Column: Operations & Actions Panel */}
+            <div className="lg:col-span-2 space-y-6">
+              {!foundOrder ? (
+                <div className="bg-white p-12 rounded-2xl border border-slate-200 shadow-sm text-center flex flex-col items-center justify-center space-y-3">
+                  <div className="w-12 h-12 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center">
+                    <Search className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-800">No Order Selected</h3>
+                  <p className="text-xs text-slate-500 max-w-sm">
+                    Search for an Order ID on the left panel or click any order from the Issues tab to view and trigger actions.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  
+                  {/* Action 1: Regenerate from Scratch */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-amber-50 flex items-center justify-center text-amber-700 font-black text-xs font-mono">1</div>
-                      <h3 className="font-serif font-black text-slate-900 text-sm italic">Regenerate from Scratch</h3>
+                      <span className="w-6 h-6 bg-slate-900 text-amber-400 border border-slate-700 font-extrabold text-xs rounded-full flex items-center justify-center font-mono shadow-sm">1</span>
+                      <h3 className="text-sm font-bold text-slate-900">Regenerate AI Report from Scratch</h3>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Re-calculates planets and re-generates astro analysis using Gemini. Safe to run. The resulting PDF will download instantly and **will not** be emailed automatically.
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Re-runs planetary calculations and Gemini analysis for <span className="font-bold text-slate-900">{foundOrder.name}</span>. Saves updated text to database and triggers an instant browser PDF download.
                     </p>
                     <button 
                       onClick={handleRegenerateFromScratch}
                       disabled={scratchLoading || downloadingPdf || emailSending}
-                      className="w-full bg-[#0F172A] hover:bg-slate-800 text-white py-3.5 rounded-2xl font-bold uppercase tracking-wider text-[10px] flex items-center justify-center gap-2 disabled:opacity-50 transition-all shadow-lg active:scale-[0.98]"
+                      className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all shadow-md disabled:opacity-50 border border-slate-700"
                     >
-                      {scratchLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                      Regenerate & Download PDF
+                      {scratchLoading ? <Loader2 className="w-4 h-4 animate-spin text-amber-400" /> : <Sparkles className="w-4 h-4 text-amber-400" />}
+                      <span>Run AI Regeneration & Download PDF</span>
                     </button>
                   </div>
 
-                  {/* Option 2: Generate PDF from Existing */}
-                  <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+                  {/* Action 2: Generate PDF from Stored Data */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-amber-50 flex items-center justify-center text-amber-700 font-black text-xs font-mono">2</div>
-                      <h3 className="font-serif font-black text-slate-900 text-sm italic">Generate PDF from Existing</h3>
+                      <span className="w-6 h-6 bg-slate-900 text-amber-400 border border-slate-700 font-extrabold text-xs rounded-full flex items-center justify-center font-mono shadow-sm">2</span>
+                      <h3 className="text-sm font-bold text-slate-900">Compile Stored Report Text into PDF</h3>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Compiles the existing `reportText` in Firebase directly into our styled PDF template. Instantaneous compilation.
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Compiles existing report analysis text in database directly into PDF layout.
                     </p>
                     {!foundOrder.reportText && (
-                      <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-xl text-[10px] text-amber-800 font-bold flex items-center gap-1.5 font-mono">
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        Warning: Stored report text is empty. Run Option 1 first.
-                      </div>
+                      <p className="text-xs font-bold text-amber-400 bg-slate-900 p-2.5 rounded-xl border border-slate-700 shadow-sm">
+                        Notice: Stored report text is empty. Please run Option 1 above first.
+                      </p>
                     )}
                     <button 
                       onClick={handleGeneratePdfFromExisting}
                       disabled={!foundOrder.reportText || scratchLoading || downloadingPdf || emailSending}
-                      className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3.5 rounded-2xl font-bold uppercase tracking-wider text-[10px] flex items-center justify-center gap-2 disabled:opacity-40 transition-all shadow-lg active:scale-[0.98]"
+                      className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-400 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all shadow-md disabled:opacity-50 border border-slate-700"
                     >
-                      {downloadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                      Compile & Download Existing
+                      {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin text-amber-400" /> : <Download className="w-4 h-4 text-amber-400" />}
+                      <span>Compile & Download Stored PDF</span>
                     </button>
                   </div>
 
-                  {/* Option 3: Send Email with Manual Upload */}
-                  <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4 relative overflow-hidden">
+                  {/* Action 3: Manual File Upload & Email Dispatch */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-amber-50 flex items-center justify-center text-amber-700 font-black text-xs font-mono">3</div>
-                      <h3 className="font-serif font-black text-slate-900 text-sm italic">Manual Email Dispatch</h3>
+                      <span className="w-6 h-6 bg-slate-900 text-amber-400 border border-slate-700 font-extrabold text-xs rounded-full flex items-center justify-center font-mono shadow-sm">3</span>
+                      <h3 className="text-sm font-bold text-slate-900">Manual Email Dispatch</h3>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Upload any generated PDF and dispatch it as an email attachment to the customer's email.
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Upload any PDF file and dispatch it directly to <strong className="text-slate-900 font-mono">{foundOrder.email}</strong>.
                     </p>
-                    
-                    <form onSubmit={handleSubmitRequestConfirm} className="space-y-3 pt-1 relative">
+
+                    <form onSubmit={handleSubmitRequestConfirm} className="space-y-3">
                       <label className="block">
-                        <span className="sr-only">Choose PDF File</span>
-                        <div className="border-2 border-dashed border-slate-200 hover:border-amber-400 transition-all rounded-2xl p-4 text-center cursor-pointer bg-slate-50/50">
+                        <div className="border-2 border-dashed border-slate-300 hover:border-amber-500 transition-all rounded-xl p-4 text-center cursor-pointer bg-slate-50">
                           <input 
                             type="file" 
                             accept="application/pdf" 
                             onChange={handleFileChange} 
                             className="hidden" 
                           />
-                          <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-                            {uploadedFileName ? `✓ Selected: ${uploadedFileName}` : "Click to select PDF report"}
+                          <p className="text-xs font-bold text-slate-700">
+                            {uploadedFileName ? `✓ Selected File: ${uploadedFileName}` : "Click to select PDF file to email"}
                           </p>
                         </div>
                       </label>
 
                       {uploadedFileBase64 && !showEmailConfirm && (
-                        <div className="space-y-3 animate-fade-in">
+                        <div className="space-y-3">
                           <textarea
-                            placeholder="Optional: Custom personal message for the customer (e.g. Please check spam folder)..."
+                            placeholder="Optional custom message for customer..."
                             value={customEmailMessage}
                             onChange={(e) => setCustomEmailMessage(e.target.value)}
-                            rows={3}
-                            className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:border-amber-500 outline-none text-slate-700 leading-normal"
+                            rows={2}
+                            className="w-full p-2.5 text-xs text-slate-900 border border-slate-300 rounded-xl focus:border-amber-500 outline-none font-medium"
                           />
                           <button 
                             type="submit"
                             disabled={emailSending || scratchLoading || downloadingPdf}
-                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-2xl font-bold uppercase tracking-wider text-[10px] flex items-center justify-center gap-2 disabled:opacity-50 transition-all shadow-lg active:scale-[0.98]"
+                            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all shadow-md disabled:opacity-50 border border-slate-700"
                           >
-                            {emailSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                            Upload & Dispatch Email
+                            <Mail className="w-4 h-4 text-emerald-400" />
+                            <span>Confirm & Send Email</span>
                           </button>
                         </div>
                       )}
 
-                      <AnimatePresence>
-                        {showEmailConfirm && (
-                          <motion.div 
-                            initial={{ opacity: 0, y: 15 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -15 }}
-                            className="absolute inset-0 bg-white/95 rounded-2xl p-4 flex flex-col justify-center items-center text-center space-y-3 border-2 border-amber-500/20 z-10"
-                          >
-                            <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center border border-amber-100">
-                              <AlertCircle className="w-4 h-4 text-amber-700" />
-                            </div>
-                            <div>
-                              <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-widest">Confirm Email Dispatch</h4>
-                              <p className="text-[10px] text-slate-500 mt-1.5 leading-normal max-w-xs">
-                                Are you sure you want to email this manually uploaded PDF report to:
-                              </p>
-                              <strong className="block text-amber-800 bg-amber-50/80 px-2 py-1.5 rounded-xl border border-amber-200/50 text-[11px] font-mono select-all mt-2 max-w-full truncate">
-                                {foundOrder.email}
-                              </strong>
-                            </div>
-                            <div className="flex gap-2 w-full pt-2">
-                              <button
-                                type="button"
-                                onClick={() => setShowEmailConfirm(false)}
-                                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleSendEmailWithUpload}
-                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-md hover:shadow-lg"
-                              >
-                                Yes, Send
-                              </button>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      {showEmailConfirm && (
+                        <div className="bg-amber-50 p-4 rounded-xl border border-amber-300 space-y-3">
+                          <p className="text-xs font-bold text-amber-900">
+                            Are you sure you want to send this PDF attachment to <span className="font-mono underline">{foundOrder.email}</span>?
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowEmailConfirm(false)}
+                              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-extrabold border border-slate-600"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleSendEmailWithUpload}
+                              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-lg text-xs font-extrabold shadow-md border border-slate-700"
+                            >
+                              {emailSending ? <Loader2 className="w-4 h-4 animate-spin text-emerald-400" /> : "Yes, Dispatch Email"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </form>
                   </div>
-                </motion.div>
+
+                </div>
               )}
-
-              <AnimatePresence>
-                {msg && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className={`mt-6 p-4 rounded-2xl text-sm font-medium flex items-center gap-3 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-100' : 'bg-rose-50 text-rose-800 border border-rose-100'}`}
-                  >
-                    {msg.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-                    {msg.text}
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
 
-            {/* Performance Summary Small */}
-            <div className="bg-[#0F172A] text-white p-8 rounded-[40px] shadow-2xl relative overflow-hidden">
-               <div className="relative z-10">
-                <h2 className="text-xl font-serif font-bold italic mb-6">Insights</h2>
-                
-                <div className="space-y-6">
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Synthesis Rate</span>
-                       <span className="text-amber-400 font-bold">{stats?.totalOrders ? Math.round((stats.completedOrders / stats.totalOrders) * 100) : 0}%</span>
-                    </div>
-                    <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
-                      <div 
-                        className="bg-amber-400 h-full transition-all duration-1000" 
-                        style={{ width: `${stats?.totalOrders ? (stats.completedOrders / stats.totalOrders) * 100 : 0}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="pt-6 border-t border-white/5 space-y-4">
-                     <div className="flex justify-between">
-                        <span className="text-xs text-slate-400">Total Volume</span>
-                        <span className="text-xs font-bold font-mono">₹{formatAmount(stats?.totalCollected || 0)}</span>
-                     </div>
-                     <div className="flex justify-between">
-                        <span className="text-xs text-slate-400">Net Position</span>
-                        <span className="text-xs font-bold text-emerald-400 font-mono">₹{formatAmount(stats?.netRevenue || 0)}</span>
-                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
+        )}
 
-          <div className="lg:col-span-2 space-y-8">
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-8 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-rose-50 text-rose-600 rounded-lg">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
-                  <h2 className="text-xl font-bold italic">Processing Attention Required</h2>
-                </div>
-                <div className="px-4 py-1.5 bg-slate-50 text-slate-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-slate-100">
-                  {stats?.problematicOrders?.length || 0} Issues
-                </div>
+        {/* TAB 3: PROBLEMATIC / ISSUES */}
+        {activeTab === 'problematic' && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5 text-rose-600" />
+                  Orders Requiring Admin Attention
+                </h2>
+                <p className="text-xs text-slate-500 font-medium">
+                  Failed generations, pending orders, or refunded transactions.
+                </p>
               </div>
+              <span className="px-3 py-1 bg-slate-900 text-rose-400 font-extrabold text-xs rounded-full border border-slate-700 shadow-sm">
+                {stats?.problematicOrders?.length || 0} Total
+              </span>
+            </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      <th className="px-8 py-4">Order / User</th>
-                      <th className="px-8 py-4">Status</th>
-                      <th className="px-8 py-4">Date</th>
-                      <th className="px-8 py-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
-                    {stats?.problematicOrders && stats.problematicOrders.length > 0 ? (
-                      stats.problematicOrders.map((order) => (
-                        <tr key={order.orderId} className="group hover:bg-slate-50 transition-colors">
-                          <td 
-                            className="px-8 py-5 cursor-pointer" 
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 uppercase tracking-wider text-[10px] font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3.5">Order ID & User</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5">Refund Info</th>
+                    <th className="p-3.5">Date</th>
+                    <th className="p-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {stats?.problematicOrders && stats.problematicOrders.length > 0 ? (
+                    stats.problematicOrders.map((order) => (
+                      <tr key={order.orderId} className="hover:bg-slate-800/80 transition-colors">
+                        <td className="p-3.5">
+                          <p className="font-mono font-bold text-amber-400 text-sm">{order.orderId}</p>
+                          <p className="font-bold text-slate-900">{order.name}</p>
+                          <p className="text-slate-500 font-mono text-[11px]">{order.email}</p>
+                        </td>
+                        <td className="p-3.5">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${
+                            order.status === 'failed' ? 'bg-slate-900 text-rose-400 border-rose-500/40' :
+                            order.status === 'refunded' ? 'bg-slate-900 text-purple-400 border-purple-500/40' : 'bg-slate-900 text-amber-400 border-amber-500/40'
+                          }`}>
+                            {order.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-slate-800 font-medium">
+                          {order.refundStatus || order.refundAmount ? (
+                            <span className="text-[11px] font-bold text-slate-900">
+                              {order.refundStatus || 'Refunded'} {order.refundAmount ? `(₹${order.refundAmount})` : ''}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic">None</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 font-mono text-slate-600">
+                          {new Date(order.createdAt).toLocaleString('en-IN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short'
+                          })}
+                        </td>
+                        <td className="p-3.5 text-right">
+                          <button
                             onClick={() => selectOrderById(order.orderId)}
-                            title="Click to view details"
+                            className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-700 rounded-lg font-extrabold text-xs transition-all shadow-sm"
                           >
-                            <div className="font-mono text-[10px] font-bold text-amber-700 mb-0.5">{order.orderId}</div>
-                            <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5 group-hover:text-amber-700 transition-colors">
-                              {order.name}
-                              <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-amber-600 transition-all transform translate-x-[-4px] group-hover:translate-x-0" />
-                            </div>
-                            <div className="text-[10px] text-slate-400 font-medium">{order.email}</div>
-                          </td>
-                          <td 
-                            className="px-8 py-5 cursor-pointer"
-                            onClick={() => selectOrderById(order.orderId)}
-                          >
-                            <div className="flex flex-col gap-1.5 items-start">
-                              <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${
-                                order.status === 'failed' 
-                                  ? 'bg-rose-50 text-rose-600 border-rose-100' 
-                                  : order.status === 'refunded'
-                                  ? 'bg-slate-100 text-slate-500 border-slate-200'
-                                  : 'bg-amber-50 text-amber-600 border-amber-100'
-                              }`}>
-                                {order.status}
-                              </span>
-                              {(order.refundStatus || order.refundAmount) && (
-                                <div className="text-[9px] font-semibold text-slate-600 bg-amber-500/10 border border-amber-200/40 px-2 py-0.5 rounded flex items-center gap-1">
-                                  <span className="font-black text-amber-800">REFUND:</span>
-                                  <span>{order.refundStatus || "Successful"}</span>
-                                  {order.refundAmount !== undefined && order.refundAmount !== null && (
-                                    <span className="font-mono text-amber-900 font-black"> - ₹{order.refundAmount}</span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                          <td 
-                            className="px-8 py-5 cursor-pointer"
-                            onClick={() => selectOrderById(order.orderId)}
-                          >
-                            <div className="text-xs font-bold text-slate-600">
-                              {new Date(order.createdAt).toLocaleDateString([], { day: '2-digit', month: 'short' })}
-                            </div>
-                            <div className="text-[10px] text-slate-400">
-                              {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                          </td>
-                          <td className="px-8 py-5 text-right">
-                             <button 
-                                onClick={() => handleRegenerate(order.orderId)}
-                                className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200 rounded-lg transition-all shadow-sm active:scale-95"
-                                title="Regenerate"
-                             >
-                               <RotateCcw className="w-4 h-4" />
-                             </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={4} className="px-8 py-12 text-center">
-                          <div className="flex flex-col items-center gap-3 opacity-30">
-                            <CheckCircle2 className="w-12 h-12" />
-                            <p className="text-sm font-bold uppercase tracking-widest italic">All Quiet in the Galaxy</p>
-                          </div>
+                            Manage Order
+                          </button>
                         </td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="p-12 text-center text-slate-500 italic">
+                        No problematic orders found in system. All systems operating normally.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
+        )}
+
+        {/* TAB 4: FREE USAGE LOGS */}
+        {activeTab === 'free_usage' && stats?.freeUsageStats && (
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  Free Feature Usage Tracking (Zodiac & Partner)
+                </h2>
+                <p className="text-xs text-slate-500 font-medium">
+                  Live logs of free Zodiac Compatibility checks and Find My Partner queries including user detected locations.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 shadow-sm">
+                <span className="text-xs font-bold text-slate-300">Total Free Usage:</span>
+                <span className="font-mono text-sm font-black text-amber-400">{stats.freeUsageStats.totalUsage}</span>
+              </div>
+            </div>
+
+            {/* Usage Metric Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block mb-1">Zodiac Compatibility</span>
+                <p className="text-2xl font-black font-mono text-amber-950">{stats.freeUsageStats.totalZodiacComp}</p>
+                <p className="text-[11px] text-amber-700 mt-1 font-medium">Free 2-Sign checks</p>
+              </div>
+
+              <div className="p-4 bg-rose-50 rounded-xl border border-rose-200">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-800 block mb-1">Find My Partner</span>
+                <p className="text-2xl font-black font-mono text-rose-950">{stats.freeUsageStats.totalFindPartner}</p>
+                <p className="text-[11px] text-rose-700 mt-1 font-medium">Matchmaking searches</p>
+              </div>
+
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-300">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">Total Logs Count</span>
+                <p className="text-2xl font-black font-mono text-slate-900">{stats.freeUsageStats.recentLogs.length}</p>
+                <p className="text-[11px] text-slate-600 mt-1 font-medium">Recorded with location & timestamp</p>
+              </div>
+            </div>
+
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  onClick={() => setFreeUsageTypeFilter('all')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${
+                    freeUsageTypeFilter === 'all' 
+                      ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md' 
+                      : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+                  }`}
+                >
+                  All Types
+                </button>
+                <button
+                  onClick={() => setFreeUsageTypeFilter('zodiac_compatibility')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${
+                    freeUsageTypeFilter === 'zodiac_compatibility' 
+                      ? 'bg-slate-900 text-amber-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md' 
+                      : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+                  }`}
+                >
+                  Zodiac Compatibility
+                </button>
+                <button
+                  onClick={() => setFreeUsageTypeFilter('find_partner')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${
+                    freeUsageTypeFilter === 'find_partner' 
+                      ? 'bg-slate-900 text-rose-400 border-amber-400 ring-2 ring-amber-400/30 shadow-md' 
+                      : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white border-slate-800'
+                  }`}
+                >
+                  Find My Partner
+                </button>
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Filter by sign, location..."
+                  value={freeUsageSearchQuery}
+                  onChange={(e) => setFreeUsageSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500 bg-white font-medium"
+                />
+              </div>
+            </div>
+
+            {/* Free Usage Logs Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 uppercase tracking-wider text-[10px] font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3.5">Date & Time</th>
+                    <th className="p-3.5">Feature Type</th>
+                    <th className="p-3.5">Zodiac Sign(s)</th>
+                    <th className="p-3.5">User Location</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {stats.freeUsageStats.recentLogs
+                    .filter(log => {
+                      if (freeUsageTypeFilter !== 'all' && log.type !== freeUsageTypeFilter) return false;
+                      if (!freeUsageSearchQuery) return true;
+                      const q = freeUsageSearchQuery.toLowerCase();
+                      return (
+                        log.userSign.toLowerCase().includes(q) ||
+                        (log.partnerSign && log.partnerSign.toLowerCase().includes(q)) ||
+                        log.location.toLowerCase().includes(q) ||
+                        log.date.includes(q)
+                      );
+                    })
+                    .slice(0, 50)
+                    .map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-800/80 transition-colors">
+                        <td className="p-3.5 font-mono text-slate-300">
+                          {new Date(log.createdAt).toLocaleString('en-IN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short'
+                          })}
+                        </td>
+                        <td className="p-3.5">
+                          {log.type === 'zodiac_compatibility' ? (
+                            <span className="px-2.5 py-1 bg-slate-900 text-amber-400 border border-slate-700 rounded-full font-extrabold text-[10px] shadow-sm">
+                              Zodiac Compatibility
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 bg-slate-900 text-rose-400 border border-slate-700 rounded-full font-extrabold text-[10px] shadow-sm">
+                              Find My Partner
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3.5 font-bold text-slate-900">
+                          {log.partnerSign ? (
+                            <span>{log.userSign} + {log.partnerSign}</span>
+                          ) : (
+                            <span>{log.userSign}</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 text-slate-800 font-medium">
+                          {log.location}
+                        </td>
+                      </tr>
+                    ))}
+                  {stats.freeUsageStats.recentLogs.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="p-8 text-center text-slate-500 italic">
+                        No free feature usage logged yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
       </div>
+
+      {/* Modal Pop-up for Free/Paid/All Kundlis Records */}
+      <AnimatePresence>
+        {kundliModalCategory && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setKundliModalCategory(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 10 }}
+              className="bg-slate-900 text-white rounded-2xl border border-slate-800 shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="p-5 bg-slate-950 text-white flex items-center justify-between border-b border-slate-800">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                      kundliModalCategory === 'free' ? 'bg-slate-900 text-emerald-400 border-emerald-500/40' : 
+                      kundliModalCategory === 'paid' ? 'bg-slate-900 text-amber-400 border-amber-500/40' : 'bg-slate-900 text-slate-200 border-slate-700'
+                    }`}>
+                      {kundliModalCategory === 'free' ? 'Free Kundlis' : kundliModalCategory === 'paid' ? 'Paid Kundlis' : 'All Kundlis'}
+                    </span>
+                    <h3 className="text-xl font-bold">
+                      {kundliModalCategory === 'free' ? 'Free Kundlis Generation Records' : kundliModalCategory === 'paid' ? 'Paid Kundlis Generation Records' : 'All Kundlis Generation Records'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Complete user log containing Date, Name, Email, Location, Order ID and Plan status.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setKundliModalCategory(null)}
+                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-xl transition-all"
+                >
+                  &times;
+                </button>
+              </div>
+
+              {/* Modal Search Bar */}
+              <div className="p-4 bg-slate-950/80 border-b border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="relative w-full sm:w-96">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search name, email, location, order ID..."
+                    value={kundliSearchQuery}
+                    onChange={(e) => setKundliSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-xs text-white rounded-xl border border-slate-700 focus:outline-none focus:border-amber-500 bg-slate-900 font-medium"
+                  />
+                </div>
+
+                <div className="text-xs text-slate-300 font-bold">
+                  Showing {
+                    (kundliModalCategory === 'free' 
+                      ? (stats?.freeKundlis || []) 
+                      : kundliModalCategory === 'paid' 
+                        ? (stats?.paidKundlis || []) 
+                        : [...(stats?.freeKundlis || []), ...(stats?.paidKundlis || [])]
+                    ).filter(item => {
+                      if (!kundliSearchQuery) return true;
+                      const q = kundliSearchQuery.toLowerCase();
+                      return (
+                        item.name.toLowerCase().includes(q) ||
+                        item.email.toLowerCase().includes(q) ||
+                        item.location.toLowerCase().includes(q) ||
+                        item.orderId.toLowerCase().includes(q)
+                      );
+                    }).length
+                  } records
+                </div>
+              </div>
+
+              {/* Table Body */}
+              <div className="p-4 overflow-y-auto flex-1 bg-slate-900">
+                <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-950 text-slate-300 uppercase tracking-wider text-[10px] font-bold border-b border-slate-800">
+                      <tr>
+                        <th className="p-3">Date & Time</th>
+                        <th className="p-3">Username & Email</th>
+                        <th className="p-3">Location</th>
+                        <th className="p-3">Order ID & Plan</th>
+                        <th className="p-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {(
+                        kundliModalCategory === 'free' 
+                          ? (stats?.freeKundlis || []) 
+                          : kundliModalCategory === 'paid' 
+                            ? (stats?.paidKundlis || []) 
+                            : [...(stats?.freeKundlis || []), ...(stats?.paidKundlis || [])]
+                      )
+                        .filter(item => {
+                          if (!kundliSearchQuery) return true;
+                          const q = kundliSearchQuery.toLowerCase();
+                          return (
+                            item.name.toLowerCase().includes(q) ||
+                            item.email.toLowerCase().includes(q) ||
+                            item.location.toLowerCase().includes(q) ||
+                            item.orderId.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((item, idx) => (
+                          <tr key={idx} className="hover:bg-slate-800/80 transition-colors">
+                            <td className="p-3 font-mono text-slate-300 whitespace-nowrap">
+                              {new Date(item.createdAt).toLocaleString('en-IN', {
+                                dateStyle: 'medium',
+                                timeStyle: 'short'
+                              })}
+                            </td>
+                            <td className="p-3">
+                              <p className="font-bold text-white text-sm">{item.name}</p>
+                              <p className="text-slate-400 font-mono text-[11px]">{item.email}</p>
+                            </td>
+                            <td className="p-3 text-slate-200 font-medium">
+                              {item.location}
+                            </td>
+                            <td className="p-3">
+                              <p className="font-mono font-extrabold text-amber-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-700 inline-block shadow-sm text-[11px]">{item.orderId}</p>
+                              <p className="text-[10px] text-slate-400 capitalize font-medium mt-1">{item.plan}</p>
+                            </td>
+                            <td className="p-3 text-right">
+                              <button
+                                onClick={() => {
+                                  setKundliModalCategory(null);
+                                  selectOrderById(item.orderId);
+                                }}
+                                className="px-3 py-1.5 bg-slate-950 hover:bg-slate-800 text-amber-400 hover:text-amber-300 border border-slate-700 rounded-lg font-extrabold text-[11px] shadow-sm transition-all"
+                              >
+                                Select & Manage
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+
+                      {(
+                        kundliModalCategory === 'free' 
+                          ? (stats?.freeKundlis || []) 
+                          : kundliModalCategory === 'paid' 
+                            ? (stats?.paidKundlis || []) 
+                            : [...(stats?.freeKundlis || []), ...(stats?.paidKundlis || [])]
+                      ).length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="p-8 text-center text-slate-400 italic">
+                            No records found for this category.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 bg-slate-950 border-t border-slate-800 flex justify-end">
+                <button
+                  onClick={() => setKundliModalCategory(null)}
+                  className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-extrabold transition-all border border-slate-700 shadow-sm"
+                >
+                  Close Window
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 };
-
-const StatCard = ({ title, value, icon, color, subtitle }: { title: string, value: string | number, icon: React.ReactNode, color: string, subtitle: string }) => (
-  <motion.div 
-    whileHover={{ y: -5 }}
-    className="bg-white p-6 rounded-[32px] border border-slate-200 shadow-sm"
-  >
-    <div className="flex items-center gap-4 mb-4">
-      <div className={`w-12 h-12 ${color} text-white rounded-2xl flex items-center justify-center shadow-lg shadow-${color.split('-')[1]}-500/20`}>
-        {icon}
-      </div>
-      <div>
-        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">{title}</h3>
-        <p className="text-2xl font-black tracking-tight">{value}</p>
-      </div>
-    </div>
-    <div className="pt-4 border-t border-slate-50 flex items-center justify-between text-slate-400">
-      <span className="text-[10px] font-bold uppercase tracking-widest">{subtitle}</span>
-      <ArrowRight className="w-4 h-4 opacity-30" />
-    </div>
-  </motion.div>
-);
 
 export default Admin;

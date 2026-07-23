@@ -48,6 +48,21 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "rating", "comment", "createdAt"]
+    },
+    "FreeUsageLog": {
+      "title": "Free Usage Log",
+      "description": "Log entry for free zodiac compatibility or find my partner feature usage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["zodiac_compatibility", "find_partner"] },
+        "userSign": { "type": "string" },
+        "partnerSign": { "type": "string" },
+        "location": { "type": "string" },
+        "date": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "userSign", "location", "createdAt"]
     }
   },
   "firestore": {
@@ -62,6 +77,10 @@
     "/feedback/{feedbackId}": {
       "schema": "Feedback",
       "description": "Collection of customer feedback and testimonials"
+    },
+    "/free_usage_logs/{logId}": {
+      "schema": "FreeUsageLog",
+      "description": "Collection of free usage activity logs for zodiac compatibility and partner search"
     }
   }
 }

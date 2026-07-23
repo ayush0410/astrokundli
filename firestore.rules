@@ -1,9 +1,21 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Custom permissive rules for secure sandboxed applet execution.
+    match /reports/{reportId} {
+      allow read, write: if true;
+    }
+    match /coupons/{couponId} {
+      allow read, write: if true;
+    }
+    match /feedback/{feedbackId} {
+      allow read, write: if true;
+    }
+    match /free_usage_logs/{logId} {
+      allow read, write: if true;
+    }
     match /{document=**} {
       allow read, write: if true;
     }
   }
 }
+
