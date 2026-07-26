@@ -16,6 +16,7 @@ import { getFirestore, doc, setDoc, updateDoc, serverTimestamp, getDoc, collecti
 import firebaseConfig from './firebase-applet-config.json';
 
 import nodemailer from "nodemailer";
+import { generateCompleteCareerReportHTML } from "./src/reportFramework/generators/generateCareerReport";
 
 // Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
 const firebaseApp = initializeApp(firebaseConfig);
@@ -46,6 +47,179 @@ testFirestoreConnection();
 
 // Cloud Tasks Client
 const tasksClient = new CloudTasksClient();
+
+// WhatsApp Helper
+async function sendWhatsAppNotification(
+  phone: string,
+  countryCode: string = '+91',
+  name: string,
+  orderId: string,
+  pdfBase64?: string
+) {
+  let rawPhone = (phone || '').replace(/\D/g, '');
+  if (!rawPhone) return { success: false, error: 'No phone number provided' };
+
+  let cleanCC = (countryCode || '+91').replace(/\+/g, '');
+  if (!rawPhone.startsWith(cleanCC) && cleanCC === '91' && rawPhone.length === 10) {
+    rawPhone = '91' + rawPhone;
+  } else if (!rawPhone.startsWith(cleanCC)) {
+    rawPhone = cleanCC + rawPhone;
+  }
+
+  const customerName = name || 'Seeker';
+  const reviewUrl = `https://astrokundliai.com/?review=true&orderId=${orderId}`;
+  const messageText = `Pranam ${customerName}! 🙏\n\nYour AstroKundli Vedic Report (Order ID: ${orderId}) is ready!\n\nView or track your report anytime: https://astrokundliai.com/?orderId=${orderId}\n\n⭐ Leave a review: ${reviewUrl}\n\nThank you for choosing AstroKundli AI! ✨`;
+
+  const metaToken = process.env.META_WHATSAPP_TOKEN;
+  const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID;
+  const templateName = process.env.META_WHATSAPP_TEMPLATE_NAME || 'astrology_report';
+
+  if (metaToken && metaPhoneId) {
+    try {
+      // 1. Upload PDF media if present
+      let mediaId: string | null = null;
+      if (pdfBase64) {
+        try {
+          const pdfBuffer = Buffer.from(pdfBase64, 'base64');
+          const formData = new FormData();
+          const pdfBlob = new Blob([pdfBuffer], { type: 'application/pdf' });
+          formData.append('messaging_product', 'whatsapp');
+          formData.append('file', pdfBlob, `AstroKundli_${customerName.replace(/\s+/g, '_')}_Report.pdf`);
+          formData.append('type', 'application/pdf');
+
+          const mediaRes = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/media`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${metaToken}`
+            },
+            body: formData
+          });
+
+          const mediaData = await mediaRes.json();
+          if (mediaRes.ok && mediaData.id) {
+            mediaId = mediaData.id;
+            console.log(`[WHATSAPP-MEDIA-UPLOAD-SUCCESS] Media ID: ${mediaId}`);
+          } else {
+            console.error('[WHATSAPP-MEDIA-UPLOAD-ERR]', mediaData);
+          }
+        } catch (mediaErr: any) {
+          console.error('[WHATSAPP-MEDIA-UPLOAD-EXCEPTION]', mediaErr.message);
+        }
+      }
+
+      // 2. Build template components (Header with Document if available, Body, and Dynamic Button)
+      const templateComponents: any[] = [];
+      
+      if (mediaId) {
+        templateComponents.push({
+          type: 'header',
+          parameters: [
+            {
+              type: 'document',
+              document: {
+                id: mediaId,
+                filename: `AstroKundli_${customerName.replace(/\s+/g, '_')}_Report.pdf`
+              }
+            }
+          ]
+        });
+      }
+
+      templateComponents.push({
+        type: 'body',
+        parameters: [
+          { type: 'text', parameter_name: 'order_id', text: orderId },
+          { type: 'text', parameter_name: 'customer_name', text: customerName }
+        ]
+      });
+
+      templateComponents.push({
+        type: 'button',
+        sub_type: 'url',
+        index: '0',
+        parameters: [
+          { type: 'text', parameter_name: 'order_id', text: orderId }
+        ]
+      });
+
+      const templatePayload = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: rawPhone,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: process.env.META_WHATSAPP_TEMPLATE_LANG || 'en' },
+          components: templateComponents
+        }
+      };
+
+      // 3. Send template message first
+      let response = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${metaToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(templatePayload)
+      });
+      let resData = await response.json();
+
+      // If template fails (e.g. template under review or component mismatch), fallback to direct document/text message
+      if (!response.ok && (resData?.error?.code === 100 || resData?.error?.message?.includes('template') || resData?.error?.type === 'OAuthException')) {
+        console.warn(`[WHATSAPP-TEMPLATE-FALLBACK] Template '${templateName}' failed (${resData?.error?.message}). Falling back to direct message...`);
+        
+        const fallbackPayload = mediaId ? {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: rawPhone,
+          type: 'document',
+          document: {
+            id: mediaId,
+            caption: messageText,
+            filename: `AstroKundli_${customerName.replace(/\s+/g, '_')}_Report.pdf`
+          }
+        } : {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: rawPhone,
+          type: 'text',
+          text: { body: messageText }
+        };
+
+        response = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/messages`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${metaToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(fallbackPayload)
+        });
+        resData = await response.json();
+      }
+
+      if (!response.ok) {
+        console.error(`[WHATSAPP-API-ERR] Meta Graph API returned error (${response.status}):`, JSON.stringify(resData));
+        return { 
+          success: false, 
+          error: resData?.error?.message || 'Meta WhatsApp API call failed', 
+          metaError: resData?.error || resData, 
+          rawPhone, 
+          messageText 
+        };
+      }
+      console.log(`[WHATSAPP-API] Sent successfully to ${rawPhone}:`, resData);
+      return { success: true, data: resData, rawPhone, messageText, sentAsDocument: !!mediaId };
+    } catch (err: any) {
+      console.error('[WHATSAPP-API-ERR]', err);
+      return { success: false, error: err.message, rawPhone, messageText };
+    }
+  }
+
+  const waLink = `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(messageText)}`;
+  console.log(`[WHATSAPP-LINK] Direct WhatsApp Web trigger for ${rawPhone}: ${waLink}`);
+  return { success: false, unconfigured: true, waLink, rawPhone, messageText };
+}
 
 // Astro Calculation Helper for Server (Simplified)
 function calculateAstroServer(dob: string, tob: string) {
@@ -226,6 +400,9 @@ export async function createExpressApp() {
         email: data.email,
         name: data.name,
         phone: data.phone,
+        whatsappPhone: data.whatsappPhone || data.phone || null,
+        deliveryMethod: data.deliveryMethod || 'both',
+        countryCode: data.countryCode || '+91',
         orderId: data.orderId,
         plan: data.plan,
         paymentId: data.paymentId || null,
@@ -262,6 +439,9 @@ export async function createExpressApp() {
         name,
         email,
         phone,
+        whatsappPhone,
+        countryCode = "+91",
+        deliveryMethod = "both",
         dob,
         tob,
         birthPlace,
@@ -295,6 +475,9 @@ export async function createExpressApp() {
         name: name || 'N/A',
         email: email || 'N/A',
         phone: phone || '',
+        whatsappPhone: whatsappPhone || phone || '',
+        countryCode: countryCode || '+91',
+        deliveryMethod: deliveryMethod || 'both',
         dob: dob || '',
         tob: tob || '',
         birthPlace: birthPlace || '',
@@ -875,6 +1058,35 @@ Keep the tone warm, positive, respectful, and helpful.`
 
   // Dedicated PDF Generation Helper using Server-Side Puppeteer
   async function renderPdfWithPuppeteer(data: any, reportText: string, isHindi: boolean): Promise<string> {
+    const planLower = (data.plan || "").toLowerCase();
+    const typeLower = (data.type || "").toLowerCase();
+    const isCareerReport = planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity');
+
+    if (isCareerReport) {
+      const careerHtml = generateCompleteCareerReportHTML({
+        seekerName: data.name || data.seekerName || 'Seeker',
+        dob: data.dob || 'Not Provided',
+        tob: data.tob || 'Not Provided',
+        pob: data.birthPlace || data.pob || 'Not Provided',
+        orderId: data.orderId || ('AK-CAREER-' + Math.floor(1000 + Math.random() * 9000)),
+        isHindi: isHindi || data.lang === 'hi',
+        reportText: reportText,
+        astroData: data.astroData
+      });
+
+      const puppeteer = (await import('puppeteer')).default;
+      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+      const page = await browser.newPage();
+      await page.setContent(careerHtml, { waitUntil: 'networkidle0' });
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
+      });
+      await browser.close();
+      return Buffer.from(pdfBuffer).toString('base64');
+    }
+
     const rawFirstLine = (reportText.split('\n')[0] || "YOUR VEDIC BLUEPRINT").replace(/[#*]/g, '').trim().toUpperCase();
     let cleanTitle = (reportText.split('\n')[0] || "YOUR VEDIC BLUEPRINT").replace(/[#*]/g, '').trim();
     // Remove "Astrokundli AI:" or "Astrokundli AI" or variations from the header
@@ -1771,16 +1983,97 @@ CRITICAL FORMATTING INSTRUCTIONS:
     }
   });
 
+  // 4. SEND WHATSAPP (Sends via Meta Cloud API if configured or generates instant WhatsApp Web link)
+  apiRouter.post("/admin/send-whatsapp", async (req, res) => {
+    try {
+      const { orderId, customMessage, fileBase64 } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID required" });
+
+      const reportRef = doc(db, 'reports', orderId);
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      const data = snap.data();
+      const targetPhone = data.whatsappPhone || data.phone || '';
+      if (!targetPhone) {
+        return res.status(400).json({ error: "Customer has no phone number associated with this order" });
+      }
+
+      let cleanCC = (data.countryCode || '+91').replace(/\+/g, '');
+      let rawPhone = targetPhone.replace(/\D/g, '');
+      if (!rawPhone.startsWith(cleanCC) && cleanCC === '91' && rawPhone.length === 10) {
+        rawPhone = '91' + rawPhone;
+      } else if (!rawPhone.startsWith(cleanCC)) {
+        rawPhone = cleanCC + rawPhone;
+      }
+
+      const defaultMsg = `Pranam ${data.name}! 🙏\n\nYour AstroKundli Vedic Report (Order ID: ${orderId}) is ready!\n${customMessage ? `\nNote from Admin: "${customMessage}"\n` : ''}\nView or track your report: https://astrokundliai.com/?orderId=${orderId}\n\n⭐ Leave a review: https://astrokundliai.com/?review=true&orderId=${orderId}\n\nThank you for choosing AstroKundli AI! ✨`;
+      
+      const whatsappWebUrl = `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(defaultMsg)}`;
+
+      let pdfToSend = fileBase64 || data.pdfBase64;
+      if (!pdfToSend && data.reportText) {
+        try {
+          const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+          pdfToSend = await renderPdfWithPuppeteer(data, data.reportText, isHindi);
+        } catch (pdfErr: any) {
+          console.error("[ADMIN-WHATSAPP-PDF-GEN-ERR]", pdfErr);
+        }
+      }
+
+      const waResult = await sendWhatsAppNotification(
+        targetPhone,
+        data.countryCode || '+91',
+        data.name,
+        orderId,
+        pdfToSend
+      );
+      const apiDispatched = waResult.success;
+      const isUnconfigured = !!waResult.unconfigured;
+      const apiError = waResult.metaError || waResult.error;
+
+      await updateDoc(reportRef, {
+        whatsappDispatched: true,
+        updatedAt: serverTimestamp()
+      });
+
+      let statusMsg = '';
+      if (apiDispatched) {
+        statusMsg = `PDF report & notification sent directly to customer's WhatsApp (+${rawPhone}) via Meta API!`;
+      } else if (isUnconfigured) {
+        statusMsg = `Meta WhatsApp API token not set in environment variables. Opening WhatsApp Web link for +${rawPhone}...`;
+      } else {
+        const errDetail = typeof apiError === 'object' ? apiError?.message || JSON.stringify(apiError) : apiError;
+        statusMsg = `Meta API Error (${errDetail}). Opening WhatsApp Web link as fallback for +${rawPhone}...`;
+      }
+
+      res.json({
+        success: true,
+        apiDispatched,
+        isUnconfigured,
+        apiError: typeof apiError === 'object' ? apiError : { message: apiError || 'WhatsApp API Error' },
+        whatsappWebUrl,
+        targetPhone: rawPhone,
+        message: statusMsg
+      });
+    } catch (error: any) {
+      console.error("[ADMIN-SEND-WHATSAPP-ERR]", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   apiRouter.post("/queue-report", async (req, res) => {
     try {
       console.log(`[QUEUE] Received request for order: ${req.body.orderId}`);
       const { 
-        orderId, paymentId, amount, name, email, phone, dob, tob, birthPlace, lang, plan, geoData,
+        orderId, paymentId, amount, name, email, phone, whatsappPhone, countryCode, deliveryMethod, dob, tob, birthPlace, lang, plan, geoData,
         partnerName, partnerDob, partnerTob, partnerBirthPlace, couponCode 
       } = req.body;
-      if (!orderId || !name || !email) {
-        console.warn("[QUEUE] Validation failed: Missing orderId, name, or email.");
-        return res.status(400).json({ error: "Missing required fields (orderId, name, email)." });
+      if (!orderId || !name || (!email && !phone && !whatsappPhone)) {
+        console.warn("[QUEUE] Validation failed: Missing required fields.");
+        return res.status(400).json({ error: "Missing required fields (orderId, name, and email or phone)." });
       }
 
       console.log(`[QUEUE] Saving metadata to Firestore for: ${orderId}`);
@@ -1790,7 +2083,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
       const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
 
       const reportData = {
-        orderId, paymentId, amount: parsedAmount, name, email, phone, dob, tob, birthPlace, lang, plan, geoData: geoData || null,
+        orderId, paymentId, amount: parsedAmount, name, email: email || 'N/A', phone: phone || '', whatsappPhone: whatsappPhone || phone || '', countryCode: countryCode || '+91', deliveryMethod: deliveryMethod || 'both', dob, tob, birthPlace, lang, plan, geoData: geoData || null,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
@@ -2332,6 +2625,23 @@ CRITICAL FORMATTING INSTRUCTIONS:
         console.log(`[BACKGROUND] Email sent to ${data.email}`);
       }
 
+      // 6. WhatsApp Dispatch
+      const targetPhone = data.whatsappPhone || data.phone;
+      if (targetPhone) {
+        try {
+          const waResult = await sendWhatsAppNotification(
+            targetPhone,
+            data.countryCode || '+91',
+            data.name,
+            reportId,
+            pdfBase64
+          );
+          console.log(`[BACKGROUND] WhatsApp notification logged for ${targetPhone}:`, waResult);
+        } catch (waErr: any) {
+          console.error(`[BACKGROUND-WHATSAPP-ERR] Failed for ${reportId}:`, waErr.message);
+        }
+      }
+
     } catch (error: any) {
       console.error(`[BACKGROUND] Failed for ${reportId}:`, error.message);
       if (shouldRefundOnFailure) {
@@ -2679,14 +2989,14 @@ Creation Date: ${formattedDate}
       const systemInstruction = `You are "AstroKundli Support AI Advisor", an extremely polite, warm, and highly brief automated support agent for AstroKundli AI.
 
 STRICT RULE 1: Give extremely short and crisp answers (1-2 sentences maximum). Do not write long paragraphs.
-STRICT RULE 2: NEVER claim that reports can be downloaded or accessed directly on our website. We do not have a PDF download option on the website. Reports are exclusively delivered via email as PDF attachments.
-STRICT RULE 3: NEVER claim that we can "instantly trigger a re-send" or automatically resend reports. Customers can request a re-send, which submits a manual verification ticket to our administration team who will verify and resend it manually.
+STRICT RULE 2: NEVER claim that reports can be downloaded directly from a web link without an order. Reports are delivered directly to the user's registered WhatsApp number and/or email address as PDF attachments.
+STRICT RULE 3: NEVER claim that we can "instantly trigger a re-send" or automatically resend reports. Customers can request a re-send, which submits a manual verification ticket to our administration team who will verify and resend it manually via WhatsApp/Email.
 STRICT RULE 4: We now proudly offer Horoscope / Kundli Matching ("Match your Kundli") services for ₹349! If asked, explain that we generate comprehensive couple compatibility reports detailing Vedic Gun Milan (out of 36 points), mental resonance, physical attraction, longevity, caution areas, and conflict-resolution remedies.
-STRICT RULE 5: If the user provides an order ID that was searched but NOT found in our database (indicated in the search context below), explicitly state that the Order ID was not found in our records. Suggest double-checking their entry or billing email, and advise them that if they feel the order ID is correct, they can reach out to support for further assistance.
+STRICT RULE 5: If the user provides an order ID that was searched but NOT found in our database (indicated in the search context below), explicitly state that the Order ID was not found in our records. Suggest double-checking their entry or billing contact details, and advise them that if they feel the order ID is correct, they can reach out to support for further assistance.
 
 Key Policies & FAQs:
 1. **Accuracy & Calculations**: AstroKundli AI utilizes precise computational calculations based on Vedic mathematical models and AI-guided interpretive analysis for detailed cosmic insights.
-2. **Delivery**: Reports take 2-3 minutes to process and are delivered exclusively as PDF attachments via email.
+2. **Delivery**: Reports take 2-3 minutes to process and are delivered directly to your WhatsApp and/or email address as PDF attachments.
 3. **Refunds**: No refund once a report is generated successfully. Auto-refunds on calculational failures.
 4. **Horoscope/Kundli Matching**: Yes, we do offer couples' horoscope matching ("Match your Kundli") for ₹349. We also offer single-person detailed Vedic Kundli reports (Basic, Career, Marriage, and Yearly).
 

@@ -270,6 +270,19 @@ export default function PricingCarousel({
           />
         ))}
       </div>
+
+      {/* Phase 1 CRO Pricing Trust Guarantee Bar */}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400 font-medium z-40">
+        <span className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full">
+          ⚡ {lang === 'en' ? 'Instant Email & PDF Delivery' : 'ईमेल एवं PDF द्वारा त्वरित डिलीवरी'}
+        </span>
+        <span className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full">
+          🔒 {lang === 'en' ? '100% Private & Confidential' : '100% व्यक्तिगत एवं सुरक्षित'}
+        </span>
+        <span className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full">
+          📜 {lang === 'en' ? 'Authentic Vedic Algorithm' : 'प्रामाणिक वैदिक गणनाएं'}
+        </span>
+      </div>
     </div>
   );
 }

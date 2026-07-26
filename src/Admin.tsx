@@ -22,6 +22,7 @@ import {
   Check,
   Copy,
   FileText,
+  MessageSquare,
   LogOut,
   Filter,
   RefreshCw,
@@ -92,11 +93,20 @@ interface Stats {
   }>;
 }
 
+const WhatsAppIcon = ({ className = "w-4 h-4 text-emerald-600" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12.012 2c-5.506 0-9.989 4.478-9.99 9.984a9.96 9.96 0 001.333 4.993L2 22l5.233-1.237a9.96 9.96 0 004.779 1.221h.005c5.505 0 9.988-4.478 9.989-9.984 0-2.669-1.038-5.176-2.925-7.062A9.925 9.925 0 0012.012 2zm5.832 14.19c-.247.691-1.228 1.265-1.988 1.433-.521.115-1.202.207-3.488-.737-2.926-1.208-4.808-4.185-4.954-4.381-.146-.195-1.187-1.58-1.187-3.013 0-1.433.751-2.138 1.018-2.428.267-.291.583-.364.777-.364.194 0 .388.002.558.01.182.008.425-.069.664.505.247.594.849 2.073.923 2.223.074.15.123.325.025.52-.098.195-.147.316-.292.485-.146.17-.307.38-.438.51-.146.145-.298.303-.128.594.17.291.755 1.246 1.621 2.018 1.113.992 2.052 1.3 2.343 1.445.291.146.461.122.631-.073.17-.194.728-.849.922-1.14.195-.291.388-.243.655-.146.267.097 1.699.801 1.99 9.46.291.146.438.219.51.34.073.121.073.704-.174 1.395z"/>
+  </svg>
+);
+
 interface OrderDetails {
   orderId: string;
   name: string;
   email: string;
   phone?: string;
+  whatsappPhone?: string;
+  countryCode?: string;
+  deliveryMethod?: string;
   dob?: string;
   tob?: string;
   birthPlace?: string;
@@ -384,6 +394,65 @@ const Admin: React.FC = () => {
       setMsg({ text: 'Network error dispatching custom report email', type: 'error' });
     } finally {
       setEmailSending(false);
+    }
+  };
+
+  const [waSending, setWaSending] = useState(false);
+  const [customWaMessage, setCustomWaMessage] = useState<string>('');
+
+  const handleSendWhatsApp = async () => {
+    if (!foundOrder) return;
+    setWaSending(true);
+    setMsg(null);
+    try {
+      const res = await fetch('/api/admin/send-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: foundOrder.orderId,
+          customMessage: customWaMessage,
+          fileBase64: uploadedFileBase64 || undefined
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.apiDispatched) {
+          setMsg({ 
+            text: `✨ PDF Report & WhatsApp notification sent directly to customer (+${data.targetPhone}) via Meta WhatsApp Cloud API!`, 
+            type: 'success' 
+          });
+        } else if (data.isUnconfigured) {
+          setMsg({ 
+            text: `ℹ️ Meta API credentials (META_WHATSAPP_TOKEN) not set in .env. Opening WhatsApp Web link for +${data.targetPhone}...`, 
+            type: 'success' 
+          });
+          if (data.whatsappWebUrl) {
+            window.open(data.whatsappWebUrl, '_blank');
+          }
+        } else {
+          const errReason = data.apiError?.message || (typeof data.apiError === 'string' ? data.apiError : 'Meta OAuth/Token Error');
+          setMsg({ 
+            text: `⚠️ Meta WhatsApp API Error: "${errReason}". Opened WhatsApp Web link as fallback. (Ensure META_WHATSAPP_TOKEN & META_WHATSAPP_PHONE_NUMBER_ID in .env are valid and not expired).`, 
+            type: 'error' 
+          });
+          if (data.whatsappWebUrl) {
+            window.open(data.whatsappWebUrl, '_blank');
+          }
+        }
+        setCustomWaMessage('');
+        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
+        if (freshRes.ok) {
+          const freshData = await freshRes.json();
+          setFoundOrder(freshData);
+        }
+        fetchStats();
+      } else {
+        setMsg({ text: data.error || 'Failed to trigger WhatsApp message', type: 'error' });
+      }
+    } catch (err) {
+      setMsg({ text: 'Network error sending WhatsApp message', type: 'error' });
+    } finally {
+      setWaSending(false);
     }
   };
 
@@ -1083,6 +1152,7 @@ const Admin: React.FC = () => {
                     </form>
                   </div>
 
+                  {/* Action 4: Manual WhatsApp Dispatch - Hidden until WhatsApp template approval */}
                 </div>
               )}
             </div>

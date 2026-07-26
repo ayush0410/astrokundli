@@ -104,103 +104,103 @@ export const sampleReports: Record<string, SampleReport> = {
     ]
   },
   career: {
-    titleEn: "Vedic Career & Wealth Blueprint (Premium Sample)",
-    titleHi: "वैदिक करियर और धन ब्लूप्रिंट (प्रीमियम नमूना)",
-    typeEn: "Career & Wealth Blueprint",
-    typeHi: "करियर और धन ब्लूप्रिंट",
-    introEn: "Pranaam User, this is a premium deep-dive analysis of your professional trajectory, wealth alignments, and timing of success based on your Vedic charts.",
-    introHi: "प्रणाम, यह आपके वैदिक चार्ट के आधार पर आपके व्यावसायिक पथ, धन संरेखण और सफलता के सही समय का एक प्रीमियम गहन विश्लेषण है।",
+    titleEn: "Executive Career Success Blueprint (Premium Sample)",
+    titleHi: "कार्यकारी करियर सफलता ब्लूप्रिंट (प्रीमियम नमूना)",
+    typeEn: "Executive Career Blueprint",
+    typeHi: "कार्यकारी करियर ब्लूप्रिंट",
+    introEn: "Welcome, this is a premium strategic analysis of your professional trajectory, leadership potential, and timing of peak career expansion.",
+    introHi: "स्वागत है, यह आपके व्यावसायिक पथ, नेतृत्व क्षमता और सफलता के सही समय का एक प्रीमियम रणनीतिक विश्लेषण है।",
     sectionsEn: [
       {
-        heading: "1. EXECUTIVE SUMMARY: THE COSMIC PROFESSIONAL BLUEPRINT",
+        heading: "1. CAREER SNAPSHOT: EXECUTIVE BLUEPRINT",
         paragraphs: [
-          "Your birth chart shows a highly prominent 'High-Octane Professional Alignment'. You are born under the Sagittarius (Dhanu) Ascendant, with an Exalted Moon (emotional power and customer resonance) and an Exalted Mars in the 2nd house of accumulated wealth and executive authority.",
-          "This indicates a destiny centered on leadership, decision-making, and financial success. You are built for strategic heights, not standard routine roles."
+          "Your birth profile reveals a highly prominent executive alignment, built for strategic decision-making, team leadership, and sustained financial growth.",
+          "This indicates a destiny centered on high-impact executive positions, strategic policy formulation, and long-term organizational success."
         ]
       },
       {
-        heading: "2. THE CAREER ZENITH ANALYSIS",
-        subheading: "THE 10TH HOUSE (KARMA BHAVA): THE VOCATION",
+        heading: "2. CAREER TRAJECTORY & CORE STRENGTHS",
+        subheading: "EXECUTIVE VOCATION & PROFESSIONAL IMPACT",
         paragraphs: [
-          "Your 10th house falls in Virgo, ruled by Mercury. Mercury is placed in your 3rd house (Aquarius) alongside the Sun. This highlights that your professional peak is reached through technical precision, communications, strategic negotiations, or high-tech entrepreneurship.",
-          "Mars is exalted in Capricorn in your 2nd house of wealth. This creates a powerful 'Dhana Yoga' (Wealth Alignment). You possess a commanding presence and have the 'Midas Touch' in managing resources or spearheading administrative changes."
+          "Your professional trajectory reaches its zenith through technical precision, communications, strategic negotiations, or high-tech innovation.",
+          "You possess a commanding presence and strong execution capability in managing complex resources, optimizing workflows, and spearheading administrative transformation."
         ]
       },
       {
-        heading: "3. CURRENT DASHA & TIMING OF PEAK SUCCESS",
+        heading: "3. TIMING OF PEAK SUCCESS & GROWTH WINDOWS",
         paragraphs: [
-          "You are currently undergoing the Jupiter Mahadasha (The Great Period of Jupiter). Jupiter is placed in your 7th house (Gemini), aspecting your Lagna. This is a period of massive expansion through professional partnerships, public image, and legal ventures.",
-          "The period between 2026 and 2031 represents your 'Golden Window' where leadership roles or significant growth of your own business/consultancy will yield generational abundance."
+          "You are currently in an active expansion cycle, bringing major opportunities for strategic partnerships, public visibility, and executive leadership.",
+          "The period between 2026 and 2031 represents your prime growth window, during which executive promotions, business scaling, or high-value advisory roles will yield long-term success."
         ]
       },
       {
         heading: "4. STRATEGIC PREDICTIONS",
         paragraphs: [
-          "1. Mid-2026 Shift: A significant pivot into a highly lucrative industry or executive promotion is indicated, driven by a search for creative and decision-making freedom.",
-          "2. Financial Peak: Exalted Mars and Venus in the house of speech and assets predict substantial wealth accumulation through real estate, assets, and premium advisory incentives.",
-          "3. Global Connections: With the 10th lord in the 3rd house (travel and media) and Jupiter in the 7th, your success involves dealing with foreign clients or global enterprises."
+          "1. Mid-2026 Leadership Pivot: A key career advancement or transition into a highly lucrative strategic role is indicated.",
+          "2. Financial Peak: Strong performance indicators forecast substantial wealth accumulation through assets, equity incentives, and advisory growth.",
+          "3. Global Connections: Your profile highlights strong potential for dealing with international clients, cross-border projects, or global enterprises."
         ]
       },
       {
-        heading: "5. POTENTIAL CHALLENGES (THE SHADOW SIDE)",
+        heading: "5. KEY AREAS TO IMPROVE",
         paragraphs: [
-          "Communication Rigidity: With Mars exalted in the house of speech, you can sometimes be blunt, demanding, or overly critical. This can create secret friction in professional circles.",
-          "Restlessness: Your Rohini Moon seeks constant sensory and material growth, which can occasionally lead to premature burnout. Balance ambition with daily silence."
+          "Communication Sensitivity: Under high project deadlines, direct communication can sometimes be perceived as overly critical. Maintain empathetic leadership.",
+          "Pacing & Rest: High ambition can lead to operational fatigue. Balance intense working sprints with structured daily rest."
         ]
       },
       {
-        heading: "6. REMEDIAL MEASURES FOR PROFESSIONAL ACCELERATION",
+        heading: "6. RECOMMENDED ACTIONS FOR CAREER ACCELERATION",
         paragraphs: [
-          "Primary Gemstone: Wear a high-quality Yellow Sapphire (Pukhraj) of approximately 5-7 carats in a gold ring on the index finger of your right hand on a Thursday morning.",
-          "Astro-Ritual: Offer water to the Sun (Arghya) every morning to strengthen your connection to career luck (Dharma-Karma alignment).",
-          "Mars Propitiation: On Tuesdays, donate red lentils or honey to balance the fiery energy of your exalted Mars, converting it into constructive leadership rather than conflict."
+          "Strategic Planning: Dedicate 15 minutes every Thursday for long-term strategic review and priority alignment.",
+          "Mindfulness Routine: Practice morning focus exercises to sharpen decision clarity before high-stakes meetings.",
+          "Social Impact: Support educational or youth mentorship initiatives to cultivate constructive leadership energy."
         ]
       }
     ],
     sectionsHi: [
       {
-        heading: "1. मुख्य सारांश: व्यावसायिक ब्रह्मांडीय खाका",
+        heading: "1. करियर स्नैपशॉट: कार्यकारी ब्लूप्रिंट",
         paragraphs: [
-          "आपकी जन्म कुंडली एक अत्यंत विशिष्ट 'उच्च-तीव्रता वाले व्यावसायिक संरेखण' को दर्शाती है। आपका जन्म धनु लग्न में हुआ है, जिसमें वृषभ राशि में उच्च का चंद्रमा (भावनात्मक शक्ति और जनता से जुड़ाव) और संचित धन व प्रशासनिक अधिकार के द्वितीय भाव में मकर राशि का उच्च का मंगल स्थित है।",
-          "यह नेतृत्व, निर्णय लेने की क्षमता और वित्तीय समृद्धि पर केंद्रित एक महान भाग्य को दर्शाता है। आप ऊंचे पदों के लिए बने हैं, न कि सामान्य कार्यों के लिए।"
+          "आपकी जन्म कुंडली एक अत्यंत विशिष्ट कार्यकारी संरेखण को दर्शाती है, जो रणनीतिक निर्णय लेने, टीम नेतृत्व और निरंतर वित्तीय समृद्धि के लिए बनी है।",
+          "यह उच्च-स्तरीय नेतृत्व पदों, नीति निर्धारण और दीर्घकालिक संस्थागत सफलता पर केंद्रित करियर पथ को दर्शाता है।"
         ]
       },
       {
-        heading: "2. करियर और धन शिखर विश्लेषण",
-        subheading: "दशम भाव (कर्म भाव): आजीविका",
+        heading: "2. करियर पथ और मुख्य क्षमताएं",
+        subheading: "प्रशासनिक प्रभाव और व्यावसायिक दक्षता",
         paragraphs: [
-          "आपका दशम भाव कन्या राशि में है, जिसके स्वामी बुध हैं। बुध आपके तृतीय भाव (कुंभ राशि) में सूर्य के साथ विराजमान हैं। यह दर्शाता है कि आपका करियर संचार, तकनीकी कौशल, रणनीतिक बातचीत या उद्यमशीलता के माध्यम से शिखर पर पहुंचेगा।",
-          "मंगल का मकर राशि में द्वितीय भाव में उच्च होना एक शक्तिशाली 'धन योग' बनाता है। आपके पास वित्तीय प्रबंधन, प्रशासनिक सुधार या किसी टीम का नेतृत्व करने में पारस पत्थर जैसी प्रतिभा है।"
+          "आपका करियर पथ संचार, तकनीकी कौशल, रणनीतिक बातचीत या उद्यमशीलता के माध्यम से नई ऊंचाइयों पर पहुंचता है।",
+          "आपके पास वित्तीय प्रबंधन, प्रशासनिक सुधार और टीम का नेतृत्व करने में असाधारण क्षमता है।"
         ]
       },
       {
-        heading: "3. वर्तमान दशा और सफलता का सर्वोत्तम समय",
+        heading: "3. सफलता का समय और विकास चक्र",
         paragraphs: [
-          "आप वर्तमान में बृहस्पति की महादशा से गुजर रहे हैं। बृहस्पति आपके सप्तम भाव (मिथुन) में होकर लग्न को देख रहे हैं। यह साझेदारी, सार्वजनिक छवि और व्यावसायिक उपक्रमों के माध्यम से एक बड़े विस्तार का समय है।",
-          "वर्ष 2026 से 2031 के बीच का समय आपकी 'सुनहरी खिड़की' है, जिसमें आपकी कंपनी का विस्तार या आपके परामर्श कार्य में असाधारण ऊंचाइयां और प्रचुरता सुनिश्चित होगी।"
+          "आप वर्तमान में एक सक्रिय विस्तार चक्र में हैं, जो व्यावसायिक साझेदारी, सार्वजनिक प्रतिष्ठा और नेतृत्व विस्तार के बड़े अवसर ला रहा है।",
+          "वर्ष 2026 से 2031 के बीच का समय आपकी सुनहरी अवधि है, जिसमें नेतृत्व पदोन्नति और व्यवसाय विस्तार से प्रचुर सफलता मिलेगी।"
         ]
       },
       {
         heading: "4. रणनीतिक भविष्यवाणियां",
         paragraphs: [
-          "1. 2026 के मध्य में बदलाव: एक महत्वपूर्ण व्यावसायिक संवर्धन या अधिक आकर्षक उद्योग में बदलाव का संकेत है, जो निर्णय लेने की स्वतंत्रता से प्रेरित होगा।",
-          "2. वित्तीय शिखर: द्वितीय भाव में उच्च के मंगल और शुक्र की स्थिति के कारण, संपत्ति, अचल संपत्ति और प्रीमियम सलाहकारी प्रोत्साहन के माध्यम से भारी धन संचय की भविष्यवाणी है।",
-          "3. वैश्विक संबंध: तृतीय भाव में दशमेश और सप्तम भाव में बृहस्पति के होने से आपकी सफलता अंतरराष्ट्रीय ग्राहकों या वैश्विक उद्यमों के साथ काम करने से जुड़ी है।"
+          "1. 2026 के मध्य में बदलाव: एक महत्वपूर्ण व्यावसायिक संवर्धन या अधिक आकर्षक रणनीतिक भूमिका में बदलाव का संकेत है।",
+          "2. वित्तीय वृद्धि: संपत्ति, प्रोत्साहन और सलाहकार वृद्धि के माध्यम से मजबूत आय संचय का पूर्वानुमान है।",
+          "3. वैश्विक संबंध: आपका प्रोफाइल अंतरराष्ट्रीय ग्राहकों या वैश्विक उद्यमों के साथ सफलता के मजबूत अवसर दिखाता है।"
         ]
       },
       {
-        heading: "5. संभावित चुनौतियाँ (नकारात्मक पक्ष)",
+        heading: "5. मुख्य सुधार क्षेत्र",
         paragraphs: [
-          "वाणी में कठोरता: वाणी के भाव में उच्च का मंगल होने से आप कभी-कभी बातचीत में बहुत सीधे और आक्रामक हो सकते हैं। इससे व्यावसायिक हलकों में गुप्त शत्रु पैदा हो सकते हैं।",
-          "बेचैनी: आपका रोहिणी चंद्रमा निरंतर भौतिक और रचनात्मक वृद्धि चाहता है, जिससे कभी-कभी मानसिक थकान हो सकती है। अपनी महत्वाकांक्षा के साथ मौन का संतुलन बनाएं।"
+          "वार्ता शैली: दबाव के समय अत्यधिक स्पष्टता को तीखा समझा जा सकता है। सहानुभूतिपूर्ण नेतृत्व बनाए रखें।",
+          "कार्य-जीवन संतुलन: उच्च महत्वाकांक्षा से मानसिक थकान हो सकती है। कठिन परिश्रम के साथ दैनिक शांति का संतुलन बनाएं।"
         ]
       },
       {
-        heading: "6. व्यावसायिक सफलता के अचूक उपाय",
+        heading: "6. करियर त्वरण के लिए अनुशंसित कार्य",
         paragraphs: [
-          "मुख्य रत्न: गुरुवार की सुबह अपने दाहिने हाथ की तर्जनी उंगली में सोने की अंगूठी में लगभग 5-7 कैरेट का उच्च गुणवत्ता वाला पुखराज (Yellow Sapphire) धारण करें।",
-          "दैनिक अनुष्ठान: प्रतिदिन सुबह सूर्य देव को जल (अर्घ्य) अर्पित करें। यह आपकी किस्मत और करियर के स्वामी के संबंध को मजबूत करता है।",
-          "मंगल दान: मंगलवार के दिन लाल मसूर की दाल या शहद का दान करें। यह आपके उच्च के मंगल की तीव्र ऊर्जा को संतुलित कर इसे संघर्ष के बजाय रचनात्मक नेतृत्व में बदलता है।"
+          "रणनीतिक समीक्षा: दीर्घकालिक समीक्षा और प्राथमिकताओं के लिए गुरुवार को 15 मिनट समर्पित करें।",
+          "माइंडफुलनेस अभ्यास: महत्वपूर्ण बैठकों से पहले मानसिक स्पष्टता के लिए सुबह का ध्यान अभ्यास करें।",
+          "सामुदायिक योगदान: सकारात्मक नेतृत्व ऊर्जा को बढ़ाने के लिए युवा शिक्षा या कौशल विकास का समर्थन करें।"
         ]
       }
     ]

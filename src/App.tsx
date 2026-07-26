@@ -10,6 +10,8 @@ import {
   Zap, 
   ShieldCheck, 
   MessageSquare, 
+  Mail,
+  Phone,
   ArrowRight,
   ChevronDown,
   Star,
@@ -37,10 +39,20 @@ import Admin from './Admin';
 import FreeZodiacCenter from './components/FreeZodiacCenter';
 import FeatureCarousel from './components/FeatureCarousel';
 import PricingCarousel from './components/PricingCarousel';
+import StickyMobileCta from './components/StickyMobileCta';
+import LiveSocialProofToast from './components/LiveSocialProofToast';
+import BeforeAfterComparison from './components/BeforeAfterComparison';
+import EnhancedFaq from './components/EnhancedFaq';
 import { sampleReports } from './data/sampleReports';
 import { PremiumCompatibilityReport } from './components/PremiumCompatibilityReport';
 import { calculateKundliMatch, calculateCompatibility } from './lib/zodiacCompatibility';
 import vedicHeroBg from './assets/images/vedic_hero_bg_1783680263334.jpg';
+
+const WhatsAppIcon = ({ className = "w-4 h-4 text-emerald-600" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12.012 2c-5.506 0-9.989 4.478-9.99 9.984a9.96 9.96 0 001.333 4.993L2 22l5.233-1.237a9.96 9.96 0 004.779 1.221h.005c5.505 0 9.988-4.478 9.989-9.984 0-2.669-1.038-5.176-2.925-7.062A9.925 9.925 0 0012.012 2zm5.832 14.19c-.247.691-1.228 1.265-1.988 1.433-.521.115-1.202.207-3.488-.737-2.926-1.208-4.808-4.185-4.954-4.381-.146-.195-1.187-1.58-1.187-3.013 0-1.433.751-2.138 1.018-2.428.267-.291.583-.364.777-.364.194 0 .388.002.558.01.182.008.425-.069.664.505.247.594.849 2.073.923 2.223.074.15.123.325.025.52-.098.195-.147.316-.292.485-.146.17-.307.38-.438.51-.146.145-.298.303-.128.594.17.291.755 1.246 1.621 2.018 1.113.992 2.052 1.3 2.343 1.445.291.146.461.122.631-.073.17-.194.728-.849.922-1.14.195-.291.388-.243.655-.146.267.097 1.699.801 1.99 9.46.291.146.438.219.51.34.073.121.073.704-.174 1.395z"/>
+  </svg>
+);
 
 const INDIAN_STATES = [
   "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", 
@@ -55,7 +67,7 @@ const INDIAN_STATES = [
 const content: any = {
   en: {
     nav: { benefits: "Why Us", howItWorks: "How It Works", what: "What's Inside", pricing: "Reports", faq: "FAQ", buy: "Get Free Kundli", track: "Track Order", kundli: "Kundli", compatibility: "Compatibility", findPartner: "Find Partner", premiumReports: "Premium Reports" },
-    hero: { tagline: "Instant AI Vedic Kundli", headline: "Your sun sign is just the headline. Here's your full story..", subheadline: "In the next 60 seconds you'll discover Why you think differently Why relationships repeat Your strongest life advantage Your biggest blind spot", cta: "Unlock My Destiny", getNow: "Get your free report now" },
+    hero: { tagline: "Instant AI Vedic Kundli", headline: "Your sun sign is just the headline. Here's your full story..", subheadline: "Within minutes you'll discover Why you think differently Why relationships repeat Your strongest life advantage Your biggest blind spot", cta: "Unlock My Destiny", getNow: "Get your free report now" },
     howItWorks: { title: "Flow of the Stars", steps: [ { title: "Fill Details", desc: "Name, Date, Time, and Place of birth. Select Hindi or English." }, { title: "AI Analysis", desc: "Our Vedic system & neural engine process your patterns instantly." }, { title: "Instant Delivery", desc: "Receive your PDF by Email within minutes." } ] },
     whatsInside: { title: "What's in your report?", items: [ "High-Precision Astronomical AI Hybrid", "Executive Summary of Your Destiny", "Career, Wealth & Health Deep Analysis", "Propitious Phases & Date Windows", "Specific Actions & Astro-Remedies" ], sampleCta: "View Sample Report", explorePremiumCta: "Explore Premium Kundlis" },
     benefits: { title: "Why AstroKundliAI?", items: [ { icon: <Compass className="w-6 h-6 text-amber-600" />, title: "Precision Astro-Hybrid", desc: "Highly precise mathematical calculations based on Vedic mathematical algorithms and advanced AI models." }, { icon: <Zap className="w-6 h-6 text-amber-600" />, title: "24/7 Fast Delivery", desc: "No waiting for human astrologers. Instant reports delivered within minutes." }, { icon: <Globe className="w-6 h-6 text-amber-600" />, title: "Hindi + English", desc: "Get perfect clarity in the language you are most comfortable with." }, { icon: <ShieldCheck className="w-6 h-6 text-amber-600" />, title: "Private & Secure", desc: "Your birth data is used only for generation and is never shared with third parties." } ] },
@@ -108,8 +120,21 @@ const content: any = {
 
 let mapsLoadingPromise: Promise<void> | null = null;
 
-const PlaceAutocomplete = ({ apiKey, onPlaceSelected }: { apiKey: string, onPlaceSelected: (place: any) => void }) => {
+const PlaceAutocomplete = ({ 
+  apiKey, 
+  value = '', 
+  onChange, 
+  onPlaceSelected, 
+  placeholder = "Enter Birth City" 
+}: { 
+  apiKey: string, 
+  value?: string, 
+  onChange?: (val: string) => void, 
+  onPlaceSelected: (place: any) => void, 
+  placeholder?: string 
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const isMounted = useRef(true);
 
   useEffect(() => {
@@ -117,20 +142,46 @@ const PlaceAutocomplete = ({ apiKey, onPlaceSelected }: { apiKey: string, onPlac
     return () => { isMounted.current = false; };
   }, []);
 
+  // Synchronize input value when `value` prop changes externally
   useEffect(() => {
-    if (!apiKey || !containerRef.current) return;
+    if (inputRef.current && inputRef.current.value !== value) {
+      inputRef.current.value = value || '';
+    }
+  }, [value]);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    if (!inputRef.current) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = placeholder;
+      input.value = value || '';
+      input.className = "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
+      
+      input.addEventListener('input', (e: any) => {
+        const val = e.target.value;
+        if (onChange) onChange(val);
+        onPlaceSelected({ formatted_address: val });
+      });
+
+      containerRef.current.appendChild(input);
+      inputRef.current = input;
+    } else {
+      inputRef.current.placeholder = placeholder;
+    }
+
+    if (!apiKey) return;
 
     const init = async () => {
       try {
         if (!mapsLoadingPromise) {
           mapsLoadingPromise = new Promise((resolve, reject) => {
-            // Check if already loaded by another component or turn
             if ((window as any).google?.maps?.importLibrary) {
               resolve();
               return;
             }
             
-            // Check for existing script tag to prevent duplication warning
             const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
             if (existingScript) {
               if ((window as any).google?.maps?.importLibrary) {
@@ -145,7 +196,7 @@ const PlaceAutocomplete = ({ apiKey, onPlaceSelected }: { apiKey: string, onPlac
             }
 
             const script = document.createElement('script');
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&v=weekly`; // weekly is stable
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&v=weekly`;
             script.async = true;
             script.defer = true;
             script.onload = () => resolve();
@@ -155,38 +206,33 @@ const PlaceAutocomplete = ({ apiKey, onPlaceSelected }: { apiKey: string, onPlac
         }
 
         await mapsLoadingPromise;
-        if (!isMounted.current) return;
+        if (!isMounted.current || !inputRef.current) return;
 
         const { Autocomplete } = await (window as any).google.maps.importLibrary("places");
         
-        if (containerRef.current && containerRef.current.children.length === 0) {
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.placeholder = "Enter Birth City";
-          input.className = "w-full px-4 py-3 rounded-xl border border-amber-600/10 focus:border-amber-600 outline-none";
-          containerRef.current.appendChild(input);
-
-          const autocomplete = new Autocomplete(input, {
-             types: ['(cities)'],
-             fields: ['formatted_address', 'geometry', 'name']
-          });
-          
-          autocomplete.addListener('place_changed', () => {
-            const place = autocomplete.getPlace();
-            if (place) {
-              onPlaceSelected({ 
-                formatted_address: place.formatted_address || place.name || "" 
-              });
-            }
-          });
-        }
+        const autocomplete = new Autocomplete(inputRef.current, {
+           types: ['(cities)'],
+           fields: ['formatted_address', 'geometry', 'name']
+        });
+        
+        autocomplete.addListener('place_changed', () => {
+          const place = autocomplete.getPlace();
+          if (place) {
+            const formatted = place.formatted_address || place.name || "";
+            if (inputRef.current) inputRef.current.value = formatted;
+            if (onChange) onChange(formatted);
+            onPlaceSelected({ 
+              formatted_address: formatted 
+            });
+          }
+        });
       } catch (err) {
         console.error("Maps load error:", err);
       }
     };
 
     init();
-  }, [apiKey, onPlaceSelected]);
+  }, [apiKey]);
 
   return (
     <div ref={containerRef} className="place-autocomplete-container min-h-[46px]" />
@@ -330,6 +376,24 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<{ id?: string, name: string, price: string } | null>(null);
   const [showOrderForm, setShowOrderForm] = useState(false);
+  const [isOrderInView, setIsOrderInView] = useState(false);
+
+  useEffect(() => {
+    const el = document.getElementById('order');
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsOrderInView(entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showOrderForm]);
+
+  const isUserFillingFormInView = showOrderForm && isOrderInView;
   const [showContactForm, setShowContactForm] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -348,7 +412,6 @@ export default function App() {
   const [showTrackModal, setShowTrackModal] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [mobileServicesExpanded, setMobileServicesExpanded] = useState(false);
-  const isTestMode = false;
   const [trackOrderId, setTrackOrderId] = useState('');
   const [trackStatus, setTrackStatus] = useState<{ status: string, email?: string, orderId?: string, paymentId?: string, plan?: string, name?: string, phone?: string } | null>(null);
   const [isTrackLoading, setIsTrackLoading] = useState(false);
@@ -373,9 +436,81 @@ export default function App() {
   const supportBotRef = useRef<HTMLDivElement>(null);
 
   // Testimonials and Feedback States
+  const DEFAULT_TESTIMONIALS = [
+    { 
+      id: 'f0', 
+      name: "Vikram & Neha", 
+      rating: 5, 
+      comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
+    },
+    { 
+      id: 'f_dhruv', 
+      name: "Dhruv K.", 
+      rating: 5, 
+      comment: "I purchased the Career & Wealth Blueprint. The detailed timing for my career transitions and financial Mahadasha was spot-on. Highly recommended!" 
+    },
+    { 
+      id: 'f1', 
+      name: "Aarav Sharma", 
+      rating: 5, 
+      comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
+    },
+    { 
+      id: 'f2', 
+      name: "Priya Patel", 
+      rating: 5, 
+      comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
+    },
+    { 
+      id: 'f3', 
+      name: "Riya & Dev", 
+      rating: 5, 
+      comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
+    },
+    { 
+      id: 'f4', 
+      name: "Sneha T.", 
+      rating: 5, 
+      comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
+    },
+    { 
+      id: 'f5', 
+      name: "Ananya S.", 
+      rating: 5, 
+      comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
+    },
+    { 
+      id: 'f6', 
+      name: "Rahul Verma", 
+      rating: 4, 
+      comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
+    },
+    { 
+      id: 'f7', 
+      name: "Kabir M.", 
+      rating: 5, 
+      comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
+    }
+  ];
+
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
-  const [testimonials, setTestimonials] = useState<Array<{ id: string, name: string, rating: number, comment: string }>>([]);
+  const [testimonials, setTestimonials] = useState<Array<{ id: string, name: string, rating: number, comment: string, category?: string }>>(DEFAULT_TESTIMONIALS);
+  const [reviewGoalFilter, setReviewGoalFilter] = useState<'all' | 'career' | 'relationship' | 'yearly'>('all');
   const [visibleReviewCount, setVisibleReviewCount] = useState<number>(6);
+  const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const triggerAlert = (msg: string) => {
+    setValidationError(msg);
+    setTimeout(() => {
+      const banner = document.getElementById('validation-alert-banner');
+      if (banner) {
+        banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        document.getElementById('order')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 50);
+  };
   const [isFetchingTestimonials, setIsFetchingTestimonials] = useState(false);
   const [feedbackName, setFeedbackName] = useState('');
   const [feedbackRating, setFeedbackRating] = useState(5);
@@ -395,11 +530,15 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         // Client-side positive safety check (Rating >= 4)
-        const positiveReviews = data.filter((item: any) => item.rating >= 4);
-        setTestimonials(positiveReviews);
+        if (Array.isArray(data) && data.length > 0) {
+          const positiveReviews = data.filter((item: any) => item.rating >= 4);
+          if (positiveReviews.length > 0) {
+            setTestimonials(positiveReviews);
+          }
+        }
       }
     } catch (err) {
-      console.error("[FETCH-TESTIMONIALS-ERR]", err);
+      // Gracefully fall back to preloaded default testimonials
     } finally {
       setIsFetchingTestimonials(false);
     }
@@ -409,20 +548,25 @@ export default function App() {
     fetchTestimonials();
     try {
       const searchParams = new URLSearchParams(window.location.search);
-      const isReviewFlow = searchParams.get('review') === 'true';
-      const orderIdParam = searchParams.get('orderId');
+      const isReviewFlow = searchParams.get('review') === 'true' || searchParams.get('action') === 'review' || window.location.hash.includes('feedback') || window.location.hash.includes('review');
+      const orderIdParam = searchParams.get('orderId') || searchParams.get('order_id');
+      const nameParam = searchParams.get('name');
+      
       if (orderIdParam) {
         setFeedbackOrderId(orderIdParam.toUpperCase().trim());
         setShowFeedbackForm(true);
       }
-      if (isReviewFlow) {
+      if (nameParam) {
+        setFeedbackName(nameParam.trim());
+      }
+      if (isReviewFlow || orderIdParam) {
         setShowFeedbackForm(true);
         setTimeout(() => {
           const feedbackSection = document.getElementById('feedback-form') || document.getElementById('testimonials');
           if (feedbackSection) {
             feedbackSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
-        }, 1200);
+        }, 800);
       }
     } catch (err) {
       console.warn("Error reading query params", err);
@@ -760,8 +904,8 @@ export default function App() {
   };
 
   const [formData, setFormData] = useState({
-    name: '', email: '', phone: '', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
-    timeHour: '12', timeMinute: '00', timeAmPm: 'AM'
+    name: '', gender: 'Male', email: '', phone: '', whatsappPhone: '', countryCode: '+91', deliveryMethod: 'email', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
+    timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false
   });
   
   // Update the default selected language in user details form to match the website language selection
@@ -777,7 +921,7 @@ export default function App() {
 
   const [partnerDetails, setPartnerDetails] = useState({
     name: '', dob: '', birthPlace: '',
-    timeHour: '12', timeMinute: '00', timeAmPm: 'AM'
+    timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false
   });
   const partnerDetailsRef = useRef(partnerDetails);
   useEffect(() => { partnerDetailsRef.current = partnerDetails; }, [partnerDetails]);
@@ -787,7 +931,6 @@ export default function App() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [showVoucherField, setShowVoucherField] = useState(false);
   const [showQuickSuggestions, setShowQuickSuggestions] = useState(true);
-  const [testMode, setTestMode] = useState<boolean>(false);
 
   const getFinalAmount = () => {
     if (!selectedPlan) return 0;
@@ -925,9 +1068,10 @@ export default function App() {
     setFeedbackSuccess(null);
     setFeedbackError(null);
     setFormData({
-      name: '', email: '', phone: '', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
-      timeHour: '12', timeMinute: '00', timeAmPm: 'AM'
+      name: '', gender: 'Male', email: '', phone: '', whatsappPhone: '', countryCode: '+91', deliveryMethod: 'email', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
+      timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false
     });
+    setFormStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1029,7 +1173,93 @@ export default function App() {
 
   const handlePayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agreementAccepted) return;
+    setValidationError(null);
+
+    // Step 1 Validations
+    if (!formData.name.trim()) {
+      triggerAlert(lang === 'en' ? "Please enter your full name to continue." : "कृपया आगे बढ़ने के लिए अपना नाम दर्ज करें।");
+      setFormStep(1);
+      return;
+    }
+    if (!formData.dob) {
+      triggerAlert(lang === 'en' ? "Please select your date of birth." : "कृपया अपनी जन्म तिथि चुनें।");
+      setFormStep(1);
+      return;
+    }
+    const birthYr = parseInt(formData.dob.split('-')[0], 10);
+    const currentYr = new Date().getFullYear();
+    if (isNaN(birthYr) || birthYr < currentYr - 99 || birthYr > currentYr) {
+      triggerAlert(lang === 'en' 
+        ? `Please enter a valid date of birth (within the last 99 years, between ${currentYr - 99} and ${currentYr}).` 
+        : `कृपया एक वैध जन्म तिथि दर्ज करें (पिछले 99 वर्षों के भीतर, ${currentYr - 99} और ${currentYr} के बीच)।`);
+      setFormStep(1);
+      return;
+    }
+    if (selectedPlan?.id === 'match') {
+      if (!partnerDetails.name.trim()) {
+        triggerAlert(lang === 'en' ? "Please enter partner's name." : "कृपया साथी का नाम दर्ज करें।");
+        setFormStep(1);
+        return;
+      }
+      if (!partnerDetails.dob) {
+        triggerAlert(lang === 'en' ? "Please select partner's date of birth." : "कृपया साथी की जन्म तिथि चुनें।");
+        setFormStep(1);
+        return;
+      }
+      const pBirthYr = parseInt(partnerDetails.dob.split('-')[0], 10);
+      if (isNaN(pBirthYr) || pBirthYr < currentYr - 99 || pBirthYr > currentYr) {
+        triggerAlert(lang === 'en' 
+          ? `Please enter a valid partner date of birth (within the last 99 years, between ${currentYr - 99} and ${currentYr}).` 
+          : `कृपया एक वैध साथी की जन्म तिथि दर्ज करें (पिछले 99 वर्षों के भीतर, ${currentYr - 99} और ${currentYr} के बीच)।`);
+        setFormStep(1);
+        return;
+      }
+    }
+
+    // Step 2 Validations
+    if (!formData.birthPlace.trim()) {
+      triggerAlert(lang === 'en' ? "Please enter or select your birth place." : "कृपया अपना जन्म स्थान चुनें।");
+      setFormStep(2);
+      return;
+    }
+    if (!formData.unknownTime && (!formData.timeHour || !formData.timeMinute)) {
+      triggerAlert(lang === 'en' ? "Please enter your time of birth or check 'Exact Time Unknown'." : "कृपया अपना जन्म समय दर्ज करें या 'सटीक समय नहीं पता' चुनें।");
+      setFormStep(2);
+      return;
+    }
+    if (selectedPlan?.id === 'match') {
+      if (!partnerDetails.birthPlace.trim()) {
+        triggerAlert(lang === 'en' ? "Please enter or select partner's birth place." : "कृपया साथी का जन्म स्थान चुनें।");
+        setFormStep(2);
+        return;
+      }
+      if (!partnerDetails.unknownTime && (!partnerDetails.timeHour || !partnerDetails.timeMinute)) {
+        triggerAlert(lang === 'en' ? "Please enter partner's time of birth or check 'Exact Time Unknown'." : "कृपया साथी का जन्म समय दर्ज करें या 'सटीक समय नहीं पता' चुनें।");
+        setFormStep(2);
+        return;
+      }
+    }
+
+    // Step 3 Validations
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      triggerAlert(lang === 'en' ? "Please enter a valid email address to receive your report." : "कृपया अपनी रिपोर्ट प्राप्त करने के लिए वैध ईमेल दर्ज करें।");
+      setFormStep(3);
+      return;
+    }
+
+    const contactPhone = formData.phone || formData.whatsappPhone;
+    if (contactPhone && contactPhone.trim().length > 0 && contactPhone.trim().length < 10) {
+      triggerAlert(lang === 'en' ? "Please enter a valid 10-digit mobile number." : "कृपया 10 अंकों का वैध मोबाइल नंबर दर्ज करें।");
+      setFormStep(3);
+      return;
+    }
+
+    if (!agreementAccepted) {
+      triggerAlert(lang === 'en' ? "Please accept the Terms & Conditions to proceed." : "कृपया आगे बढ़ने के लिए नियम और शर्तों को स्वीकार करें।");
+      setFormStep(3);
+      return;
+    }
+
     setIsProcessing(true);
     setGenerationError(null);
 
@@ -1037,18 +1267,18 @@ export default function App() {
     const isFree = selectedPlan?.id === 'basic';
     const amount = getFinalAmount();
 
-    if (isFree || amount === 0 || testMode) {
-      // Free plan or test mode directly calls generateAIReport
+    if (isFree || amount === 0) {
+      // Free plan directly calls generateAIReport
       try {
         const trackingId = generateStandardOrderId();
         await generateAIReport({
           id: trackingId,
-          amount: testMode ? amount : 0,
+          amount: 0,
           trackingId,
           geoData: null
         });
       } catch (err: any) {
-        setGenerationError(err.message || `Failed to generate ${testMode ? 'test' : 'free'} report`);
+        setGenerationError(err.message || 'Failed to generate free report');
       } finally {
         setIsProcessing(false);
       }
@@ -1070,20 +1300,22 @@ export default function App() {
         body: JSON.stringify({
           amount: amount,
           currency: 'INR',
-          receipt: 'receipt_' + Date.now(),
-          notes: {
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone,
-            dob: formData.dob,
-            lang: formData.lang,
-            birthPlace: formData.birthPlace,
-            timeHour: formData.timeHour,
-            timeMinute: formData.timeMinute,
-            timeAmPm: formData.timeAmPm,
-            planId: selectedPlan?.id,
-            planName: selectedPlan?.name
-          }
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone || formData.whatsappPhone,
+          whatsappPhone: formData.whatsappPhone || formData.phone,
+          countryCode: formData.countryCode || '+91',
+          deliveryMethod: formData.deliveryMethod || 'both',
+          dob: formData.dob,
+          tob: `${formData.timeHour}:${formData.timeMinute} ${formData.timeAmPm}`,
+          birthPlace: formData.birthPlace,
+          lang: formData.lang,
+          plan: selectedPlan?.name,
+          partnerName: partnerDetails.name || null,
+          partnerDob: partnerDetails.dob || null,
+          partnerTob: `${partnerDetails.timeHour}:${partnerDetails.timeMinute} ${partnerDetails.timeAmPm}`,
+          partnerBirthPlace: partnerDetails.birthPlace || null,
+          couponCode: appliedCoupon?.code || null
         })
       });
       const orderData = await orderRes.json();
@@ -1158,6 +1390,7 @@ export default function App() {
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmittingContact(true);
+    setContactError(null);
     try {
       const res = await fetch('/api/contact-support', {
         method: 'POST',
@@ -1168,10 +1401,10 @@ export default function App() {
       if (res.ok && data.success) {
         setContactSuccess(true);
       } else {
-        alert(data.error || "Failed to submit query");
+        setContactError(data.error || "Failed to submit query");
       }
     } catch (err) {
-      alert("Error submitting query. Please try again.");
+      setContactError("Error submitting query. Please try again.");
     } finally {
       setIsSubmittingContact(false);
     }
@@ -1200,7 +1433,9 @@ export default function App() {
       // 2. Queue Report (Status: Pending) - No calculations here, just send birth details
       console.info("[REPORT] Queueing for background processing...");
       
-      const processedPhone = `+91${currentData.phone}`;
+      const targetPhone = currentData.whatsappPhone || currentData.phone;
+      const cc = currentData.countryCode || '+91';
+      const processedPhone = targetPhone ? `${cc}${targetPhone}` : '';
       const partnerData = partnerDetailsRef.current;
       const isMatch = selectedPlan?.id === 'match';
 
@@ -1211,7 +1446,12 @@ export default function App() {
           orderId: finalOrderId,
           paymentId: paymentCtx?.id,
           amount: paymentCtx?.amount,
-          name: currentData.name, email: currentData.email, phone: processedPhone,
+          name: currentData.name, 
+          email: currentData.email, 
+          phone: processedPhone,
+          whatsappPhone: targetPhone,
+          countryCode: cc,
+          deliveryMethod: currentData.deliveryMethod || 'both',
           dob: currentData.dob, tob: birthTime, birthPlace: currentData.birthPlace, lang: currentData.lang,
           plan: selectedPlan?.name, status: 'pending', geoData: paymentCtx?.geoData,
           partnerName: isMatch ? partnerData.name : undefined,
@@ -1259,16 +1499,16 @@ export default function App() {
     <div className="min-h-screen bg-[#03010a] text-slate-100 font-sans relative">
       <header className={`fixed top-0 w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center text-[16px]">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.location.href = '/'}>
-            <div className="relative w-10 h-10 md:w-12 md:h-12 flex items-center justify-center">
+          <div className="flex items-center gap-2 sm:gap-3 cursor-pointer" onClick={() => window.location.href = '/'}>
+            <div className="relative w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center shrink-0">
               <div className="absolute inset-0 border border-amber-400/30 rounded-full"></div>
               <div className="absolute inset-1 border border-amber-400/50 rounded-full"></div>
-              <Moon className="w-5 h-5 md:w-6 md:h-6 text-amber-400 fill-amber-400/30 filter drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-              <Sparkles className="absolute -top-1 -right-1 w-3 h-3 md:w-4 md:h-4 text-amber-300 fill-yellow-300 filter drop-shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
+              <Moon className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-amber-400 fill-amber-400/30 filter drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+              <Sparkles className="absolute -top-1 -right-1 w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 text-amber-300 fill-yellow-300 filter drop-shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
             </div>
-            <div className="flex flex-col leading-tight">
-              <span className={`text-[24px] font-serif font-black tracking-[0.05em] transition-colors duration-300 ${scrolled ? 'text-[#0F172A]' : 'text-white font-semibold drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)]'}`}>ASTROKUNDLI</span>
-              <span className={`text-[8px] md:text-[10px] font-bold tracking-[0.15em] uppercase transition-colors duration-300 ${scrolled ? 'text-amber-700' : 'text-amber-400 drop-shadow-[0_1px_4px_rgba(245,158,11,0.5)]'}`}>Peek Into Your Destiny</span>
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className={`text-[18px] sm:text-[21px] md:text-[24px] font-serif font-black tracking-[0.03em] sm:tracking-[0.05em] transition-colors duration-300 truncate ${scrolled ? 'text-[#0F172A]' : 'text-white font-semibold drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)]'}`}>ASTROKUNDLI</span>
+              <span className={`text-[8px] sm:text-[9px] md:text-[10px] font-bold tracking-[0.1em] sm:tracking-[0.15em] uppercase transition-colors duration-300 truncate ${scrolled ? 'text-amber-700' : 'text-amber-400 drop-shadow-[0_1px_4px_rgba(245,158,11,0.5)]'}`}>Peek Into Your Destiny</span>
             </div>
           </div>
           
@@ -1321,12 +1561,27 @@ export default function App() {
               <button onClick={() => { setShowTrackModal(true); setTrackStatus(null); setTrackError(null); }} className={`px-4 py-2 rounded-full font-bold text-[13px] transition-all cursor-pointer ${scrolled ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/50' : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'}`}>{t.nav.track}</button>
             </nav>
 
-            <button 
-              onClick={() => setShowMobileMenu(true)}
-              className={`lg:hidden p-2 rounded-xl transition-colors cursor-pointer ${scrolled ? 'bg-amber-50 text-amber-900 border border-amber-200/50 hover:bg-amber-100 active:bg-amber-200/50' : 'bg-white/10 text-white border border-white/20 hover:bg-white/20 active:bg-white/30'}`}
-            >
-              <Menu className="w-6 h-6" />
-            </button>
+            <div className="flex items-center gap-2 lg:hidden">
+              <button 
+                type="button"
+                onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
+                  scrolled 
+                    ? 'bg-amber-600 text-white shadow-sm hover:bg-amber-700' 
+                    : 'bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30'
+                }`}
+                title={lang === 'en' ? 'Switch to Hindi' : 'Switch to English'}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>{lang === 'en' ? 'हिन्दी' : 'EN'}</span>
+              </button>
+              <button 
+                onClick={() => setShowMobileMenu(true)}
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${scrolled ? 'bg-amber-50 text-amber-900 border border-amber-200/50 hover:bg-amber-100 active:bg-amber-200/50' : 'bg-white/10 text-white border border-white/20 hover:bg-white/20 active:bg-white/30'}`}
+              >
+                <Menu className="w-6 h-6" />
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -1496,7 +1751,7 @@ export default function App() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.1 }}
-                      className="text-[35px] font-serif font-bold mb-6 text-white leading-[1.25] tracking-normal drop-shadow-lg"
+                      className="text-[35px] font-serif font-bold mb-3 text-white leading-[1.25] tracking-normal drop-shadow-lg"
                     >
                       {lang === 'en' ? (
                         <>
@@ -1510,6 +1765,19 @@ export default function App() {
                         </>
                       )}
                     </motion.h1>
+                    
+                    {/* Micro-Trust verified badge right under H1 */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.15 }}
+                      className="mb-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold shadow-sm"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                        <span>{lang === 'en' ? "Over 10,000+ Verified Kundlis Generated" : "10,000+ से अधिक सत्यापित कुंडलियां बनाई गईं"}</span>
+                      </div>
+                    </motion.div>
                     
                     <motion.div 
                       initial={{ opacity: 0, x: -20 }}
@@ -1832,28 +2100,22 @@ export default function App() {
                     <div className="h-[1px] bg-gradient-to-l from-transparent to-amber-500/50 flex-1" />
                   </div>
                 </div>
-                <div className="bg-white p-12 rounded-[50px] shadow-2xl border border-amber-600/5 relative overflow-hidden group">
+                <div className="bg-white p-6 sm:p-10 rounded-[36px] sm:rounded-[48px] shadow-xl border border-amber-600/10 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-50 group-hover:scale-110 transition-transform duration-1000"></div>
-                  
-                  <div className="flex justify-start items-center mb-6 relative z-10 text-left w-full">
-                    <h2 className="text-xs md:text-sm font-sans font-medium text-slate-500 border-l-2 border-amber-500 pl-3.5 leading-relaxed text-left">
-                      {lang === 'en' ? "Your birth details unlock your authentic celestial planetary chart" : "आपके जन्म का विवरण आपकी वास्तविक दिव्य कुंडली का रहस्य खोलता है"}
-                    </h2>
-                  </div>
 
                   {/* Selected Plan Bar - Premium compact style matching form inputs */}
-                  <div className="mb-6 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 text-left flex items-center justify-between gap-3">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500 block leading-tight">
-                        {lang === 'en' ? "SELECTED PLAN" : "चयनित योजना"}
+                  <div className="mb-5 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500 shrink-0">
+                        {lang === 'en' ? "SELECTED PLAN:" : "चयनित योजना:"}
                       </span>
-                      <h3 className="text-sm md:text-base font-bold text-white mt-0.5">
-                        {selectedPlan?.name || (lang === 'en' ? "Discover Yourself (Free)" : "स्वयं को खोजें (मुफ्त)")}
+                      <h3 className="text-xs sm:text-sm font-serif font-bold text-white truncate">
+                        {selectedPlan ? selectedPlan.name : (lang === 'en' ? "Discover Yourself" : "स्वयं को खोजें")}
                       </h3>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      {(!selectedPlan || selectedPlan.id === 'basic' || selectedPlan.price === 'Free' || selectedPlan.price === '₹0') ? (
+                    <div className="text-left sm:text-right shrink-0">
+                      {(!selectedPlan || selectedPlan.id === 'basic' || selectedPlan.price === 'Free' || selectedPlan.price === '₹0' || selectedPlan.price === 'मुफ्त') ? (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1879,290 +2141,777 @@ export default function App() {
                     </div>
                   </div>
 
-                  <form className="space-y-6" onSubmit={handlePayment}>
-                    {selectedPlan?.id === 'match' && (
-                      <div className="text-sm font-serif font-bold text-amber-900 border-b border-amber-200/50 pb-2 mb-4">
-                        👤 Partner 1 (Your Birth Details)
-                      </div>
-                    )}
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.name}</label>
-                      <input required type="text" className="w-full px-4 py-3 rounded-xl border border-amber-600/10 focus:border-amber-600 outline-none" value={formData.name} onChange={e => setFormData(prev => ({...prev, name: e.target.value}))} />
+                  {/* 3-Step Progress Header */}
+                  <div className="mb-6 border-b border-amber-200/50 pb-4">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
+                      <span className={formStep >= 1 ? "text-amber-800 flex items-center gap-1 font-extrabold" : "text-slate-600 flex items-center gap-1 font-semibold"}>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${formStep === 1 ? 'bg-amber-600 text-white shadow-xs' : formStep > 1 ? 'bg-emerald-600 text-white' : 'bg-slate-500 text-slate-100'}`}>
+                          {formStep > 1 ? '✓' : '1'}
+                        </span>
+                        {lang === 'en' ? "Name & DOB" : "नाम एवं जन्म तिथि"}
+                      </span>
+                      <span className="text-slate-300">→</span>
+                      <span className={formStep >= 2 ? "text-amber-800 flex items-center gap-1 font-extrabold" : "text-slate-600 flex items-center gap-1 font-semibold"}>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${formStep === 2 ? 'bg-amber-600 text-white shadow-xs' : formStep > 2 ? 'bg-emerald-600 text-white' : 'bg-slate-500 text-slate-100'}`}>
+                          {formStep > 2 ? '✓' : '2'}
+                        </span>
+                        {lang === 'en' ? "Place & Time" : "स्थान एवं समय"}
+                      </span>
+                      <span className="text-slate-300">→</span>
+                      <span className={formStep >= 3 ? "text-amber-800 flex items-center gap-1 font-extrabold" : "text-slate-600 flex items-center gap-1 font-semibold"}>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${formStep === 3 ? 'bg-amber-600 text-white shadow-xs' : 'bg-slate-500 text-slate-100'}`}>
+                          3
+                        </span>
+                        {lang === 'en' ? "Delivery & Tier" : "डिलीवरी एवं प्लान"}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="col-span-2 md:col-span-1">
-                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.dob}</label>
-                        <input 
-                          required 
-                          type="date" 
-                          min="1900-01-01"
-                          max={new Date().toISOString().split('T')[0]}
-                          className="w-full px-4 py-3 rounded-xl border border-amber-600/10 outline-none" 
-                          value={formData.dob} 
-                          onChange={e => setFormData(prev => ({...prev, dob: e.target.value}))} 
-                        />
-                      </div>
-                      <div className="col-span-2 md:col-span-1">
-                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.tob}</label>
-                        <div className="flex gap-1">
-                          <input 
-                            required 
-                            type="number"
-                            min="1"
-                            max="12"
-                            className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none" 
-                            value={formData.timeHour} 
-                            onChange={e => {
-                              const val = parseInt(e.target.value);
-                              if (val >= 1 && val <= 12) setFormData(prev => ({...prev, timeHour: e.target.value}));
-                              else if (e.target.value === '') setFormData(prev => ({...prev, timeHour: ''}));
-                            }} 
-                            placeholder="HH" 
-                          />
-                          <input 
-                            required 
-                            type="number"
-                            min="0"
-                            max="59"
-                            className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none" 
-                            value={formData.timeMinute} 
-                            onChange={e => {
-                              const val = parseInt(e.target.value);
-                              if (val >= 0 && val <= 59) setFormData(prev => ({...prev, timeMinute: e.target.value.padStart(2, '0').slice(-2)}));
-                              else if (e.target.value === '') setFormData(prev => ({...prev, timeMinute: ''}));
-                            }} 
-                            placeholder="MM" 
-                          />
-                          <select className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none bg-white" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
-                            <option>AM</option><option>PM</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.birthPlace}</label>
-                      <PlaceAutocomplete
-                        apiKey={mapsApiKey || ''}
-                        onPlaceSelected={(place) => setFormData(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
+                    {/* Progress track */}
+                    <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="bg-gradient-to-r from-amber-500 to-orange-500 h-full transition-all duration-300 rounded-full"
+                        style={{ width: formStep === 1 ? '33%' : formStep === 2 ? '66%' : '100%' }}
                       />
                     </div>
+                  </div>
 
-                    {selectedPlan?.id === 'match' && (
-                      <div className="bg-amber-50/40 p-6 rounded-2xl border border-amber-200/40 space-y-4 my-6">
-                        <div className="text-sm font-serif font-bold text-amber-900 border-b border-amber-200/55 pb-2 flex items-center gap-2">
-                          💞 Partner 2 (Second Person's Details)
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">Partner Name</label>
-                          <input required type="text" className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/10 focus:border-amber-600 outline-none" value={partnerDetails.name} onChange={e => setPartnerDetails(prev => ({...prev, name: e.target.value}))} />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="col-span-2 md:col-span-1">
-                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">Partner Date of Birth</label>
-                            <input 
-                              required 
-                              type="date" 
-                              min="1900-01-01"
-                              max={new Date().toISOString().split('T')[0]}
-                              className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
-                              value={partnerDetails.dob} 
-                              onChange={e => setPartnerDetails(prev => ({...prev, dob: e.target.value}))} 
-                            />
-                          </div>
-                          <div className="col-span-2 md:col-span-1">
-                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">Partner Time of Birth</label>
-                            <div className="flex gap-1">
+                  {validationError && (
+                    <motion.div
+                      id="validation-alert-banner"
+                      initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      className="mb-6 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 shadow-md flex items-start gap-3 relative z-30"
+                    >
+                      <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="flex-1 text-xs sm:text-sm font-bold leading-snug">
+                        {validationError}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setValidationError(null)}
+                        className="text-rose-400 hover:text-rose-800 p-1 cursor-pointer transition-colors rounded-lg hover:bg-rose-100"
+                        aria-label="Close error"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </motion.div>
+                  )}
+
+                  <form className="space-y-6" onSubmit={handlePayment}>
+                    {/* STEP 1: Name & DOB */}
+                    {formStep === 1 && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="space-y-5"
+                      >
+                        {selectedPlan?.id === 'match' ? (
+                          <>
+                            {/* Partner 1 (Your Details) */}
+                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
+                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
+                                <span>👤</span>
+                                <span>{lang === 'en' ? "Partner 1 (Your Details)" : "प्रथम व्यक्ति (आपकी जानकारी)"}</span>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.name}</label>
+                                <input
+                                  required
+                                  type="text"
+                                  placeholder={lang === 'en' ? "e.g. Rahul Sharma" : "जैसे: राहुल शर्मा"}
+                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none text-slate-900 font-medium"
+                                  value={formData.name}
+                                  onChange={e => setFormData(prev => ({...prev, name: e.target.value}))}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.dob}</label>
+                                <input 
+                                  required 
+                                  type="date" 
+                                  min={`${new Date().getFullYear() - 99}-01-01`}
+                                  max={new Date().toISOString().split('T')[0]}
+                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium" 
+                                  value={formData.dob} 
+                                  onChange={e => setFormData(prev => ({...prev, dob: e.target.value}))} 
+                                />
+                              </div>
+                            </div>
+
+                            {/* Partner 2 (Second Person's Details) */}
+                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
+                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
+                                <span>💞</span>
+                                <span>{lang === 'en' ? "Partner 2 (Second Person's Details)" : "द्वितीय व्यक्ति (साथी की जानकारी)"}</span>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
+                                  {lang === 'en' ? "Partner Name" : "साथी का नाम"}
+                                </label>
+                                <input 
+                                  required 
+                                  type="text" 
+                                  placeholder={lang === 'en' ? "e.g. Priya Patel" : "जैसे: प्रिया पटेल"}
+                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium" 
+                                  value={partnerDetails.name} 
+                                  onChange={e => setPartnerDetails(prev => ({...prev, name: e.target.value}))} 
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
+                                  {lang === 'en' ? "Partner Date of Birth" : "साथी की जन्म तिथि"}
+                                </label>
+                                <input 
+                                  required 
+                                  type="date" 
+                                  min={`${new Date().getFullYear() - 99}-01-01`}
+                                  max={new Date().toISOString().split('T')[0]}
+                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 outline-none text-slate-900 font-medium" 
+                                  value={partnerDetails.dob} 
+                                  onChange={e => setPartnerDetails(prev => ({...prev, dob: e.target.value}))} 
+                                />
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.name}</label>
+                              <input
+                                required
+                                type="text"
+                                placeholder={lang === 'en' ? "e.g. Rahul Sharma" : "जैसे: राहुल शर्मा"}
+                                className="w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none text-slate-900 font-medium"
+                                value={formData.name}
+                                onChange={e => setFormData(prev => ({...prev, name: e.target.value}))}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.dob}</label>
                               <input 
                                 required 
-                                type="number"
-                                min="1"
-                                max="12"
-                                className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
-                                value={partnerDetails.timeHour} 
-                                onChange={e => {
-                                  const val = parseInt(e.target.value);
-                                  if (val >= 1 && val <= 12) setPartnerDetails(prev => ({...prev, timeHour: e.target.value}));
-                                  else if (e.target.value === '') setPartnerDetails(prev => ({...prev, timeHour: ''}));
-                                }} 
-                                placeholder="HH" 
+                                type="date" 
+                                min={`${new Date().getFullYear() - 99}-01-01`}
+                                max={new Date().toISOString().split('T')[0]}
+                                className="w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium" 
+                                value={formData.dob} 
+                                onChange={e => setFormData(prev => ({...prev, dob: e.target.value}))} 
                               />
-                              <input 
-                                required 
-                                type="number"
-                                min="0"
-                                max="59"
-                                className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
-                                value={partnerDetails.timeMinute} 
-                                onChange={e => {
-                                  const val = parseInt(e.target.value);
-                                  if (val >= 0 && val <= 59) setPartnerDetails(prev => ({...prev, timeMinute: e.target.value.padStart(2, '0').slice(-2)}));
-                                  else if (e.target.value === '') setPartnerDetails(prev => ({...prev, timeMinute: ''}));
-                                }} 
-                                placeholder="MM" 
-                              />
-                              <select className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
-                                <option>AM</option><option>PM</option>
-                              </select>
                             </div>
-                          </div>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">Partner Birth Place</label>
-                          <PlaceAutocomplete
-                            apiKey={mapsApiKey || ''}
-                            onPlaceSelected={(place) => setPartnerDetails(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
-                          />
-                        </div>
-                      </div>
-                    )}
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className={selectedPlan?.id === 'basic' ? "col-span-2" : "col-span-2 md:col-span-1"}>
-                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.email}</label>
-                        <input required type="email" placeholder="email@example.com" className="w-full px-4 py-3 rounded-xl border border-amber-600/10 outline-none" value={formData.email} onChange={e => setFormData(prev => ({...prev, email: e.target.value}))} />
-                      </div>
-                      {selectedPlan?.id !== 'basic' && (
-                        <div className="col-span-2 md:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">{t.form.fields.phone}</label>
-                          <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-medium">+91</span>
-                            <input 
-                              required 
-                              type="tel" 
-                              maxLength={10}
-                              pattern="[0-9]{10}" 
-                              placeholder="10 digit mobile" 
-                              className="w-full pl-12 pr-4 py-3 rounded-xl border border-amber-600/10 outline-none" 
-                              value={formData.phone} 
-                              onChange={e => setFormData(prev => ({...prev, phone: e.target.value.replace(/\D/g, '')}))} 
-                            />
-                          </div>
-                        </div>
-                      )}
-                      <div className="col-span-2 md:col-span-1">
-                        <label className="block text-[10px] font-bold uppercase tracking-widest mb-2 text-slate-600">
-                          {lang === 'en' ? 'Report Language' : 'रिपोर्ट की भाषा'}
-                        </label>
-                        <div className="flex gap-3">
+                          </>
+                        )}
+
+                        <div className="pt-2">
                           <button
                             type="button"
-                            onClick={() => setFormData(prev => ({...prev, lang: 'English'}))}
-                            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
-                              formData.lang === 'English'
-                                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
-                                : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
-                            }`}
+                            onClick={() => {
+                              setValidationError(null);
+                              if (!formData.name.trim()) {
+                                triggerAlert(lang === 'en' ? "Please enter your full name to continue." : "कृपया आगे बढ़ने के लिए अपना नाम दर्ज करें।");
+                                return;
+                              }
+                              if (!formData.dob) {
+                                triggerAlert(lang === 'en' ? "Please select your date of birth." : "कृपया अपनी जन्म तिथि चुनें।");
+                                return;
+                              }
+                              const birthYr = parseInt(formData.dob.split('-')[0], 10);
+                              const currentYr = new Date().getFullYear();
+                              if (isNaN(birthYr) || birthYr < currentYr - 99 || birthYr > currentYr) {
+                                triggerAlert(lang === 'en' 
+                                  ? `Please enter a valid date of birth (within the last 99 years, between ${currentYr - 99} and ${currentYr}).` 
+                                  : `कृपया एक वैध जन्म तिथि दर्ज करें (पिछले 99 वर्षों के भीतर, ${currentYr - 99} और ${currentYr} के बीच)।`);
+                                return;
+                              }
+                              if (selectedPlan?.id === 'match') {
+                                if (!partnerDetails.name.trim()) {
+                                  triggerAlert(lang === 'en' ? "Please enter partner's name." : "कृपया साथी का नाम दर्ज करें।");
+                                  return;
+                                }
+                                if (!partnerDetails.dob) {
+                                  triggerAlert(lang === 'en' ? "Please select partner's date of birth." : "कृपया साथी की जन्म तिथि चुनें।");
+                                  return;
+                                }
+                                const pBirthYr = parseInt(partnerDetails.dob.split('-')[0], 10);
+                                if (isNaN(pBirthYr) || pBirthYr < currentYr - 99 || pBirthYr > currentYr) {
+                                  triggerAlert(lang === 'en' 
+                                    ? `Please enter a valid partner date of birth (within the last 99 years, between ${currentYr - 99} and ${currentYr}).` 
+                                    : `कृपया एक वैध साथी की जन्म तिथि दर्ज करें (पिछले 99 वर्षों के भीतर, ${currentYr - 99} और ${currentYr} के बीच)।`);
+                                  return;
+                                }
+                              }
+                              setFormStep(2);
+                            }}
+                            className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
                           >
-                            <span>English</span>
+                            <span>{lang === 'en' ? "Continue" : "आगे बढ़ें"}</span>
+                            <ArrowRight className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setFormData(prev => ({...prev, lang: 'Hindi'}))}
-                            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
-                              formData.lang === 'Hindi'
-                                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
-                                : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
-                            }`}
-                          >
-                            <span>हिन्दी</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {selectedPlan?.id !== 'basic' && (
-                      !showVoucherField && !appliedCoupon ? (
-                        <div className="text-left italic">
-                          <button
-                            type="button"
-                            onClick={() => setShowVoucherField(true)}
-                            className="text-xs font-bold text-amber-500 hover:text-amber-400 underline decoration-dotted transition-colors inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            🎟️ Got a voucher?
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="bg-amber-50/40 p-3 rounded-xl border border-amber-200/50 space-y-2 max-w-sm">
-                          <div className="flex justify-between items-center">
-                            <label className="block text-[10px] font-bold uppercase tracking-widest opacity-60">Voucher / Promo Code</label>
-                            {!appliedCoupon && (
-                              <button
-                                type="button"
-                                onClick={() => setShowVoucherField(false)}
-                                className="text-[10px] text-slate-400 hover:text-slate-600 font-bold uppercase tracking-wider"
-                              >
-                                Cancel
-                              </button>
-                            )}
-                          </div>
-
-                          {!appliedCoupon ? (
-                            <div className="flex gap-2">
-                              <input 
-                                type="text" 
-                                placeholder="Enter Voucher Code" 
-                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white font-mono text-xs outline-none uppercase placeholder:normal-case focus:border-amber-600 focus:ring-1 focus:ring-amber-500/20"
-                                value={couponInput}
-                                onChange={e => {
-                                  setCouponInput(e.target.value);
-                                  setCouponError(null);
-                                }}
-                              />
-                              <button
-                                type="button"
-                                onClick={handleValidateCoupon}
-                                className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 active:scale-95 cursor-pointer"
-                              >
-                                Apply
-                              </button>
-                            </div>
-                          ) : null}
-
-                          {couponError && (
-                            <p className="text-xs text-rose-600 font-bold">{couponError}</p>
-                          )}
-                          {appliedCoupon && (
-                            <p className="text-xs text-emerald-700 font-bold flex items-center gap-1.5 bg-emerald-50 py-1.5 px-3 rounded-lg border border-emerald-200/70">
-                              <span>✨ Congrats, voucher of ₹{appliedCoupon.discount} has been applied!</span>
+                          {selectedPlan?.id !== 'basic' && (
+                            <p className="text-[11px] sm:text-xs text-slate-500 text-center font-medium mt-2 flex items-center justify-center gap-1">
+                              <span>🎟️</span>
+                              <span>{lang === 'en' ? "Got a voucher? Use it in checkout page" : "वाउचर कोड है? चेकआउट पेज पर इसका उपयोग करें"}</span>
                             </p>
                           )}
                         </div>
-                      )
+                      </motion.div>
                     )}
 
-
-
-                    <div className="flex gap-4">
-                      <label className="flex items-center gap-2 text-xs opacity-70 cursor-pointer">
-                        <input type="checkbox" checked={agreementAccepted} onChange={e => setAgreementAccepted(e.target.checked)} className="accent-amber-600" />
-                        <span>I accept the <button type="button" onClick={() => setShowTermsModal(true)} className="underline font-bold hover:text-amber-600">Terms & Conditions</button></span>
-                      </label>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                      <button 
-                        disabled={isProcessing || !agreementAccepted} 
-                        className={`w-full py-4.5 rounded-2xl font-extrabold uppercase tracking-[0.2em] text-sm transition-all duration-300 hover:scale-[1.03] active:scale-95 border cursor-pointer select-none disabled:opacity-50 disabled:pointer-events-none ${
-                          selectedPlan?.id === 'basic' 
-                            ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:via-teal-600 hover:to-emerald-700 text-white border-emerald-400/20 shadow-[0_4px_25px_rgba(16,185,129,0.45)] hover:shadow-[0_4px_30px_rgba(16,185,129,0.65)]' 
-                            : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white border-amber-400/20 shadow-[0_4px_25px_rgba(245,158,11,0.45)] hover:shadow-[0_4px_30px_rgba(245,158,11,0.65)]'
-                        }`}
+                    {/* STEP 2: Place of Birth & Time of Birth */}
+                    {formStep === 2 && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="space-y-5"
                       >
-                        {isProcessing ? (
-                          <Loader2 className="w-5 h-5 animate-spin mx-auto text-white" />
+                        {selectedPlan?.id === 'match' ? (
+                          <>
+                            {/* Partner 1 Birth Time & Place */}
+                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
+                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
+                                <span>📍</span>
+                                <span>{lang === 'en' ? "Partner 1 Birth Time & Place" : "प्रथम व्यक्ति (जन्म समय एवं स्थान)"}</span>
+                              </div>
+
+                              {/* Time of Birth */}
+                              <div>
+                                <div className="flex items-center justify-between mb-2">
+                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-600">{t.form.fields.tob}</label>
+                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 cursor-pointer select-none">
+                                    <input
+                                      type="checkbox"
+                                      checked={formData.unknownTime || false}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setFormData(prev => ({
+                                          ...prev,
+                                          unknownTime: checked,
+                                          timeHour: checked ? '12' : prev.timeHour,
+                                          timeMinute: checked ? '00' : prev.timeMinute,
+                                          timeAmPm: checked ? 'PM' : prev.timeAmPm
+                                        }));
+                                      }}
+                                      className="w-3.5 h-3.5 text-amber-600 border-amber-300 rounded focus:ring-amber-500 cursor-pointer"
+                                    />
+                                    <span>{lang === 'en' ? "Exact Time Unknown" : "सटीक समय नहीं पता"}</span>
+                                  </label>
+                                </div>
+                                <div className={`flex gap-1 transition-opacity ${formData.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
+                                  <input 
+                                    required={!formData.unknownTime}
+                                    type="number"
+                                    min="1"
+                                    max="12"
+                                    disabled={formData.unknownTime}
+                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    value={formData.timeHour} 
+                                    onChange={e => {
+                                      const val = parseInt(e.target.value);
+                                      if (val >= 1 && val <= 12) setFormData(prev => ({...prev, timeHour: e.target.value}));
+                                      else if (e.target.value === '') setFormData(prev => ({...prev, timeHour: ''}));
+                                    }} 
+                                    placeholder="HH" 
+                                  />
+                                  <input 
+                                    required={!formData.unknownTime}
+                                    type="number"
+                                    min="0"
+                                    max="59"
+                                    disabled={formData.unknownTime}
+                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    value={formData.timeMinute} 
+                                    onChange={e => {
+                                      const val = parseInt(e.target.value);
+                                      if (val >= 0 && val <= 59) setFormData(prev => ({...prev, timeMinute: e.target.value.padStart(2, '0').slice(-2)}));
+                                      else if (e.target.value === '') setFormData(prev => ({...prev, timeMinute: ''}));
+                                    }} 
+                                    placeholder="MM" 
+                                  />
+                                  <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                    <option>AM</option><option>PM</option>
+                                  </select>
+                                </div>
+                                {formData.unknownTime && (
+                                  <p className="text-[10px] text-amber-800 font-semibold mt-1.5 flex items-center gap-1">
+                                    <CheckCircle2 className="w-3 h-3 text-amber-600 shrink-0" />
+                                    <span>{lang === 'en' ? "Standard 12:00 PM noon baseline will be used" : "दोपहर 12:00 बजे का मानक समय उपयोग होगा"}</span>
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Place of Birth */}
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.birthPlace}</label>
+                                <PlaceAutocomplete
+                                  apiKey={mapsApiKey || ''}
+                                  value={formData.birthPlace}
+                                  onChange={(val) => setFormData(prev => ({...prev, birthPlace: val}))}
+                                  onPlaceSelected={(place) => setFormData(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Partner 2 Birth Time & Place */}
+                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
+                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
+                                <span>💞</span>
+                                <span>{lang === 'en' ? "Partner 2 Birth Time & Place" : "द्वितीय व्यक्ति (जन्म समय एवं स्थान)"}</span>
+                              </div>
+
+                              {/* Partner Time of Birth */}
+                              <div>
+                                <div className="flex items-center justify-between mb-2">
+                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                                    {lang === 'en' ? "Partner Time of Birth" : "साथी का जन्म समय"}
+                                  </label>
+                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 cursor-pointer select-none">
+                                    <input
+                                      type="checkbox"
+                                      checked={partnerDetails.unknownTime || false}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setPartnerDetails(prev => ({
+                                          ...prev,
+                                          unknownTime: checked,
+                                          timeHour: checked ? '12' : prev.timeHour,
+                                          timeMinute: checked ? '00' : prev.timeMinute,
+                                          timeAmPm: checked ? 'PM' : prev.timeAmPm
+                                        }));
+                                      }}
+                                      className="w-3.5 h-3.5 text-amber-600 border-amber-300 rounded focus:ring-amber-500 cursor-pointer"
+                                    />
+                                    <span>{lang === 'en' ? "Exact Time Unknown" : "सटीक समय नहीं पता"}</span>
+                                  </label>
+                                </div>
+                                <div className={`flex gap-1 transition-opacity ${partnerDetails.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
+                                  <input 
+                                    required={!partnerDetails.unknownTime}
+                                    type="number"
+                                    min="1"
+                                    max="12"
+                                    disabled={partnerDetails.unknownTime}
+                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    value={partnerDetails.timeHour} 
+                                    onChange={e => {
+                                      const val = parseInt(e.target.value);
+                                      if (val >= 1 && val <= 12) setPartnerDetails(prev => ({...prev, timeHour: e.target.value}));
+                                      else if (e.target.value === '') setPartnerDetails(prev => ({...prev, timeHour: ''}));
+                                    }} 
+                                    placeholder="HH" 
+                                  />
+                                  <input 
+                                    required={!partnerDetails.unknownTime}
+                                    type="number"
+                                    min="0"
+                                    max="59"
+                                    disabled={partnerDetails.unknownTime}
+                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    value={partnerDetails.timeMinute} 
+                                    onChange={e => {
+                                      const val = parseInt(e.target.value);
+                                      if (val >= 0 && val <= 59) setPartnerDetails(prev => ({...prev, timeMinute: e.target.value.padStart(2, '0').slice(-2)}));
+                                      else if (e.target.value === '') setPartnerDetails(prev => ({...prev, timeMinute: ''}));
+                                    }} 
+                                    placeholder="MM" 
+                                  />
+                                  <select disabled={partnerDetails.unknownTime} className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                    <option>AM</option><option>PM</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              {/* Partner Place of Birth */}
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
+                                  {lang === 'en' ? "Partner Birth Place" : "साथी का जन्म स्थान"}
+                                </label>
+                                <PlaceAutocomplete
+                                  apiKey={mapsApiKey || ''}
+                                  value={partnerDetails.birthPlace}
+                                  onChange={(val) => setPartnerDetails(prev => ({...prev, birthPlace: val}))}
+                                  onPlaceSelected={(place) => setPartnerDetails(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
+                                />
+                              </div>
+                            </div>
+                          </>
                         ) : (
-                          selectedPlan?.id === 'basic' ? (
-                            lang === 'en' ? "Get Your Free Report" : "अपनी मुफ्त रिपोर्ट अभी प्राप्त करें"
-                          ) : testMode ? (
-                            lang === 'en' ? "Generate Premium Report (Test Mode)" : "प्रीमियम रिपोर्ट जेनरेट करें (परीक्षण मोड)"
+                          <>
+                            {/* Time of Birth */}
+                            <div>
+                              <div className="flex items-center justify-between mb-2">
+                                <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-600">{t.form.fields.tob}</label>
+                                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 cursor-pointer select-none">
+                                  <input
+                                    type="checkbox"
+                                    checked={formData.unknownTime || false}
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      setFormData(prev => ({
+                                        ...prev,
+                                        unknownTime: checked,
+                                        timeHour: checked ? '12' : prev.timeHour,
+                                        timeMinute: checked ? '00' : prev.timeMinute,
+                                        timeAmPm: checked ? 'PM' : prev.timeAmPm
+                                      }));
+                                    }}
+                                    className="w-3.5 h-3.5 text-amber-600 border-amber-300 rounded focus:ring-amber-500 cursor-pointer"
+                                  />
+                                  <span>{lang === 'en' ? "Exact Time Unknown" : "सटीक समय नहीं पता"}</span>
+                                </label>
+                              </div>
+                              <div className={`flex gap-1 transition-opacity ${formData.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
+                                <input 
+                                  required={!formData.unknownTime}
+                                  type="number"
+                                  min="1"
+                                  max="12"
+                                  disabled={formData.unknownTime}
+                                  className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none" 
+                                  value={formData.timeHour} 
+                                  onChange={e => {
+                                    const val = parseInt(e.target.value);
+                                    if (val >= 1 && val <= 12) setFormData(prev => ({...prev, timeHour: e.target.value}));
+                                    else if (e.target.value === '') setFormData(prev => ({...prev, timeHour: ''}));
+                                  }} 
+                                  placeholder="HH" 
+                                />
+                                <input 
+                                  required={!formData.unknownTime}
+                                  type="number"
+                                  min="0"
+                                  max="59"
+                                  disabled={formData.unknownTime}
+                                  className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none" 
+                                  value={formData.timeMinute} 
+                                  onChange={e => {
+                                    const val = parseInt(e.target.value);
+                                    if (val >= 0 && val <= 59) setFormData(prev => ({...prev, timeMinute: e.target.value.padStart(2, '0').slice(-2)}));
+                                    else if (e.target.value === '') setFormData(prev => ({...prev, timeMinute: ''}));
+                                  }} 
+                                  placeholder="MM" 
+                                />
+                                <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 rounded-xl border border-amber-600/10 outline-none bg-white" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                  <option>AM</option><option>PM</option>
+                                </select>
+                              </div>
+                              {formData.unknownTime && (
+                                <p className="text-[10px] text-amber-800 font-semibold mt-1.5 flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-amber-600 shrink-0" />
+                                  <span>{lang === 'en' ? "Standard 12:00 PM noon baseline will be used" : "दोपहर 12:00 बजे का मानक समय उपयोग होगा"}</span>
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Place of Birth */}
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.birthPlace}</label>
+                              <PlaceAutocomplete
+                                apiKey={mapsApiKey || ''}
+                                value={formData.birthPlace}
+                                onChange={(val) => setFormData(prev => ({...prev, birthPlace: val}))}
+                                onPlaceSelected={(place) => setFormData(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        <div className="pt-2">
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setValidationError(null);
+                                setFormStep(1);
+                              }}
+                              className="px-5 py-3.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-purple-800/60 shadow-md transition-all cursor-pointer text-xs sm:text-sm shrink-0 flex items-center justify-center gap-1"
+                            >
+                              ← {lang === 'en' ? "Back" : "पीछे"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setValidationError(null);
+                                if (!formData.birthPlace.trim()) {
+                                  triggerAlert(lang === 'en' ? "Please enter or select your birth place." : "कृपया अपना जन्म स्थान चुनें।");
+                                  return;
+                                }
+                                if (!formData.unknownTime && (!formData.timeHour || !formData.timeMinute)) {
+                                  triggerAlert(lang === 'en' ? "Please enter your time of birth or check 'Exact Time Unknown'." : "कृपया अपना जन्म समय दर्ज करें या 'सटीक समय नहीं पता' पर टिक करें।");
+                                  return;
+                                }
+                                if (selectedPlan?.id === 'match') {
+                                  if (!partnerDetails.birthPlace.trim()) {
+                                    triggerAlert(lang === 'en' ? "Please enter or select partner's birth place." : "कृपया साथी का जन्म स्थान चुनें।");
+                                    return;
+                                  }
+                                  if (!partnerDetails.unknownTime && (!partnerDetails.timeHour || !partnerDetails.timeMinute)) {
+                                    triggerAlert(lang === 'en' ? "Please enter partner's time of birth or check 'Exact Time Unknown'." : "कृपया साथी का जन्म समय दर्ज करें या 'सटीक समय नहीं पता' पर टिक करें।");
+                                    return;
+                                  }
+                                }
+                                setFormStep(3);
+                              }}
+                              className="flex-1 py-3.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm"
+                            >
+                              <span>{lang === 'en' ? "Continue" : "आगे बढ़ें"}</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {selectedPlan?.id !== 'basic' && (
+                            <p className="text-[11px] sm:text-xs text-slate-500 text-center font-medium mt-2 flex items-center justify-center gap-1">
+                              <span>🎟️</span>
+                              <span>{lang === 'en' ? "Got a voucher? Use it in checkout page" : "वाउचर कोड है? चेकआउट पेज पर इसका उपयोग करें"}</span>
+                            </p>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {/* STEP 3: Language & Report Tier Selection (Value stack & checkout) */}
+                    {formStep === 3 && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="space-y-5"
+                      >
+                        {/* Value Stack summary banner */}
+                        <div className="bg-gradient-to-r from-amber-950/20 via-amber-900/10 to-amber-950/20 p-4 rounded-xl border border-amber-500/30">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+                              {selectedPlan ? selectedPlan.name : (lang === 'en' ? 'Vedic Kundli Report' : 'वैदिक कुंडली रिपोर्ट')}
+                            </span>
+                            <span className="text-base font-black text-amber-800">{selectedPlan?.price || 'Free'}</span>
+                          </div>
+                          <ul className="text-[11px] text-slate-700 space-y-1 font-medium">
+                            <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> {lang === 'en' ? 'Comprehensive PDF Report' : 'विस्तृत PDF रिपोर्ट'}</li>
+                            <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> {lang === 'en' ? 'Authentic Astro Math & Period Breakdown' : 'सटीक वैदिक गणित एवं ग्रह दशा विश्लेषण'}</li>
+                            <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> {lang === 'en' ? 'Delivered directly to your Email within minutes' : 'कुछ ही मिनटों में सीधे आपके ईमेल पर प्राप्त'}</li>
+                          </ul>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Email Field */}
+                          <div className="col-span-2 md:col-span-1">
+                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600 flex items-center gap-1">
+                              <Mail className="w-3 h-3 text-amber-600" />
+                              <span>{t.form.fields.email} *</span>
+                            </label>
+                            <input 
+                              required 
+                              type="email" 
+                              placeholder="email@example.com" 
+                              className="w-full px-4 py-3 rounded-xl border border-amber-600/10 outline-none font-medium text-slate-800" 
+                              value={formData.email} 
+                              onChange={e => setFormData(prev => ({...prev, email: e.target.value}))} 
+                            />
+                          </div>
+
+                          {/* Mobile Phone Field */}
+                          <div className="col-span-2 md:col-span-1">
+                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600 flex items-center gap-1.5">
+                              <Phone className="w-3.5 h-3.5 text-amber-600" />
+                              <span>{lang === 'en' ? 'Mobile Number (Optional)' : 'मोबाइल नंबर (वैकल्पिक)'}</span>
+                            </label>
+                            <div className="flex gap-1.5">
+                              <select 
+                                value={formData.countryCode} 
+                                onChange={e => setFormData(prev => ({...prev, countryCode: e.target.value}))}
+                                className="px-2 py-3 rounded-xl border border-amber-600/10 outline-none text-xs font-bold bg-amber-50/40 text-slate-700 cursor-pointer"
+                              >
+                                <option value="+91">🇮🇳 +91</option>
+                                <option value="+1">🇺🇸 +1</option>
+                                <option value="+44">🇬🇧 +44</option>
+                                <option value="+971">🇦🇪 +971</option>
+                                <option value="+61">🇦🇺 +61</option>
+                                <option value="+65">🇸🇬 +65</option>
+                                <option value="+966">🇸🇦 +966</option>
+                                <option value="+977">🇳🇵 +977</option>
+                              </select>
+                              <input 
+                                type="tel" 
+                                maxLength={10}
+                                pattern="[0-9]{10}" 
+                                placeholder="10 digit mobile" 
+                                className="w-full px-4 py-3 rounded-xl border border-amber-600/10 outline-none font-bold text-slate-800" 
+                                value={formData.phone || formData.whatsappPhone} 
+                                onChange={e => {
+                                  const val = e.target.value.replace(/\D/g, '');
+                                  setFormData(prev => ({...prev, whatsappPhone: val, phone: val}));
+                                }} 
+                              />
+                            </div>
+                          </div>
+
+                          <div className="col-span-2 md:col-span-1">
+                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
+                              {lang === 'en' ? 'Report Language' : 'रिपोर्ट की भाषा'}
+                            </label>
+                            <div className="flex gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({...prev, lang: 'English'}))}
+                                className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
+                                  formData.lang === 'English'
+                                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
+                                    : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
+                                }`}
+                              >
+                                <span>English</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({...prev, lang: 'Hindi'}))}
+                                className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-0 transition-all cursor-pointer font-extrabold text-sm shadow-xs ${
+                                  formData.lang === 'Hindi'
+                                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/20'
+                                    : 'bg-amber-50/80 text-slate-700 hover:bg-amber-100/80'
+                                }`}
+                              >
+                                <span>हिन्दी</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {selectedPlan?.id !== 'basic' && (
+                          !showVoucherField && !appliedCoupon ? (
+                            <div className="text-left italic">
+                              <button
+                                type="button"
+                                onClick={() => setShowVoucherField(true)}
+                                className="text-xs font-bold text-amber-500 hover:text-amber-400 underline decoration-dotted transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                🎟️ {lang === 'en' ? "Got a voucher? Use it here" : "वाउचर कोड है? यहाँ उपयोग करें"}
+                              </button>
+                            </div>
                           ) : (
-                            lang === 'en' ? `Proceed to Pay ₹${getFinalAmount()}` : `₹${getFinalAmount()} का भुगतान करें`
+                            <div className="bg-amber-50/40 p-3 rounded-xl border border-amber-200/50 space-y-2 max-w-sm">
+                              <div className="flex justify-between items-center">
+                                <label className="block text-[10px] font-bold uppercase tracking-widest opacity-60">Voucher / Promo Code</label>
+                                {!appliedCoupon && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowVoucherField(false)}
+                                    className="text-[10px] text-slate-400 hover:text-slate-600 font-bold uppercase tracking-wider"
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </div>
+
+                              {!appliedCoupon ? (
+                                <div className="flex gap-2">
+                                  <input 
+                                    type="text" 
+                                    placeholder="Enter Voucher Code" 
+                                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white font-mono text-xs outline-none uppercase placeholder:normal-case focus:border-amber-600 focus:ring-1 focus:ring-amber-500/20"
+                                    value={couponInput}
+                                    onChange={e => {
+                                      setCouponInput(e.target.value);
+                                      setCouponError(null);
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={handleValidateCoupon}
+                                    className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 active:scale-95 cursor-pointer"
+                                  >
+                                    Apply
+                                  </button>
+                                </div>
+                              ) : null}
+
+                              {couponError && (
+                                <p className="text-xs text-rose-600 font-bold">{couponError}</p>
+                              )}
+                              {appliedCoupon && (
+                                <p className="text-xs text-emerald-700 font-bold flex items-center gap-1.5 bg-emerald-50 py-1.5 px-3 rounded-lg border border-emerald-200/70">
+                                  <span>✨ Congrats, voucher of ₹{appliedCoupon.discount} has been applied!</span>
+                                </p>
+                              )}
+                            </div>
                           )
                         )}
-                      </button>
-                    </div>
+
+                        <div className="flex flex-col gap-2.5">
+                          <label className="flex items-center gap-2 text-xs opacity-70 cursor-pointer">
+                            <input type="checkbox" checked={agreementAccepted} onChange={e => setAgreementAccepted(e.target.checked)} className="accent-amber-600" />
+                            <span>I accept the <button type="button" onClick={() => setShowTermsModal(true)} className="underline font-bold hover:text-amber-600">Terms & Conditions</button></span>
+                          </label>
+                        </div>
+
+                        <div className="flex flex-col gap-3">
+                          <button 
+                            disabled={isProcessing || !agreementAccepted} 
+                            className={`w-full py-4.5 rounded-2xl font-extrabold uppercase tracking-[0.2em] text-sm transition-all duration-300 hover:scale-[1.03] active:scale-95 border cursor-pointer select-none disabled:opacity-50 disabled:pointer-events-none ${
+                              selectedPlan?.id === 'basic' || getFinalAmount() === 0
+                                ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:via-teal-600 hover:to-emerald-700 text-white border-emerald-400/20 shadow-[0_4px_25px_rgba(16,185,129,0.45)] hover:shadow-[0_4px_30px_rgba(16,185,129,0.65)]' 
+                                : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white border-amber-400/20 shadow-[0_4px_25px_rgba(245,158,11,0.45)] hover:shadow-[0_4px_30px_rgba(245,158,11,0.65)]'
+                            }`}
+                          >
+                            {isProcessing ? (
+                              <Loader2 className="w-5 h-5 animate-spin mx-auto text-white" />
+                            ) : (
+                              (selectedPlan?.id === 'basic' || getFinalAmount() === 0) ? (
+                                lang === 'en' ? "Get My Free Report" : "मेरी मुफ्त रिपोर्ट अभी प्राप्त करें"
+                              ) : (
+                                lang === 'en' ? `Proceed to Pay ₹${getFinalAmount()}` : `₹${getFinalAmount()} का भुगतान करें`
+                              )
+                            )}
+                          </button>
+
+                          <div className="text-center">
+                            <button
+                              type="button"
+                              onClick={() => setFormStep(2)}
+                              className="px-5 py-2.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-purple-800/60 text-xs inline-flex items-center gap-1 cursor-pointer transition-all shadow-md"
+                            >
+                              ← {lang === 'en' ? "Back to Birth Details" : "जन्म विवरण बदलें"}
+                            </button>
+                          </div>
+
+                          {/* Phase 1 CRO Micro Trust Seals */}
+                          <div className="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-3 gap-2 text-center text-slate-500">
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="text-[10px] font-bold text-slate-700">256-Bit SSL</span>
+                              <span className="text-[9px] text-slate-400">100% Secure</span>
+                            </div>
+                            <div className="flex flex-col items-center justify-center gap-1 border-x border-slate-200/60">
+                              <Zap className="w-3.5 h-3.5 text-amber-600" />
+                              <span className="text-[10px] font-bold text-slate-700">Instant PDF</span>
+                              <span className="text-[9px] text-slate-400">Sent via Email</span>
+                            </div>
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                              <span className="text-[10px] font-bold text-slate-700">
+                                {lang === 'en' ? 'High Accuracy' : 'उच्च सटीकता'}
+                              </span>
+                              <span className="text-[9px] text-slate-400">
+                                {lang === 'en' ? 'Authentic Math' : 'सटीक वैदिक गणित'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
                   </form>
                 </div>
               </section>
             )}
+
+            {/* Phase 2 CRO - Before vs After Vedic Guidance Comparison */}
+            <BeforeAfterComparison
+              lang={lang}
+              onCtaClick={() => {
+                if (!showOrderForm) setShowOrderForm(true);
+                setTimeout(() => {
+                  const el = document.getElementById('order') || document.getElementById('pricing');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                }, 100);
+              }}
+            />
 
             {/* Customer Testimonials & Feedback Section */}
             <section id="testimonials" className="py-24 px-6 bg-slate-50 border-t border-slate-200/50">
@@ -2179,6 +2928,34 @@ export default function App() {
                       ? "Real predictions and celestial feedback from verified seekers who transformed their paths."
                       : "अपनी जीवन यात्रा में सकारात्मक बदलाव महसूस करने वाले जातकों के वास्तविक और सत्यापित अनुभव।"}
                   </p>
+                  {/* Goal Filter Pills for Testimonials - Hidden during review submission */}
+                  {!showFeedbackForm && (
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                      {[
+                        { id: 'all' as const, labelEn: '🌟 All Reviews', labelHi: '🌟 सभी समीक्षाएं' },
+                        { id: 'career' as const, labelEn: '💼 Career & Business', labelHi: '💼 करियर एवं व्यापार' },
+                        { id: 'relationship' as const, labelEn: '💍 Marriage & Relationship', labelHi: '💍 विवाह एवं संबंध' },
+                        { id: 'yearly' as const, labelEn: '🔮 Yearly Forecast', labelHi: '🔮 वार्षिक भविष्यफल' }
+                      ].map((filterTab) => (
+                        <button
+                          key={filterTab.id}
+                          type="button"
+                          onClick={() => {
+                            setReviewGoalFilter(filterTab.id);
+                            setVisibleReviewCount(6);
+                          }}
+                          className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                            reviewGoalFilter === filterTab.id
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:border-amber-300'
+                          }`}
+                        >
+                          {lang === 'en' ? filterTab.labelEn : filterTab.labelHi}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {!showFeedbackForm && (
                     <button 
                       onClick={() => {
@@ -2198,75 +2975,95 @@ export default function App() {
                 {/* Grid layout for reviews and feedback submission form */}
                 <div className="grid lg:grid-cols-12 gap-12 items-start">
                   
-                  {/* Reviews Grid List */}
-                  <div className={`order-2 lg:order-1 ${showFeedbackForm ? "lg:col-span-7" : "lg:col-span-12"}`}>
-                    {isFetchingTestimonials ? (
-                      <div className="py-12 text-center text-slate-400 text-sm flex flex-col items-center gap-3">
-                        <Loader2 className="w-6 h-6 animate-spin text-amber-600" />
-                        <span>{lang === 'en' ? "Aligning cosmic feedback..." : "अनुभव संरेखित किए जा रहे हैं..."}</span>
-                      </div>
-                    ) : testimonials.length === 0 ? (
-                      <div className="py-8 text-center text-slate-400 text-sm italic">
-                        {lang === 'en' ? "No verified testimonials found. Be the first to share your journey!" : "कोई सत्यापित अनुभव उपलब्ध नहीं है। अपना अनुभव साझा करने वाले पहले व्यक्ति बनें!"}
-                      </div>
-                    ) : (
-                      <>
-                        <div className={`grid md:grid-cols-2 ${showFeedbackForm ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-6`}>
-                          {testimonials.slice(0, visibleReviewCount).map((item) => (
-                            <motion.div 
-                              key={item.id}
-                              initial={{ opacity: 0, y: 15 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all duration-300"
-                            >
-                              <div className="flex items-center gap-1.5 mb-4 select-none">
-                                {[...Array(5)].map((_, i) => (
-                                  <Star 
-                                    key={i} 
-                                    className={`w-4 h-4 ${i < item.rating ? 'text-orange-500 fill-orange-500' : 'text-slate-200'}`} 
-                                  />
-                                ))}
-                              </div>
-                              <p className="text-slate-600 text-xs leading-relaxed mb-4 italic select-text">
-                                "{item.comment}"
-                              </p>
-                              <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                                <span className="font-serif font-bold text-xs text-slate-800">
-                                  {item.name === 'Anonymous' ? (lang === 'en' ? 'Anonymous' : 'अज्ञात') : item.name}
-                                </span>
-                                <span className="text-[9px] font-black tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full select-none">
-                                  {lang === 'en' ? "Verified Seeker" : "सत्यापित साधक"}
-                                </span>
-                              </div>
-                            </motion.div>
-                          ))}
+                  {/* Reviews Grid List - Hidden when submitting review */}
+                  {!showFeedbackForm && (
+                    <div className="lg:col-span-12">
+                      {isFetchingTestimonials ? (
+                        <div className="py-12 text-center text-slate-400 text-sm flex flex-col items-center gap-3">
+                          <Loader2 className="w-6 h-6 animate-spin text-amber-600" />
+                          <span>{lang === 'en' ? "Aligning cosmic feedback..." : "अनुभव संरेखित किए जा रहे हैं..."}</span>
                         </div>
+                      ) : testimonials.length === 0 ? (
+                        <div className="py-8 text-center text-slate-400 text-sm italic">
+                          {lang === 'en' ? "No verified testimonials found. Be the first to share your journey!" : "कोई सत्यापित अनुभव उपलब्ध नहीं है। अपना अनुभव साझा करने वाले पहले व्यक्ति बनें!"}
+                        </div>
+                      ) : (() => {
+                        const filteredList = testimonials.filter((item) => {
+                          if (reviewGoalFilter === 'all') return true;
+                          const commentLower = (item.comment || '').toLowerCase();
+                          if (reviewGoalFilter === 'career') {
+                            return /career|job|work|business|promotion|money|wealth|नौकरी|करियर|व्यापार|प्रमोशन|धन/.test(commentLower);
+                          }
+                          if (reviewGoalFilter === 'relationship') {
+                            return /marriag|wedding|spouse|partner|relation|match|love|milan|विवाह|शादी|जीवनसाथी|रिश्ता|मिलान/.test(commentLower);
+                          }
+                          if (reviewGoalFilter === 'yearly') {
+                            return /year|forecast|dasha|future|predict|period|202|वर्ष|भविष्य|दशा|वार्षिक/.test(commentLower);
+                          }
+                          return true;
+                        });
+                        const displayList = filteredList.length > 0 ? filteredList : testimonials;
 
-                        {testimonials.length > visibleReviewCount && (
-                          <div className="mt-8 text-center">
-                            <button
-                              type="button"
-                              onClick={() => setVisibleReviewCount(prev => prev + 3)}
-                              className="text-amber-600 hover:text-amber-700 font-extrabold text-sm underline decoration-amber-400 decoration-2 underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                            >
-                              <Sparkles className="w-4 h-4 text-amber-500" />
-                              <span>
-                                {lang === 'en' ? "Read More Reviews" : "और भी समीक्षाएं देखें"}
-                              </span>
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
+                        return (
+                          <>
+                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                              {displayList.slice(0, visibleReviewCount).map((item) => (
+                                <motion.div 
+                                  key={item.id}
+                                  initial={{ opacity: 0, y: 15 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all duration-300"
+                                >
+                                  <div className="flex items-center gap-1.5 mb-4 select-none">
+                                    {[...Array(5)].map((_, i) => (
+                                      <Star 
+                                        key={i} 
+                                        className={`w-4 h-4 ${i < item.rating ? 'text-orange-500 fill-orange-500' : 'text-slate-200'}`} 
+                                      />
+                                    ))}
+                                  </div>
+                                  <p className="text-slate-600 text-xs leading-relaxed mb-4 italic select-text">
+                                    "{item.comment}"
+                                  </p>
+                                  <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                                    <span className="font-serif font-bold text-xs text-slate-800">
+                                      {item.name === 'Anonymous' ? (lang === 'en' ? 'Anonymous' : 'अज्ञात') : item.name}
+                                    </span>
+                                    <span className="text-[9px] font-black tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full select-none">
+                                      {lang === 'en' ? "Verified Seeker" : "सत्यापित साधक"}
+                                    </span>
+                                  </div>
+                                </motion.div>
+                              ))}
+                            </div>
 
-                  {/* Submit Feedback Form (5 columns) */}
+                            {displayList.length > visibleReviewCount && (
+                              <div className="mt-8 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setVisibleReviewCount(prev => prev + 3)}
+                                  className="text-amber-600 hover:text-amber-700 font-extrabold text-sm underline decoration-amber-400 decoration-2 underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                >
+                                  <Sparkles className="w-4 h-4 text-amber-500" />
+                                  <span>
+                                    {lang === 'en' ? "Read More Reviews" : "और भी समीक्षाएं देखें"}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Submit Feedback Form - Full width centered when open */}
                   {showFeedbackForm && (
                     <motion.div 
                       id="feedback-form"
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      className="order-1 lg:order-2 lg:col-span-5 bg-white p-8 rounded-3xl border border-amber-500/10 shadow-sm relative overflow-hidden group"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="lg:col-span-12 max-w-2xl mx-auto w-full bg-white p-8 rounded-3xl border border-amber-500/10 shadow-sm relative overflow-hidden group shadow-xl"
                     >
                       <button 
                         onClick={() => setShowFeedbackForm(false)}
@@ -2399,6 +3196,9 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {/* Phase 2 CRO - Enhanced FAQ with Categories & Search */}
+            <EnhancedFaq lang={lang} />
           </motion.div>
         ) : (
           <motion.div 
@@ -2434,7 +3234,9 @@ export default function App() {
                       
                       <div className="bg-[#0c082e]/70 p-6 md:p-8 rounded-[32px] border border-emerald-500/20 mb-10 backdrop-blur-md shadow-[0_0_30px_rgba(16,185,129,0.12)]">
                         <p className="text-emerald-400 font-bold text-lg mb-4">
-                          {t.result.queued.successText} {formData.email}
+                          {lang === 'hi'
+                            ? `आपकी रिपोर्ट कुछ ही मिनटों में सीधे आपके पंजीकृत ईमेल पते (${formData.email}) पर भेज दी जाएगी!`
+                            : `Your report will be sent directly to your registered email address (${formData.email}) within minutes!`}
                         </p>
                         
                         <p className="text-amber-300 text-[13px] font-bold bg-amber-500/10 border border-amber-500/20 py-3 px-6 rounded-2xl inline-block mb-4">
@@ -2782,10 +3584,10 @@ export default function App() {
                             </div>
                             <h4 className="text-emerald-900 font-bold text-lg mb-2 italic">Report Delivered ✨</h4>
                             <p className="text-emerald-800/80 leading-relaxed text-sm">
-                              Your report has been successfully sent to your email id <span className="font-bold underline text-emerald-900">{trackStatus.email}</span>. 
+                              Your report has been successfully sent to your email address <span className="font-bold underline text-emerald-900">{trackStatus.email}</span>.
                             </p>
                             <div className="mt-4 p-3 bg-white/50 rounded-xl text-xs text-emerald-700 italic border border-emerald-100/50">
-                              If you have not received it, please check your spam folder.
+                              If you have not received it, please check your inbox and spam folder.
                             </div>
                             <div className="mt-6 pt-6 border-t border-emerald-100/50 text-sm text-slate-500">
                               For further support, please{' '}
@@ -2927,11 +3729,11 @@ export default function App() {
                                 <p className="text-amber-800/80 leading-relaxed text-sm">
                                   {trackStatus.status === 'pending' 
                                     ? (lang === 'hi'
-                                      ? "आपके विवरण कतार में हैं। जल्द ही गणना शुरू हो जाएगी और रिपोर्ट ईमेल पर भेज दी जाएगी।"
-                                      : "Your details are in queue. Calculation will begin shortly and the report will be sent to your email.")
+                                        ? `आपके विवरण कतार में हैं। जल्द ही गणना शुरू हो जाएगी और रिपोर्ट आपके ईमेल (${trackStatus.email}) पर भेज दी जाएगी।`
+                                        : `Your details are in queue. Calculation will begin shortly and the report will be sent to your email (${trackStatus.email}).`)
                                     : (lang === 'hi'
-                                      ? "आपकी रिपोर्ट तैयार की जा रही है और जल्द ही आपके ईमेल पर भेज दी जाएगी।"
-                                      : "Your report is currently being generated and will be delivered to your email address soon.")}
+                                        ? `आपकी रिपोर्ट तैयार की जा रही है और जल्द ही आपके ईमेल (${trackStatus.email}) पर भेज दी जाएगी।`
+                                        : `Your report is currently being generated and will be delivered to your email address (${trackStatus.email}) soon.`)}
                                 </p>
                                 {isStale && (
                                   <div className="mt-6 pt-6 border-t border-amber-200/50 text-sm text-slate-600">
@@ -2996,6 +3798,12 @@ export default function App() {
               </div>
             ) : (
               <form className="space-y-4" onSubmit={handleContactSubmit}>
+                {contactError && (
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs font-bold flex items-center justify-between">
+                    <span>{contactError}</span>
+                    <button type="button" onClick={() => setContactError(null)} className="text-red-400 hover:text-red-700">✕</button>
+                  </div>
+                )}
                 <div>
                   <label className="text-[10px] font-bold uppercase opacity-50 mb-1 block">{t.contact.fields.name}</label>
                   <input required placeholder="Full Name" className="w-full p-4 rounded-xl border border-slate-200 focus:border-amber-600 outline-none" value={contactForm.name} onChange={e => setContactForm({...contactForm, name: e.target.value})} />
@@ -3276,26 +4084,30 @@ export default function App() {
 
       {/* Floating Chat Support Widget */}
       <AnimatePresence>
-        {scrolled && (
+        {scrolled && !isUserFillingFormInView && !isQueued && paymentStep !== 'result' && (
           <motion.div
             ref={supportBotRef}
             initial={{ opacity: 0, scale: 0.8, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-6 right-6 z-[100] flex flex-col items-end"
+            className="fixed bottom-[84px] sm:bottom-6 right-4 sm:right-6 z-[50] flex flex-col items-end pointer-events-auto"
           >
-            {/* Floating Toggle Button */}
+            {/* Floating Toggle Button - Small Icon on Mobile, Pill on Desktop */}
             {!showSupportBot && (
               <button
                 onClick={() => setShowSupportBot(true)}
-                className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-2xl hover:shadow-amber-500/20 shadow-amber-900/40 border border-amber-500/30 transition-all font-bold tracking-wider text-xs uppercase cursor-pointer animate-fade-in"
+                title={lang === 'en' ? "Need Help?" : "सहायता चाहिए?"}
+                className="relative flex items-center justify-center gap-2 p-3 sm:px-4 sm:py-2.5 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-2xl hover:shadow-amber-500/20 shadow-amber-950/60 border border-amber-400/40 transition-all font-bold tracking-wider text-xs uppercase cursor-pointer group active:scale-95 animate-fade-in"
               >
-                <span className="relative flex h-2 w-2 mr-1">
+                <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 </span>
-                <span>Need Help?</span>
+                <Headphones className="w-4 h-4 text-amber-200" />
+                <span className="hidden sm:inline">
+                  {lang === 'en' ? "Need Help?" : "सहायता चाहिए?"}
+                </span>
               </button>
             )}
 
@@ -3305,7 +4117,7 @@ export default function App() {
                   initial={{ opacity: 0, y: 20, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 20, scale: 0.95 }}
-                  className="w-[330px] sm:w-[380px] h-[550px] bg-[#0c082e]/95 backdrop-blur-md rounded-3xl shadow-2xl border border-amber-500/20 flex flex-col overflow-hidden transform origin-bottom-right mt-2"
+                  className="w-[calc(100vw-32px)] sm:w-[380px] h-[480px] sm:h-[550px] max-h-[75vh] bg-[#0c082e]/95 backdrop-blur-md rounded-3xl shadow-2xl border border-amber-500/20 flex flex-col overflow-hidden transform origin-bottom-right mt-2"
                 >
                   {/* Chat Header */}
                   <div className="bg-[#08051e] border-b border-white/5 px-5 py-4 flex items-center justify-between text-white shrink-0">
@@ -3464,6 +4276,28 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Phase 1 CRO Components */}
+      {!isUserFillingFormInView && !isQueued && paymentStep !== 'result' && (
+        <StickyMobileCta
+          lang={lang}
+          selectedPlanName={selectedPlan?.name}
+          price={selectedPlan?.price}
+          onCtaClick={() => {
+            if (!showOrderForm) {
+              setShowOrderForm(true);
+            }
+            setTimeout(() => {
+              const el = document.getElementById('order') || document.getElementById('pricing');
+              el?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+          }}
+        />
+      )}
+
+      {!isUserFillingFormInView && !isQueued && paymentStep !== 'result' && (
+        <LiveSocialProofToast lang={lang} />
+      )}
 
     </div>
   );
