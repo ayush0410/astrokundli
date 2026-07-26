@@ -1,4 +1,5 @@
 import { ReportTheme } from '../types/report';
+import { getReportSvgIcon } from '../designSystem/svgComponents';
 
 export function renderMarkdownSection(
   title: string,
@@ -37,8 +38,8 @@ export function renderMarkdownSection(
   return `
     <div class="section-card avoid-break">
       ${title ? `
-        <div class="section-title">
-          <span>📜</span>
+        <div class="section-title" style="display: flex; align-items: center; gap: 8px;">
+          ${getReportSvgIcon('sparkle', 20, primaryColor)}
           <span>${title}</span>
         </div>
       ` : ''}

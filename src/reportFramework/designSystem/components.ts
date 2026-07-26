@@ -4,7 +4,7 @@
  */
 
 import { DESIGN_TOKENS } from './tokens';
-import { CELESTIAL_ICONS } from './svgComponents';
+import { CELESTIAL_ICONS, getReportSvgIcon } from './svgComponents';
 
 export interface CardOptions {
   title?: string;
@@ -107,7 +107,9 @@ export function renderProgressBar(label: string, score: number, maxScore = 100):
 export function renderPageHeader(_title?: string, orderId?: string): string {
   return `
     <div class="page-header-bar avoid-break">
-      <span class="brand-name">ASTROKUNDLI AI</span>
+      <span class="brand-name" style="display: flex; align-items: center; gap: 5px;">
+        ${getReportSvgIcon('kundli', 13, '#B45309')} ASTROKUNDLI AI
+      </span>
       <span>${orderId ? `ORDER: ${orderId}` : ''}</span>
     </div>
   `;
@@ -131,7 +133,13 @@ export function renderSectionSeparator(icon = '❖'): string {
   `;
 }
 
-export function renderCoverPageContainer(title: string, subtitle: string, customerDetailsHtml: string): string {
+export function renderCoverPageContainer(
+  title: string,
+  subtitle: string,
+  customerDetailsHtml: string,
+  categoryTag = 'PERSONALIZED VEDIC REPORT',
+  subTag = 'Personalized Vedic Astrology & Astrological Analysis'
+): string {
   return `
     <div class="report-paper avoid-break" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 297mm; max-height: 297mm; box-sizing: border-box; padding: 20mm 16mm; text-align: center;">
       
@@ -139,11 +147,11 @@ export function renderCoverPageContainer(title: string, subtitle: string, custom
         
         <!-- Top Branding -->
         <div style="text-align: center; border-bottom: 2px solid ${DESIGN_TOKENS.colors.amber[300]}; padding-bottom: 14px; width: 100%;">
-          <div style="font-family: ${DESIGN_TOKENS.typography.fontFamilies.heading}; font-size: 25px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]}; letter-spacing: 0.12em; text-transform: uppercase;">
-            ASTROKUNDLI AI
+          <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-family: ${DESIGN_TOKENS.typography.fontFamilies.heading}; font-size: 25px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]}; letter-spacing: 0.12em; text-transform: uppercase;">
+            ${getReportSvgIcon('kundli', 22, '#B45309')} ASTROKUNDLI AI ${getReportSvgIcon('sparkle', 20, '#D97706')}
           </div>
           <div style="font-size: 12.5px; color: ${DESIGN_TOKENS.colors.amber[800]}; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 6px; font-weight: 700;">
-            Personalized Career & Professional Growth Analysis
+            ${subTag}
           </div>
         </div>
 
@@ -151,7 +159,7 @@ export function renderCoverPageContainer(title: string, subtitle: string, custom
         <div style="width: 100%; border: 2px solid ${DESIGN_TOKENS.colors.amber[600]}; padding: 4px; border-radius: 16px; background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 100%); box-shadow: 0 4px 20px rgba(217, 119, 6, 0.08);">
           <div style="border: 1px dashed ${DESIGN_TOKENS.colors.amber[300]}; padding: 24px 20px; border-radius: 12px; background-color: #FFFDF5;">
             <div style="font-size: 12.5px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[700]}; text-transform: uppercase; letter-spacing: 0.2em; margin-bottom: 8px;">
-              PERSONALIZED CAREER REPORT
+              ${categoryTag}
             </div>
             <h1 style="font-family: ${DESIGN_TOKENS.typography.fontFamilies.heading}; font-size: 35px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[950]}; margin: 0; line-height: 1.2;">
               ${title}
@@ -170,7 +178,7 @@ export function renderCoverPageContainer(title: string, subtitle: string, custom
 
         <!-- Footer Note -->
         <div style="text-align: center; font-size: 12.5px; color: ${DESIGN_TOKENS.colors.slate[600]}; font-weight: 500; margin-top: 4px;">
-          🔒 Privately Prepared by Astrokundli AI • https://astrokundliai.com
+          Privately Prepared by Astrokundli AI • https://astrokundliai.com
         </div>
 
       </div>

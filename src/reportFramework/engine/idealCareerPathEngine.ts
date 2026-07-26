@@ -4,7 +4,7 @@
  */
 
 export interface CareerPathScoreItem {
-  id: 'corporate' | 'business' | 'consulting' | 'government' | 'familyBusiness' | 'leadership';
+  id: 'corporate' | 'business' | 'consulting' | 'government' | 'familyBusiness' | 'international' | 'creativeMedia' | 'researchAcademia';
   title: string;
   score: number; // 0-100
   color: string;
@@ -51,38 +51,42 @@ export function calculateIdealCareerPath(params: {
   const { lagnaSignIdx, seed, isHindi = false } = params;
 
   // Base affinity matrix per Lagna (0=Aries to 11=Pisces)
-  // [Corporate, Business, Consulting, Government, FamilyBusiness, Leadership]
+  // [Corporate, Business, Consulting, Government, FamilyBusiness, International, CreativeMedia, ResearchAcademia]
   const lagnaBases: Record<number, number[]> = {
-    0:  [78, 88, 72, 68, 62, 94], // Aries
-    1:  [72, 92, 80, 58, 86, 75], // Taurus
-    2:  [82, 86, 92, 60, 68, 78], // Gemini
-    3:  [85, 68, 82, 72, 84, 80], // Cancer
-    4:  [74, 86, 78, 88, 65, 96], // Leo
-    5:  [92, 78, 88, 75, 62, 76], // Virgo
-    6:  [76, 90, 86, 58, 78, 82], // Libra
-    7:  [72, 88, 74, 82, 66, 92], // Scorpio
-    8:  [78, 82, 95, 80, 70, 88], // Sagittarius
-    9:  [94, 76, 72, 86, 60, 90], // Capricorn
-    10: [90, 84, 78, 72, 58, 86], // Aquarius
-    11: [78, 72, 90, 68, 82, 80]  // Pisces
+    0:  [78, 88, 72, 68, 62, 85, 76, 70], // Aries
+    1:  [72, 92, 80, 58, 86, 70, 90, 74], // Taurus
+    2:  [82, 86, 92, 60, 68, 88, 92, 84], // Gemini
+    3:  [85, 68, 82, 72, 84, 76, 80, 88], // Cancer
+    4:  [74, 86, 78, 88, 65, 82, 86, 80], // Leo
+    5:  [92, 78, 88, 75, 62, 74, 72, 94], // Virgo
+    6:  [76, 90, 86, 58, 78, 84, 94, 78], // Libra
+    7:  [72, 88, 74, 82, 66, 80, 70, 92], // Scorpio
+    8:  [78, 82, 95, 80, 70, 94, 78, 92], // Sagittarius
+    9:  [94, 76, 72, 86, 60, 72, 68, 82], // Capricorn
+    10: [90, 84, 78, 72, 58, 88, 82, 90], // Aquarius
+    11: [78, 72, 90, 68, 82, 90, 92, 88]  // Pisces
   };
 
   const base = lagnaBases[lagnaSignIdx] || lagnaBases[0];
 
-  // Deterministic seed variations
-  const varCorp  = ((seed * 7 + lagnaSignIdx * 3) % 15) - 7;
-  const varBiz   = ((seed * 11 + lagnaSignIdx * 5) % 15) - 7;
-  const varCons  = ((seed * 13 + lagnaSignIdx * 7) % 15) - 7;
-  const varGov   = ((seed * 17 + lagnaSignIdx * 2) % 15) - 7;
-  const varFam   = ((seed * 19 + lagnaSignIdx * 4) % 15) - 7;
-  const varLead  = ((seed * 23 + lagnaSignIdx * 6) % 15) - 7;
+  // Deterministic seed variations dynamically derived from user details
+  const varCorp     = ((seed * 7 + lagnaSignIdx * 3) % 15) - 7;
+  const varBiz      = ((seed * 11 + lagnaSignIdx * 5) % 15) - 7;
+  const varCons     = ((seed * 13 + lagnaSignIdx * 7) % 15) - 7;
+  const varGov      = ((seed * 17 + lagnaSignIdx * 2) % 15) - 7;
+  const varFam      = ((seed * 19 + lagnaSignIdx * 4) % 15) - 7;
+  const varIntl     = ((seed * 23 + lagnaSignIdx * 6) % 15) - 7;
+  const varCreative = ((seed * 29 + lagnaSignIdx * 8) % 15) - 7;
+  const varResearch = ((seed * 31 + lagnaSignIdx * 9) % 15) - 7;
 
-  const rawCorp  = Math.max(40, Math.min(98, base[0] + varCorp));
-  const rawBiz   = Math.max(40, Math.min(98, base[1] + varBiz));
-  const rawCons  = Math.max(40, Math.min(98, base[2] + varCons));
-  const rawGov   = Math.max(40, Math.min(98, base[3] + varGov));
-  const rawFam   = Math.max(40, Math.min(98, base[4] + varFam));
-  const rawLead  = Math.max(40, Math.min(98, base[5] + varLead));
+  const rawCorp     = Math.max(40, Math.min(98, base[0] + varCorp));
+  const rawBiz      = Math.max(40, Math.min(98, base[1] + varBiz));
+  const rawCons     = Math.max(40, Math.min(98, base[2] + varCons));
+  const rawGov      = Math.max(40, Math.min(98, base[3] + varGov));
+  const rawFam      = Math.max(40, Math.min(98, base[4] + varFam));
+  const rawIntl     = Math.max(40, Math.min(98, base[5] + varIntl));
+  const rawCreative = Math.max(40, Math.min(98, base[6] + varCreative));
+  const rawResearch = Math.max(40, Math.min(98, base[7] + varResearch));
 
   // Build items
   const itemsRaw = [
@@ -108,19 +112,31 @@ export function calculateIdealCareerPath(params: {
       id: 'government' as const,
       title: isHindi ? 'सरकारी एवं सार्वजनिक सेवा (Government Career)' : 'Government Career',
       score: Math.round(rawGov),
-      color: '#2563EB' // Royal Blue
+      color: '#1E40AF' // Royal Blue
     },
     {
       id: 'familyBusiness' as const,
       title: isHindi ? 'पारिवारिक व्यवसाय (Family Business)' : 'Family Business',
       score: Math.round(rawFam),
-      color: '#7C3AED' // Purple
+      color: '#0D9488' // Teal
     },
     {
-      id: 'leadership' as const,
-      title: isHindi ? 'नेतृत्व एवं प्रशासनिक क्षमता (Leadership Potential)' : 'Leadership Potential',
-      score: Math.round(rawLead),
-      color: '#B91C1C' // Red/Crimson
+      id: 'international' as const,
+      title: isHindi ? 'अंतर्राष्ट्रीय करियर (International Career)' : 'International Career',
+      score: Math.round(rawIntl),
+      color: '#2563EB' // Vibrant Blue
+    },
+    {
+      id: 'creativeMedia' as const,
+      title: isHindi ? 'रचनात्मक एवं मीडिया करियर (Creative & Media Careers)' : 'Creative & Media Careers',
+      score: Math.round(rawCreative),
+      color: '#D946EF' // Fuchsia
+    },
+    {
+      id: 'researchAcademia' as const,
+      title: isHindi ? 'अनुसंधान एवं शिक्षा जगत (Research & Academia)' : 'Research & Academia',
+      score: Math.round(rawResearch),
+      color: '#6366F1' // Indigo
     }
   ];
 
@@ -141,7 +157,9 @@ export function calculateIdealCareerPath(params: {
     consulting: 'Your chart highlights superior analytical intellect, specialized knowledge, and strategic communication ability, indicating highest success as an independent consultant, advisor, or industry subject matter expert.',
     government: 'Your birth chart aligns powerfully with authority, public sector governance, and administrative policy roles, indicating long-term success, prestige, and institutional stability in government or public service.',
     familyBusiness: 'Your chart shows deep ancestral asset alignment, commercial heritage, and wealth-building synergies through established family enterprises, capital investments, and intergenerational business expansion.',
-    leadership: 'Your birth chart reflects commanding executive presence, strategic decision-making authority, and natural public influence, qualifying you for high-impact leadership positions across any chosen domain.'
+    international: 'Your birth chart indicates strong global connectivity, foreign trade alignment, and cross-border opportunities, pointing to high success in multinational corporations, overseas assignments, or international trade.',
+    creativeMedia: 'Your chart displays vivid imaginative power, aesthetic refinement, and expressive communication talent, making creative industries, digital media, entertainment, design, or brand marketing your most inspiring path.',
+    researchAcademia: 'Your chart reflects profound intellectual depth, methodical analytical skills, and a penchant for deep investigation, qualifying you for breakthrough research, higher academia, data sciences, or specialized domain expertise.'
   };
 
   const primaryExplanationsHi: Record<string, string> = {
@@ -150,7 +168,9 @@ export function calculateIdealCareerPath(params: {
     consulting: 'आपकी पत्रिका में विश्लेषणात्मक क्षमता, विशेषज्ञ ज्ञान और प्रभावी संवाद के उत्कृष्ट योग हैं, जो स्वतंत्र परामर्शदाता या सलाहकार के रूप में आपकी सर्वोच्च सफलता का संकेत देते हैं।',
     government: 'आपकी जन्म पत्रिका में प्रशासनिक अधिकार, सार्वजनिक नीति और संस्थागत शासन के शक्तिशाली योग हैं, जो सरकारी सेवा में प्रतिष्ठा और स्थिरता प्रदान करते हैं।',
     familyBusiness: 'आपकी पत्रिका में पैतृक संपत्ति, पारिवारिक व्यवसाय और संपत्ति संवर्धन का गहरा संरेखण है, जो स्थापित पारिवारिक उपक्रमों के माध्यम से समृद्ध विकास का संकेत देता है।',
-    leadership: 'आपकी जन्म पत्रिका में मजबूत नेतृत्व उपस्थिति, रणनीतिक निर्णय क्षमता और स्वाभाविक जन-प्रभाव का समावेश है, जो आपको प्रमुख कार्यकारी पदों के लिए तैयार करता है।'
+    international: 'आपकी जन्म पत्रिका में वैश्विक कनेक्टिविटी, विदेशी व्यापार संरेखण और सीमा पार अवसरों के मजबूत योग हैं, जो बहुराष्ट्रीय कंपनियों, विदेशी उपक्रमों या अंतर्राष्ट्रीय करियर में उच्च सफलता का संकेत देते हैं।',
+    creativeMedia: 'आपकी पत्रिका में कल्पनाशीलता, सौंदर्य बोध और प्रभावी अभिव्यक्ति के उत्कृष्ट योग हैं, जो रचनात्मक उद्योगों, डिजिटल मीडिया, डिजाइन, मनोरंजन या जनसंचार को आपकी सबसे फलदायी राह बनाते हैं।',
+    researchAcademia: 'आपकी जन्म पत्रिका में बौद्धिक गहराई, विश्लेषणात्मक कौशल और शोध वृत्ति का समावेश है, जो आपको मौलिक अनुसंधान, उच्च शिक्षा, डेटा विज्ञान या विशेषज्ञता के लिए आदर्श बनाती है।'
   };
 
   // Secondary explanations
@@ -160,7 +180,9 @@ export function calculateIdealCareerPath(params: {
     consulting: 'Advisory and strategic consulting serve as an excellent flexible vehicle to leverage your deep technical skills and executive authority on high-value engagements.',
     government: 'Institutional roles or public sector partnerships offer strong structural stability, regulatory authority, and long-term prestige as a complementary pillar.',
     familyBusiness: 'Inherited commercial assets or family investment ventures provide a valuable asset base for passive wealth accumulation and business expansion.',
-    leadership: 'High administrative influence and strategic oversight naturally enhance your effectiveness in guiding teams, projects, and organizational directions.'
+    international: 'Global projects, cross-border assignments, or international trade ties provide a lucrative secondary dimension to amplify your career reach.',
+    creativeMedia: 'Creative projects, digital branding, or media engagements offer a vibrant secondary outlet to monetize your communication and aesthetic skills.',
+    researchAcademia: 'Academic publishing, specialized research, or advisory teaching offer an intellectually fulfilling parallel channel that enhances your industry standing.'
   };
 
   const secondaryExplanationsHi: Record<string, string> = {
@@ -169,11 +191,13 @@ export function calculateIdealCareerPath(params: {
     consulting: 'रणनीतिक परामर्श आपकी विशेषज्ञता और सलाहकारी कौशल का लाभ उठाने के लिए एक उत्कृष्ट लचीला विकल्प है।',
     government: 'संस्थागत साझेदारी या सार्वजनिक क्षेत्र की भूमिकाएं आपको नियामक अधिकार और दीर्घकालिक प्रतिष्ठा प्रदान करती हैं।',
     familyBusiness: 'पारिवारिक व्यावसायिक परिसंपत्तियां और निवेश आपके लिए धन वृद्धि का एक मूल्यवान आधार प्रदान करते हैं।',
-    leadership: 'प्रशासनिक प्रभाव और रणनीतिक देखरेख स्वाभाविक रूप से आपकी प्रभावशीलता और नेतृत्व क्षमता को बढ़ाती है।'
+    international: 'अंतर्राष्ट्रीय परियोजनाएं, विदेशी असाइनमेंट या वैश्विक व्यापार आपके करियर के प्रभाव को बढ़ाने का एक लाभदायक जरिया हैं।',
+    creativeMedia: 'रचनात्मक उपक्रम, डिजिटल ब्रांडिंग और मीडिया जुड़ाव आपकी अभिव्यक्ति क्षमता को भुनाने का एक बेहतरीन जरिया हैं।',
+    researchAcademia: 'अकादमिक अनुसंधान, विशेषज्ञ अध्ययन या शिक्षण भूमिकाएं आपके सम्मान को बढ़ाने वाला एक संतोषजनक द्वितीयक माध्यम हैं।'
   };
 
   // Transition Guidance
-  // If Business Score exceeds Employment Score by > 15 points
+  // If Business Score exceeds Employment Score by > 12 points
   const bizScore = itemsRaw.find(i => i.id === 'business')?.score || 0;
   const corpScore = itemsRaw.find(i => i.id === 'corporate')?.score || 0;
   const transitionDiff = bizScore - corpScore;

@@ -125,13 +125,15 @@ const PlaceAutocomplete = ({
   value = '', 
   onChange, 
   onPlaceSelected, 
-  placeholder = "Enter Birth City" 
+  placeholder = "Enter Birth City",
+  dark = false
 }: { 
   apiKey: string, 
   value?: string, 
   onChange?: (val: string) => void, 
   onPlaceSelected: (place: any) => void, 
-  placeholder?: string 
+  placeholder?: string,
+  dark?: boolean
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -157,7 +159,9 @@ const PlaceAutocomplete = ({
       input.type = 'text';
       input.placeholder = placeholder;
       input.value = value || '';
-      input.className = "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
+      input.className = dark
+        ? "w-full px-4 py-3 rounded-xl border border-amber-500/30 focus:border-amber-400 outline-none text-white placeholder-slate-400 font-medium bg-[#1a153b]"
+        : "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
       
       input.addEventListener('input', (e: any) => {
         const val = e.target.value;
@@ -169,6 +173,9 @@ const PlaceAutocomplete = ({
       inputRef.current = input;
     } else {
       inputRef.current.placeholder = placeholder;
+      inputRef.current.className = dark
+        ? "w-full px-4 py-3 rounded-xl border border-amber-500/30 focus:border-amber-400 outline-none text-white placeholder-slate-400 font-medium bg-[#1a153b]"
+        : "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
     }
 
     if (!apiKey) return;
@@ -553,8 +560,18 @@ export default function App() {
       const nameParam = searchParams.get('name');
       
       if (orderIdParam) {
-        setFeedbackOrderId(orderIdParam.toUpperCase().trim());
-        setShowFeedbackForm(true);
+        const cleanId = orderIdParam.toUpperCase().trim();
+        setFeedbackOrderId(cleanId);
+        if (!nameParam) {
+          fetch(`/api/report-status/${cleanId}`)
+            .then(res => res.json())
+            .then(data => {
+              if (data && data.name) {
+                setFeedbackName(data.name);
+              }
+            })
+            .catch(() => {});
+        }
       }
       if (nameParam) {
         setFeedbackName(nameParam.trim());
@@ -567,6 +584,33 @@ export default function App() {
             feedbackSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         }, 800);
+      }
+
+      // Handle direct plan selection via URL query param e.g. ?plan=yearly or ?plan=career
+      const planParam = searchParams.get('plan') || searchParams.get('selectPlan');
+      if (planParam) {
+        const normPlan = planParam.toLowerCase().trim();
+        let targetPlanId = normPlan;
+        if (normPlan === '2026' || normPlan === 'life-forecast' || normPlan === 'yearly') targetPlanId = 'yearly';
+        if (normPlan === 'career-wealth' || normPlan === 'wealth' || normPlan === 'career') targetPlanId = 'career';
+        if (normPlan === 'compatibility' || normPlan === 'match') targetPlanId = 'match';
+        if (normPlan === 'relationship' || normPlan === 'marriage') targetPlanId = 'marriage';
+        if (normPlan === 'free' || normPlan === 'discover' || normPlan === 'basic') targetPlanId = 'basic';
+
+        const allPlans = content.en.pricing.plans;
+        const foundPlan = allPlans.find((p: any) => p.id === targetPlanId);
+        if (foundPlan) {
+          setSelectedPlan(foundPlan);
+          setShowOrderForm(true);
+          const scrollToOrder = () => {
+            const orderEl = document.getElementById('order') || document.getElementById('pricing');
+            if (orderEl) {
+              orderEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          };
+          setTimeout(scrollToOrder, 300);
+          setTimeout(scrollToOrder, 800);
+        }
       }
     } catch (err) {
       console.warn("Error reading query params", err);
@@ -1911,8 +1955,16 @@ export default function App() {
             <FreeZodiacCenter 
               lang={lang}
               activeTab={freeZodiacTab}
-              onCtaSelect={() => {
-                document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+              onCtaSelect={(planId) => {
+                const targetId = planId || 'match';
+                const matchPlan = t.pricing.plans.find((p: any) => p.id === targetId) || t.pricing.plans.find((p: any) => p.id === 'match');
+                if (matchPlan) {
+                  setSelectedPlan(matchPlan);
+                }
+                setShowOrderForm(true);
+                setTimeout(() => {
+                  document.getElementById('order')?.scrollIntoView({ behavior: 'smooth' });
+                }, 100);
               }}
             />
 
@@ -2104,41 +2156,42 @@ export default function App() {
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-50 group-hover:scale-110 transition-transform duration-1000"></div>
 
                   {/* Selected Plan Bar - Premium compact style matching form inputs */}
-                  <div className="mb-5 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <div className="mb-5 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500 shrink-0">
                         {lang === 'en' ? "SELECTED PLAN:" : "चयनित योजना:"}
                       </span>
-                      <h3 className="text-xs sm:text-sm font-serif font-bold text-white truncate">
-                        {selectedPlan ? selectedPlan.name : (lang === 'en' ? "Discover Yourself" : "स्वयं को खोजें")}
-                      </h3>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-xs sm:text-sm font-serif font-bold text-white">
+                          {selectedPlan ? selectedPlan.name : (lang === 'en' ? "Discover Yourself" : "स्वयं को खोजें")}
+                        </h3>
+                        {selectedPlan && selectedPlan.id !== 'basic' && selectedPlan.price && selectedPlan.price !== 'Free' && selectedPlan.price !== '₹0' && selectedPlan.price !== 'मुफ्त' && (
+                          <span className="text-xs sm:text-sm font-black text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-500/25">
+                            {selectedPlan.price}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="text-left sm:text-right shrink-0">
-                      {(!selectedPlan || selectedPlan.id === 'basic' || selectedPlan.price === 'Free' || selectedPlan.price === '₹0' || selectedPlan.price === 'मुफ्त') ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const pricingEl = document.getElementById('pricing');
-                            if (pricingEl) {
-                              pricingEl.scrollIntoView({ behavior: 'smooth' });
-                            } else {
-                              window.scrollTo({ top: 800, behavior: 'smooth' });
-                            }
-                          }}
-                          className="text-xs font-bold text-amber-400 hover:text-amber-300 underline decoration-amber-500 decoration-dotted underline-offset-4 flex items-center gap-1.5 cursor-pointer transition-colors"
-                        >
-                          <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                          <span>{lang === 'en' ? "Explore Premium Kundlis" : "प्रीमियम कुंडलियां देखें"} →</span>
-                        </button>
-                      ) : (
-                        <span className="text-base md:text-lg font-black text-purple-200 tracking-tight">
-                          {selectedPlan.price}
-                        </span>
-                      )}
-                    </div>
+                    {(!selectedPlan || selectedPlan.id === 'basic' || selectedPlan.price === 'Free' || selectedPlan.price === '₹0' || selectedPlan.price === 'मुफ्त') && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const pricingEl = document.getElementById('pricing');
+                          if (pricingEl) {
+                            pricingEl.scrollIntoView({ behavior: 'smooth' });
+                          } else {
+                            window.scrollTo({ top: 800, behavior: 'smooth' });
+                          }
+                        }}
+                        className="text-xs font-bold text-amber-400 hover:text-amber-300 underline decoration-amber-500 decoration-dotted underline-offset-4 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                        <span>{lang === 'en' ? "Explore Premium Kundlis" : "प्रीमियम कुंडलियां देखें"} →</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* 3-Step Progress Header */}
@@ -2207,66 +2260,70 @@ export default function App() {
                       >
                         {selectedPlan?.id === 'match' ? (
                           <>
-                            {/* Partner 1 (Your Details) */}
-                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
-                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
-                                <span>👤</span>
-                                <span>{lang === 'en' ? "Partner 1 (Your Details)" : "प्रथम व्यक्ति (आपकी जानकारी)"}</span>
+                            {/* Your Details */}
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                                <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">👤</span>
+                                <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Details" : "आपकी जानकारी"}</span>
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.name}</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">
+                                  {lang === 'en' ? "Your Name" : "आपका नाम"}
+                                </label>
                                 <input
                                   required
                                   type="text"
                                   placeholder={lang === 'en' ? "e.g. Rahul Sharma" : "जैसे: राहुल शर्मा"}
-                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none text-slate-900 font-medium"
+                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-purple-800/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none font-medium transition-colors text-sm"
                                   value={formData.name}
                                   onChange={e => setFormData(prev => ({...prev, name: e.target.value}))}
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.dob}</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">
+                                  {lang === 'en' ? "Your Date of Birth" : "आपकी जन्म तिथि"}
+                                </label>
                                 <input 
                                   required 
                                   type="date" 
                                   min={`${new Date().getFullYear() - 99}-01-01`}
                                   max={new Date().toISOString().split('T')[0]}
-                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
                                   value={formData.dob} 
                                   onChange={e => setFormData(prev => ({...prev, dob: e.target.value}))} 
                                 />
                               </div>
                             </div>
 
-                            {/* Partner 2 (Second Person's Details) */}
-                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
-                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
-                                <span>💞</span>
-                                <span>{lang === 'en' ? "Partner 2 (Second Person's Details)" : "द्वितीय व्यक्ति (साथी की जानकारी)"}</span>
+                            {/* Your Partner's Details */}
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                                <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">💞</span>
+                                <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Partner's Details" : "आपके साथी की जानकारी"}</span>
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
-                                  {lang === 'en' ? "Partner Name" : "साथी का नाम"}
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">
+                                  {lang === 'en' ? "Your Partner's Name" : "आपके साथी का नाम"}
                                 </label>
                                 <input 
                                   required 
                                   type="text" 
                                   placeholder={lang === 'en' ? "e.g. Priya Patel" : "जैसे: प्रिया पटेल"}
-                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-purple-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm" 
                                   value={partnerDetails.name} 
                                   onChange={e => setPartnerDetails(prev => ({...prev, name: e.target.value}))} 
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
-                                  {lang === 'en' ? "Partner Date of Birth" : "साथी की जन्म तिथि"}
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">
+                                  {lang === 'en' ? "Your Partner's Date of Birth" : "आपके साथी की जन्म तिथि"}
                                 </label>
                                 <input 
                                   required 
                                   type="date" 
                                   min={`${new Date().getFullYear() - 99}-01-01`}
                                   max={new Date().toISOString().split('T')[0]}
-                                  className="w-full px-4 py-3 bg-white rounded-xl border border-amber-600/15 outline-none text-slate-900 font-medium" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
                                   value={partnerDetails.dob} 
                                   onChange={e => setPartnerDetails(prev => ({...prev, dob: e.target.value}))} 
                                 />
@@ -2366,18 +2423,18 @@ export default function App() {
                       >
                         {selectedPlan?.id === 'match' ? (
                           <>
-                            {/* Partner 1 Birth Time & Place */}
-                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
-                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
-                                <span>📍</span>
-                                <span>{lang === 'en' ? "Partner 1 Birth Time & Place" : "प्रथम व्यक्ति (जन्म समय एवं स्थान)"}</span>
+                            {/* Your Birth Time & Place */}
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                                <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">📍</span>
+                                <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Birth Time & Place" : "आपका जन्म समय एवं स्थान"}</span>
                               </div>
 
                               {/* Time of Birth */}
                               <div>
                                 <div className="flex items-center justify-between mb-2">
-                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-600">{t.form.fields.tob}</label>
-                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 cursor-pointer select-none">
+                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-amber-200/90">{t.form.fields.tob}</label>
+                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 cursor-pointer select-none">
                                     <input
                                       type="checkbox"
                                       checked={formData.unknownTime || false}
@@ -2391,19 +2448,19 @@ export default function App() {
                                           timeAmPm: checked ? 'PM' : prev.timeAmPm
                                         }));
                                       }}
-                                      className="w-3.5 h-3.5 text-amber-600 border-amber-300 rounded focus:ring-amber-500 cursor-pointer"
+                                      className="w-3.5 h-3.5 text-amber-500 border-amber-400/40 bg-[#161133] rounded focus:ring-amber-500 cursor-pointer"
                                     />
                                     <span>{lang === 'en' ? "Exact Time Unknown" : "सटीक समय नहीं पता"}</span>
                                   </label>
                                 </div>
-                                <div className={`flex gap-1 transition-opacity ${formData.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
+                                <div className={`flex gap-1.5 transition-opacity ${formData.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
                                   <input 
                                     required={!formData.unknownTime}
                                     type="number"
                                     min="1"
                                     max="12"
                                     disabled={formData.unknownTime}
-                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
                                     value={formData.timeHour} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2418,7 +2475,7 @@ export default function App() {
                                     min="0"
                                     max="59"
                                     disabled={formData.unknownTime}
-                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
                                     value={formData.timeMinute} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2427,13 +2484,14 @@ export default function App() {
                                     }} 
                                     placeholder="MM" 
                                   />
-                                  <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
-                                    <option>AM</option><option>PM</option>
+                                  <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm cursor-pointer" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                    <option className="bg-[#0a071d] text-white">AM</option>
+                                    <option className="bg-[#0a071d] text-white">PM</option>
                                   </select>
                                 </div>
                                 {formData.unknownTime && (
-                                  <p className="text-[10px] text-amber-800 font-semibold mt-1.5 flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 text-amber-600 shrink-0" />
+                                  <p className="text-[10px] text-amber-300 font-semibold mt-1.5 flex items-center gap-1">
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                     <span>{lang === 'en' ? "Standard 12:00 PM noon baseline will be used" : "दोपहर 12:00 बजे का मानक समय उपयोग होगा"}</span>
                                   </p>
                                 )}
@@ -2441,30 +2499,31 @@ export default function App() {
 
                               {/* Place of Birth */}
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">{t.form.fields.birthPlace}</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">{t.form.fields.birthPlace}</label>
                                 <PlaceAutocomplete
                                   apiKey={mapsApiKey || ''}
                                   value={formData.birthPlace}
+                                  dark={true}
                                   onChange={(val) => setFormData(prev => ({...prev, birthPlace: val}))}
                                   onPlaceSelected={(place) => setFormData(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
                                 />
                               </div>
                             </div>
 
-                            {/* Partner 2 Birth Time & Place */}
-                            <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/50 space-y-4">
-                              <div className="text-xs font-serif font-bold text-amber-900 border-b border-amber-200/60 pb-1.5 flex items-center gap-1.5">
-                                <span>💞</span>
-                                <span>{lang === 'en' ? "Partner 2 Birth Time & Place" : "द्वितीय व्यक्ति (जन्म समय एवं स्थान)"}</span>
+                            {/* Your Partner's Birth Time & Place */}
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                                <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">💞</span>
+                                <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Partner's Birth Time & Place" : "आपके साथी का जन्म समय एवं स्थान"}</span>
                               </div>
 
                               {/* Partner Time of Birth */}
                               <div>
                                 <div className="flex items-center justify-between mb-2">
-                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                                    {lang === 'en' ? "Partner Time of Birth" : "साथी का जन्म समय"}
+                                  <label className="block text-[10px] font-bold uppercase tracking-widest text-amber-200/90">
+                                    {lang === 'en' ? "Your Partner's Time of Birth" : "आपके साथी का जन्म समय"}
                                   </label>
-                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 cursor-pointer select-none">
+                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 cursor-pointer select-none">
                                     <input
                                       type="checkbox"
                                       checked={partnerDetails.unknownTime || false}
@@ -2478,19 +2537,19 @@ export default function App() {
                                           timeAmPm: checked ? 'PM' : prev.timeAmPm
                                         }));
                                       }}
-                                      className="w-3.5 h-3.5 text-amber-600 border-amber-300 rounded focus:ring-amber-500 cursor-pointer"
+                                      className="w-3.5 h-3.5 text-amber-500 border-amber-400/40 bg-[#161133] rounded focus:ring-amber-500 cursor-pointer"
                                     />
                                     <span>{lang === 'en' ? "Exact Time Unknown" : "सटीक समय नहीं पता"}</span>
                                   </label>
                                 </div>
-                                <div className={`flex gap-1 transition-opacity ${partnerDetails.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
+                                <div className={`flex gap-1.5 transition-opacity ${partnerDetails.unknownTime ? 'opacity-50 pointer-events-none' : ''}`}>
                                   <input 
                                     required={!partnerDetails.unknownTime}
                                     type="number"
                                     min="1"
                                     max="12"
                                     disabled={partnerDetails.unknownTime}
-                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
                                     value={partnerDetails.timeHour} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2505,7 +2564,7 @@ export default function App() {
                                     min="0"
                                     max="59"
                                     disabled={partnerDetails.unknownTime}
-                                    className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
                                     value={partnerDetails.timeMinute} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2514,20 +2573,22 @@ export default function App() {
                                     }} 
                                     placeholder="MM" 
                                   />
-                                  <select disabled={partnerDetails.unknownTime} className="w-1/3 px-2 py-3 bg-white rounded-xl border border-amber-600/10 outline-none" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
-                                    <option>AM</option><option>PM</option>
+                                  <select disabled={partnerDetails.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm cursor-pointer" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                    <option className="bg-[#0a071d] text-white">AM</option>
+                                    <option className="bg-[#0a071d] text-white">PM</option>
                                   </select>
                                 </div>
                               </div>
 
                               {/* Partner Place of Birth */}
                               <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-slate-600">
-                                  {lang === 'en' ? "Partner Birth Place" : "साथी का जन्म स्थान"}
+                                <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 text-amber-200/90">
+                                  {lang === 'en' ? "Your Partner's Birth Place" : "आपके साथी का जन्म स्थान"}
                                 </label>
                                 <PlaceAutocomplete
                                   apiKey={mapsApiKey || ''}
                                   value={partnerDetails.birthPlace}
+                                  dark={true}
                                   onChange={(val) => setPartnerDetails(prev => ({...prev, birthPlace: val}))}
                                   onPlaceSelected={(place) => setPartnerDetails(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
                                 />

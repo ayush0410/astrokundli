@@ -168,10 +168,10 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
             </div>
             <div>
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                {lang === 'en' ? "100% Satisfaction & Accuracy Guarantee" : "100% संतुष्टि एवं सटीकता गारंटी"}
+                {lang === 'en' ? "Trusted by 10,000+ Users Across India & Worldwide" : "भारत एवं विश्वभर में 10,000+ उपयोगकर्ताओं द्वारा विश्वसनीय"}
               </h4>
               <p className="text-[11px] text-slate-300 mt-0.5">
-                {lang === 'en' ? "Trusted by 10,000+ users across India & Worldwide" : "भारत और दुनिया भर के 10,000+ उपयोगकर्ताओं द्वारा भरोसा"}
+                {lang === 'en' ? "Authentic, Encrypted & Verified Vedic Astrology Reports" : "प्रामाणिक, एन्क्रिप्टेड एवं सत्यापित वैदिक ज्योतिष रिपोर्ट"}
               </p>
             </div>
           </div>

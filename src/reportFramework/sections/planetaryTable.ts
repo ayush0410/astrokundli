@@ -1,4 +1,5 @@
 import { PlanetPosition, ReportTheme } from '../types/report';
+import { getReportSvgIcon } from '../designSystem/svgComponents';
 
 export function renderPlanetaryTableSection(
   title: string,
@@ -22,11 +23,16 @@ export function renderPlanetaryTableSection(
     const isComb = p.isCombust ? `<span class="badge badge-primary" style="background:#FEE2E2; color:#991B1B;">${isHindi ? 'अस्त' : 'Combust'}</span>` : '';
     const status = [isRetro, isComb].filter(Boolean).join(' ') || (isHindi ? 'सामान्य' : 'Direct');
 
+    const planetIcon = getReportSvgIcon(p.name.split(' ')[0], 16);
+
     return `
       <tr>
-        <td style="font-weight: 700; color: ${primaryColor};">${name}</td>
+        <td style="font-weight: 700; color: ${primaryColor}; display: flex; align-items: center; gap: 6px;">
+          ${planetIcon}
+          <span>${name}</span>
+        </td>
         <td>${sign}</td>
-        <td style="font-mono">${p.degree}</td>
+        <td class="font-mono">${p.degree}</td>
         <td style="text-align: center; font-weight: 600;">${p.house}</td>
         <td>${p.nakshatra} ${p.pada ? `(P${p.pada})` : ''}</td>
         <td>${status}</td>
@@ -36,8 +42,8 @@ export function renderPlanetaryTableSection(
 
   return `
     <div class="section-card avoid-break">
-      <div class="section-title">
-        <span>🪐</span>
+      <div class="section-title" style="display: flex; align-items: center; gap: 8px;">
+        ${getReportSvgIcon('chart', 20, primaryColor)}
         <span>${title || (isHindi ? 'ग्रह स्थिति एवं नक्षत्र तालिका' : 'Planetary Positions & Nakshatra Table')}</span>
       </div>
       <table class="report-table">
@@ -58,3 +64,4 @@ export function renderPlanetaryTableSection(
     </div>
   `;
 }
+

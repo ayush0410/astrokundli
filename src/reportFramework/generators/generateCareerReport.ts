@@ -4,6 +4,7 @@
  */
 
 import { generateDesignSystemCss } from '../designSystem/styles';
+import { getReportSvgIcon } from '../designSystem/svgComponents';
 import {
   renderCard,
   renderCallout,
@@ -117,6 +118,7 @@ function calculateAstroProfile(data: CareerReportInputData) {
   const leadershipScore = Math.min(95, Math.max(72, 75 + ((seed * 3) % 21)));
   const financialInflowScore = Math.min(96, Math.max(74, 76 + ((seed * 7) % 20)));
   const wealthExpansionScore = Math.min(94, Math.max(70, 72 + ((seed * 11) % 23)));
+  const speculativeRiskScore = Math.min(85, Math.max(25, 30 + ((seed * 17 + lagnaSignIdx * 11) % 46)));
 
   const corporateFit = Math.min(95, Math.max(75, 80 + ((seed * 13) % 16)));
   const entrepreneurshipFit = Math.min(92, Math.max(68, 70 + ((seed * 17) % 23)));
@@ -130,15 +132,36 @@ function calculateAstroProfile(data: CareerReportInputData) {
   const marsStrengthPct = Math.min(95, Math.max(68, 71 + ((seed * 13 + lagnaSignIdx * 7) % 25)));
   const jupiterStrengthPct = Math.min(98, Math.max(75, 78 + ((seed * 17 + lagnaSignIdx * 11) % 21)));
 
-  const housePlanets: Record<number, string[]> = {
-    1: ['Lg', 'Ju'],
-    2: ['Ma'],
-    5: ['Ke'],
-    6: ['Sa'],
-    9: ['Ve'],
-    10: ['Su', 'Me'],
-    11: ['Ra']
-  };
+  const sunSignIdx = astroData?.sunSignIdx ?? ((seed + 7) % 12);
+  const moonSignIdx = astroData?.moonSignIdx ?? ((seed + 3) % 12);
+  const marsSignIdx = astroData?.marsSignIdx ?? ((seed + 2) % 12);
+  const mercurySignIdx = astroData?.mercurySignIdx ?? ((seed + 8) % 12);
+  const jupiterSignIdx = astroData?.jupiterSignIdx ?? ((seed + 4) % 12);
+  const venusSignIdx = astroData?.venusSignIdx ?? ((seed + 6) % 12);
+  const saturnSignIdx = astroData?.saturnSignIdx ?? ((seed + 10) % 12);
+  const rahuSignIdx = astroData?.rahuSignIdx ?? ((seed + 1) % 12);
+  const ketuSignIdx = (rahuSignIdx + 6) % 12;
+
+  const housePlanets: Record<number, string[]> = astroData?.housePlanets || {};
+  if (!astroData?.housePlanets) {
+    const planetsList = [
+      { code: 'Lg', signIdx: lagnaSignIdx },
+      { code: 'Su', signIdx: sunSignIdx },
+      { code: 'Mo', signIdx: moonSignIdx },
+      { code: 'Ma', signIdx: marsSignIdx },
+      { code: 'Me', signIdx: mercurySignIdx },
+      { code: 'Ju', signIdx: jupiterSignIdx },
+      { code: 'Ve', signIdx: venusSignIdx },
+      { code: 'Sa', signIdx: saturnSignIdx },
+      { code: 'Ra', signIdx: rahuSignIdx },
+      { code: 'Ke', signIdx: ketuSignIdx },
+    ];
+    planetsList.forEach(p => {
+      const houseNum = ((p.signIdx - lagnaSignIdx + 12) % 12) + 1;
+      if (!housePlanets[houseNum]) housePlanets[houseNum] = [];
+      housePlanets[houseNum].push(p.code);
+    });
+  }
 
   // ---------------------------------------------------------
   // Dynamic Core Strengths & Key Growth Areas (Sign-connected)
@@ -448,6 +471,7 @@ function calculateAstroProfile(data: CareerReportInputData) {
     leadershipScore,
     financialInflowScore,
     wealthExpansionScore,
+    speculativeRiskScore,
     corporateFit,
     entrepreneurshipFit,
     governmentFit,
@@ -471,42 +495,132 @@ function calculateAstroProfile(data: CareerReportInputData) {
   };
 }
 
+function isMetadataOrHeaderParagraph(text: string): boolean {
+  if (!text) return true;
+  const l = text.toLowerCase();
+  return (
+    l.includes('astrokundli ai') ||
+    l.includes('career & wealth blueprint') ||
+    l.includes('career blueprint') ||
+    l.includes('wealth blueprint') ||
+    l.includes('executive blueprint') ||
+    l.includes('vedic blueprint') ||
+    l.includes('system metadata') ||
+    l.includes('birth configuration') ||
+    l.includes('date of analysis') ||
+    l.includes('birth coordinates') ||
+    l.includes('projections commencing') ||
+    l.includes('chandra career alignment') ||
+    l.includes('career alignment') ||
+    l.includes('performance driver') ||
+    l.includes('prepared for') ||
+    l.includes('birth details') ||
+    l.includes('analytical framework') ||
+    l.includes('vedic nirayana system') ||
+    l.includes('customer details') ||
+    l.includes('client details') ||
+    l.includes('seeker details') ||
+    l.includes('personal details') ||
+    l.includes('grahak details') ||
+    l.includes('jaatak details') ||
+    l.includes('full name') ||
+    l.includes('date of birth') ||
+    l.includes('time of birth') ||
+    l.includes('place of birth') ||
+    l.includes('report id') ||
+    l.includes('order id') ||
+    l.includes('pada 1') ||
+    l.includes('pada 2') ||
+    l.includes('pada 3') ||
+    l.includes('pada 4') ||
+    l.includes('simha') ||
+    l.includes('purva phalguni') ||
+    l.includes('swati')
+  );
+}
+
 function cleanCareerOverviewText(rawText: string, isHindi = false): string {
-  if (!rawText) return isHindi
-    ? `आपकी जन्म कुंडली के अनुसार, आपका दशम भाव (कर्म क्षेत्र) और 1ला भाव (लग्न) आपकी व्यावसायिक यात्रा में उच्च निष्पादकता और निर्णय स्पष्टता का संकेत देते हैं। यह विश्लेषण आपकी ग्रह स्थिति के आधार पर करियर उन्नति और अनुकूल समय की स्पष्ट रूपरेखा प्रस्तुत करता है।`
-    : `Your birth chart indicates that your 10th house career focus and Lagna lord alignment create strong momentum for executive growth and decision clarity. Based on your planetary placements, your horoscope reveals high natural capacity for organizational ownership and strategic distinction.`;
+  const defaultOverviewEn = `Your birth chart indicates that your 10th house career focus and Lagna lord alignment create strong momentum for executive growth and decision clarity. Based on your planetary placements, your horoscope reveals high natural capacity for organizational ownership and strategic distinction.`;
+  const defaultOverviewHi = `आपकी जन्म कुंडली के अनुसार, आपका दशम भाव (कर्म क्षेत्र) और 1ला भाव (लग्न) आपकी व्यावसायिक यात्रा में उच्च निष्पादकता और निर्णय स्पष्टता का संकेत देते हैं। यह विश्लेषण आपकी ग्रह स्थिति के आधार पर करियर उन्नति और अनुकूल समय की स्पष्ट रूपरेखा प्रस्तुत करता है।`;
+
+  if (!rawText || isMetadataOrHeaderParagraph(rawText)) {
+    return isHindi ? defaultOverviewHi : defaultOverviewEn;
+  }
 
   let cleaned = rawText
+    .replace(/ASTROKUNDLI\s+AI\s*:\s*/gi, '')
+    .replace(/ASTROKUNDLI\s+AI/gi, '')
+    .replace(/System\s+Metadata[^\n]*/gi, '')
+    .replace(/Birth\s+Configuration[^\n]*/gi, '')
+    .replace(/Date\s+of\s+Analysis[^\n]*/gi, '')
+    .replace(/Birth\s+Coordinates[^\n]*/gi, '')
+    .replace(/Projections\s+commencing[^\n]*/gi, '')
+    .replace(/Career\s+Alignment[^\n]*/gi, '')
+    .replace(/Chandra\s+Career\s+Alignment[^\n]*/gi, '')
+    .replace(/Performance\s+Driver[^\n]*/gi, '')
+    .replace(/CAREER\s*&\s*WEALTH\s+BLUEPRINT/gi, '')
+    .replace(/CAREER\s+BLUEPRINT/gi, '')
+    .replace(/WEALTH\s+BLUEPRINT/gi, '')
+    .replace(/EXECUTIVE\s+BLUEPRINT/gi, '')
     .replace(/ASTROLOGICAL\s+CAREER\s*&\s*WEALTH\s+BLUEPRINT/gi, '')
+    .replace(/Prepared\s+for\s*:[^\n]*/gi, '')
+    .replace(/Birth\s+Details\s*:[^\n]*/gi, '')
+    .replace(/Analytical\s+Framework\s*:[^\n]*/gi, '')
+    .replace(/Vedic\s+Nirayana\s+System/gi, '')
     .replace(/Generated\s+by\s*:[^\n]*/gi, '')
     .replace(/Current\s+Date\s+of\s+Analysis\s*:[^\n]*/gi, '')
     .replace(/Client\s+Name\s*:[^\n]*/gi, '')
+    .replace(/Customer\s+Details\s*:[^\n]*/gi, '')
+    .replace(/Seeker\s+Details\s*:[^\n]*/gi, '')
+    .replace(/Full\s+Name\s*:[^\n]*/gi, '')
     .replace(/Date\s+of\s+Birth\s*:[^\n]*/gi, '')
     .replace(/Time\s+of\s+Birth\s*:[^\n]*/gi, '')
     .replace(/Place\s+of\s+Birth\s*:[^\n]*/gi, '')
     .replace(/Report\s+ID\s*:[^\n]*/gi, '')
     .replace(/Order\s+ID\s*:[^\n]*/gi, '')
-    .replace(/Customer\s+Details\s*:[^\n]*/gi, '')
+    .replace(/ग्राहक\s+विवरण\s*:[^\n]*/gi, '')
+    .replace(/जन्म\s+विवरण\s*:[^\n]*/gi, '')
+    .replace(/जातक\s+विवरण\s*:[^\n]*/gi, '')
+    .replace(/पूरा\s+नाम\s*:[^\n]*/gi, '')
+    .replace(/जन्म\s+तिथि\s*:[^\n]*/gi, '')
+    .replace(/जन्म\s+समय\s*:[^\n]*/gi, '')
+    .replace(/जन्म\s+स्थान\s*:[^\n]*/gi, '')
     .replace(/#+\s*/g, '')
+    .replace(/\|/g, ' ')
     .trim();
 
   const lines = cleaned.split('\n').filter(line => {
     const l = line.toLowerCase().trim();
-    return !l.startsWith('client name:') &&
-           !l.startsWith('date of birth:') &&
-           !l.startsWith('time of birth:') &&
-           !l.startsWith('place of birth:') &&
-           !l.startsWith('generated by:') &&
-           !l.startsWith('report id:') &&
-           !l.startsWith('order id:');
+    if (!l) return false;
+    return !l.startsWith('prepared for') &&
+           !l.startsWith('birth details') &&
+           !l.startsWith('analytical framework') &&
+           !l.startsWith('client name') &&
+           !l.startsWith('customer details') &&
+           !l.startsWith('full name') &&
+           !l.startsWith('seeker name') &&
+           !l.startsWith('date of birth') &&
+           !l.startsWith('time of birth') &&
+           !l.startsWith('place of birth') &&
+           !l.startsWith('generated by') &&
+           !l.startsWith('report id') &&
+           !l.startsWith('order id') &&
+           !l.startsWith('system metadata') &&
+           !l.startsWith('birth configuration') &&
+           !l.startsWith('date of analysis') &&
+           !l.startsWith('birth coordinates') &&
+           !l.startsWith('career alignment') &&
+           !l.startsWith('chandra career') &&
+           !l.startsWith('grahak') &&
+           !l.startsWith('janma') &&
+           !l.startsWith('jaatak') &&
+           !l.includes('nirayana system');
   });
 
   cleaned = lines.join(' ').replace(/\s+/g, ' ').trim();
 
-  if (cleaned.length < 30) {
-    return isHindi
-      ? `आपकी जन्म कुंडली के अनुसार, आपका दशम भाव (कर्म क्षेत्र) और 1ला भाव (लग्न) आपकी व्यावसायिक यात्रा में उच्च निष्पादकता और निर्णय स्पष्टता का संकेत देते हैं। यह विश्लेषण आपकी ग्रह स्थिति के आधार पर करियर उन्नति और अनुकूल समय की स्पष्ट रूपरेखा प्रस्तुत करता है।`
-      : `Your birth chart indicates that your 10th house career focus and Lagna lord alignment create strong momentum for executive growth and decision clarity. Based on your planetary placements, your horoscope reveals high natural capacity for organizational ownership and strategic distinction.`;
+  if (cleaned.length < 40 || isMetadataOrHeaderParagraph(cleaned)) {
+    return isHindi ? defaultOverviewHi : defaultOverviewEn;
   }
 
   return cleaned;
@@ -520,15 +634,16 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
 
   const css = generateDesignSystemCss();
   const paragraphs = extractParagraphs(reportText, 8);
-  const overviewText = cleanCareerOverviewText(paragraphs[0] || '', isHindi);
+  const validOverviewPara = paragraphs.find(p => !isMetadataOrHeaderParagraph(p)) || '';
+  const overviewText = cleanCareerOverviewText(validOverviewPara, isHindi);
 
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
   const customerDetailsHtml = `
     <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase;">
-        ${isHindi ? 'ग्राहक विवरण' : 'Customer Details'}
+      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Customer Details'}
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
         <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${seekerName}</div>
@@ -544,7 +659,9 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   const coverHtml = renderCoverPageContainer(
     reportTitle,
     isHindi ? 'व्यक्तिगत रणनीतिक करियर और विकास विश्लेषण' : 'Personalized Career & Professional Growth Analysis',
-    customerDetailsHtml
+    customerDetailsHtml,
+    isHindi ? 'करियर एवं धन रिपोर्ट' : 'PERSONALIZED CAREER REPORT',
+    isHindi ? 'करियर एवं व्यावसायिक विकास विश्लेषण' : 'Personalized Career & Professional Growth Analysis'
   );
 
   // ---------------------------------------------------------
@@ -555,8 +672,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
 
   const trustBoxHtml = `
     <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #78350F; margin-bottom: 4px;">
-        ${isHindi ? 'यह सिफारिशें क्यों?' : 'Why These Recommendations?'}
+      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('verified', 18, '#78350F')} ${isHindi ? 'यह सिफारिशें क्यों?' : 'Why These Recommendations?'}
       </div>
       <div style="font-size: 13px; color: #451A03; line-height: 1.45; margin-bottom: 6px;">
         ${isHindi ? 'आपकी व्यक्तिगत सलाह आपके जन्म विवरण से सीधे गणना की गई है:' : 'Your guidance is calculated directly from your horoscope based on:'}
@@ -598,23 +715,23 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     title: isHindi ? 'करियर स्नैपशॉट' : 'Career Snapshot',
     subtitle: isHindi ? `${profile.growthPotential}% करियर त्वरण क्षमता` : `${profile.growthPotential}% Career Acceleration Score`,
     content: `
-      <div style="line-height: 1.45; color: #1E293B; margin-bottom: 12px; font-size: 13px;">
+      ${careerScoreThreePart}
+      <div style="line-height: 1.45; color: #1E293B; margin-top: 10px; margin-bottom: 12px; font-size: 13px;">
         ${overviewText}
       </div>
-      ${careerScoreThreePart}
       ${northIndianKundliHtml}
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; margin-bottom: 12px;">
         <div style="background: #ECFDF5; border: 1px solid #A7F3D0; padding: 10px 12px; border-radius: 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 15px; color: #065F46; margin-bottom: 6px; font-weight: 600;">
-            ${isHindi ? 'मुख्य क्षमताएं' : 'Core Strengths'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 15px; color: #065F46; margin-bottom: 6px; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+            ${getReportSvgIcon('sparkle', 16, '#065F46')} ${isHindi ? 'मुख्य क्षमताएं' : 'Core Strengths'}
           </h4>
           <ul style="padding-left: 18px; font-size: 13px; color: #047857; line-height: 1.45; margin: 0;">
             ${profile.strengths.map(s => `<li style="margin-bottom: 3px;">${s}</li>`).join('')}
           </ul>
         </div>
         <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 10px 12px; border-radius: 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 15px; color: #92400E; margin-bottom: 6px; font-weight: 600;">
-            ${isHindi ? 'विकास क्षेत्र' : 'Key Growth Areas'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 15px; color: #92400E; margin-bottom: 6px; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+            ${getReportSvgIcon('target', 16, '#92400E')} ${isHindi ? 'विकास क्षेत्र' : 'Key Growth Areas'}
           </h4>
           <ul style="padding-left: 18px; font-size: 13px; color: #B45309; line-height: 1.45; margin: 0;">
             ${profile.challenges.map(c => `<li style="margin-bottom: 3px;">${c}</li>`).join('')}
@@ -643,13 +760,65 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   const idealCareerPathHtml = renderIdealCareerPathCard(idealCareerPathData, isHindi);
 
   // ---------------------------------------------------------
-  // Page 4: Key Planetary Influences & Capabilities
+  // Page 4: Career Opportunities & Strategic Roadmap (Moved from Page 6)
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. ग्रह प्रभाव एवं क्षमताएं' : '3. Key Planetary Influences & Capabilities', orderId);
+  const page4Header = renderPageHeader(isHindi ? '3. अवसर एवं रणनीतिक रोडमैप' : '3. Career Opportunities & Strategic Roadmap', orderId);
   const page4Footer = renderPageFooter(reportTitle, 4, 8);
 
+  const sectorTableHtml = `
+    <div style="margin-bottom: 10px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('briefcase', 16, '#78350F')} ${isHindi ? 'क्षेत्र अनुकूलता' : 'Sector Compatibility'}
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+        <thead>
+          <tr style="background: #FFFDF5; text-align: left; color: #78350F; font-family: 'Cinzel', serif;">
+            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'क्षेत्र' : 'Sector'}</th>
+            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'स्कोर' : 'Fit Rating'}</th>
+            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'दृष्टिकोण' : 'Strategic Outlook'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B; display: flex; align-items: center; gap: 5px;">${getReportSvgIcon('work', 13, '#047857')} ${isHindi ? 'संस्थागत, एंटरप्राइज एवं तकनीक' : 'Enterprise, Tech & Structured Work'}</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #047857;">${profile.corporateFit}% (Optimal Fit)</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'संरचित संगठनों, तकनीक और प्रबंधन में उच्च सफलता।' : 'Strong alignment with structured organization, tech execution, and management.'}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B; display: flex; align-items: center; gap: 5px;">${getReportSvgIcon('rocket', 13, '#B45309')} ${isHindi ? 'व्यवसाय, उद्यमिता एवं स्वतंत्र कार्य' : 'Entrepreneurship & Independent Practice'}</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #B45309;">${profile.entrepreneurshipFit}% (High Potential)</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'उच्च पहल, बाजार चपलता, स्वतंत्र प्रदर्शन और सलाहकारी क्षमता।' : 'High initiative, market agility, independent performance, and strategic advisory capability.'}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B; display: flex; align-items: center; gap: 5px;">${getReportSvgIcon('shield', 13, '#1D4ED8')} ${isHindi ? 'सार्वजनिक क्षेत्र, शासन एवं संस्थागत भूमिकाएं' : 'Public Sector & Institutional Roles'}</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #1D4ED8;">${profile.governmentFit}% (Favorable)</td>
+            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'संस्थागत नीति निर्माण, सार्वजनिक नेतृत्व और प्रशासनिक अधिकार का समर्थन।' : 'Supported by institutional policy planning, public leadership, and administrative authority.'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  const dashaTimelineHtml = renderDashaTimelineSpectrum(profile.dashaPeriods, isHindi);
+
+  const page4Content = renderCard({
+    title: isHindi ? 'अवसर और रणनीतिक रोडमैप' : 'Career Opportunities & Strategic Roadmap',
+    subtitle: isHindi ? 'उद्योग अनुकूलता और समय चक्र' : 'Sector Alignment & Multi-Year Growth Phases',
+    content: `
+      ${sectorTableHtml}
+      ${dashaTimelineHtml}
+      ${renderYearlyForecastHeatmap(profile.monthlyHeatmap, isHindi)}
+    `
+  });
+
+  // ---------------------------------------------------------
+  // Page 5: Key Planetary Influences & Capabilities (Moved from Page 4)
+  // ---------------------------------------------------------
+  const page5Header = renderPageHeader(isHindi ? '4. ग्रह प्रभाव एवं क्षमताएं' : '4. Key Planetary Influences & Capabilities', orderId);
+  const page5Footer = renderPageFooter(reportTitle, 5, 8);
+
   const sunCard = renderPlanetaryCard({
-    planetIcon: '☀',
+    planetIcon: '',
     planetName: isHindi ? 'सूर्य (आदित्य)' : 'Sun (Aditya)',
     influence: isHindi ? 'नेतृत्व अधिकार एवं सार्वजनिक सम्मान' : 'Executive Authority & Public Standing',
     strengthPct: profile.sunStrengthPct,
@@ -666,7 +835,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   });
 
   const mercuryCard = renderPlanetaryCard({
-    planetIcon: '☿',
+    planetIcon: '',
     planetName: isHindi ? 'बुध (बुधदेव)' : 'Mercury (Budha)',
     influence: isHindi ? 'रणनीतिक विश्लेषण, संचार एवं कौशल' : 'Strategic Analysis & Tactical Communication',
     strengthPct: profile.mercuryStrengthPct,
@@ -683,7 +852,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   });
 
   const marsCard = renderPlanetaryCard({
-    planetIcon: '♂',
+    planetIcon: '',
     planetName: isHindi ? 'मंगल (अंगारक)' : 'Mars (Mangal)',
     influence: isHindi ? 'निष्पादन गतिशीलता एवं प्रतिस्पर्धात्मक ऊर्जा' : 'Execution Velocity & Operational Drive',
     strengthPct: profile.marsStrengthPct,
@@ -700,7 +869,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   });
 
   const jupiterCard = renderPlanetaryCard({
-    planetIcon: '♃',
+    planetIcon: '',
     planetName: isHindi ? 'गुरु (बृहस्पति)' : 'Jupiter (Guru)',
     influence: isHindi ? 'सलाहकारी दृष्टि एवं दीर्घकालिक विस्तार' : 'Advisory Vision & Institutional Growth',
     strengthPct: profile.jupiterStrengthPct,
@@ -716,8 +885,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     isHindi
   });
 
-  const page4Content = renderCard({
-    title: isHindi ? '⭐ मुख्य ग्रह कारक और क्षमताएं' : '⭐ Primary Planetary Drivers & Capability Analysis',
+  const page5Content = renderCard({
+    title: `${getReportSvgIcon('crown', 18, '#B45309')} ${isHindi ? 'मुख्य ग्रह कारक और क्षमताएं' : 'Primary Planetary Drivers & Capability Analysis'}`,
     content: `
       ${sunCard}
       ${mercuryCard}
@@ -727,10 +896,10 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   });
 
   // ---------------------------------------------------------
-  // Page 5: Professional Advancement & Financial Outlook
+  // Page 6: Professional Advancement & Financial Outlook (Moved from Page 5)
   // ---------------------------------------------------------
-  const page5Header = renderPageHeader(isHindi ? '4. व्यावसायिक विकास एवं वित्तीय दृष्टिकोण' : '4. Professional Advancement & Financial Outlook', orderId);
-  const page5Footer = renderPageFooter(reportTitle, 5, 8);
+  const page6Header = renderPageHeader(isHindi ? '5. व्यावसायिक विकास एवं वित्तीय दृष्टिकोण' : '5. Professional Advancement & Financial Outlook', orderId);
+  const page6Footer = renderPageFooter(reportTitle, 6, 8);
 
   const promotionScoreCard = renderThreePartScoreCard({
     title: isHindi ? 'व्यावसायिक वृद्धि एवं पदोन्नति तत्परता' : 'Professional Growth & Advancement Readiness Score',
@@ -746,7 +915,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       ? `अपनी उपलब्धियों को दर्ज करें और अपनी सर्वोत्तम विकास खिड़की (${profile.bestCareerWindow}) के दौरान पदोन्नति/अनुबंध वार्ता शुरू करें।`
       : `Document key achievements and initiate role or contract expansion discussions during your optimal window (${profile.bestCareerWindow}).`,
     isHindi,
-    variant: 'emerald'
+    variant: 'emerald',
+    iconName: 'crown'
   });
 
   const incomeScoreCard = renderThreePartScoreCard({
@@ -763,20 +933,21 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       ? `वित्तीय अनुशासन बनाए रखें और अपनी मुख्य वृद्धि खिड़की (${profile.bestCareerWindow}) के दौरान आरक्षित कोष का पुनर्निवेश करें।`
       : `Maintain a disciplined capital buffer and reinvest in growth assets during your optimal window (${profile.bestCareerWindow}).`,
     isHindi,
-    variant: 'amber'
+    variant: 'amber',
+    iconName: 'diamond'
   });
 
-  const financeBarHtml = renderFinancePotentialSVG(profile.financialInflowScore, profile.wealthExpansionScore, 30, isHindi);
+  const financeBarHtml = renderFinancePotentialSVG(profile.financialInflowScore, profile.wealthExpansionScore, profile.speculativeRiskScore, isHindi);
 
-  const page5Content = renderCard({
+  const page6Content = renderCard({
     title: isHindi ? 'व्यावसायिक वृद्धि और वित्तीय क्षमता' : 'Professional Advancement & Financial Outlook',
     subtitle: isHindi ? 'आय वृद्धि और वित्तीय संचय विश्लेषण' : 'Earning Dynamics & Financial Growth Analysis',
     content: `
       ${promotionScoreCard}
       <div style="background: #F0FDF4; border: 1.5px solid #86EFAC; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;" class="avoid-break">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #166534;">
-            ${isHindi ? 'सर्वोत्तम विकास खिड़की' : 'Optimal Growth & Peak Window'}
+          <span style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #166534; display: flex; align-items: center; gap: 6px;">
+            ${getReportSvgIcon('calendar', 16, '#166534')} ${isHindi ? 'सर्वोत्तम विकास खिड़की' : 'Optimal Growth & Peak Window'}
           </span>
           <span style="font-size: 12px; font-weight: 700; background: #166534; color: #FFFFFF; padding: 2px 10px; border-radius: 9999px;">
             ${profile.bestCareerWindow}
@@ -790,12 +961,6 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       ${financeBarHtml}
     `
   });
-
-  // ---------------------------------------------------------
-  // Page 6: Career Opportunities & Strategic Roadmap
-  // ---------------------------------------------------------
-  const page6Header = renderPageHeader(isHindi ? '5. अवसर एवं रणनीतिक रोडमैप' : '5. Career Opportunities & Strategic Roadmap', orderId);
-  const page6Footer = renderPageFooter(reportTitle, 6, 8);
 
   const decisionConfidenceScoreCard = renderThreePartScoreCard({
     title: isHindi ? 'निर्णय आत्मविश्वास सूचकांक' : 'Decision Confidence Score',
@@ -811,53 +976,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       ? `महत्वपूर्ण अनुबंधों पर हस्ताक्षर करने से पहले अपनी सर्वोत्तम खिड़की (${profile.bestCareerWindow}) में संरचित चेकलिस्ट से समीक्षा करें।`
       : `Utilize a structured evaluation checklist prior to finalizing major commitments during your peak window (${profile.bestCareerWindow}).`,
     isHindi,
-    variant: 'emerald'
-  });
-
-  const sectorTableHtml = `
-    <div style="margin-bottom: 10px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: #78350F; margin-bottom: 6px;">
-        ${isHindi ? 'क्षेत्र अनुकूलता' : 'Sector Compatibility'}
-      </div>
-      <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-        <thead>
-          <tr style="background: #FFFDF5; text-align: left; color: #78350F; font-family: 'Cinzel', serif;">
-            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'क्षेत्र' : 'Sector'}</th>
-            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'स्कोर' : 'Fit Rating'}</th>
-            <th style="padding: 5px 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600;">${isHindi ? 'दृष्टिकोण' : 'Strategic Outlook'}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B;">${isHindi ? 'संस्थागत, एंटरप्राइज एवं तकनीक' : 'Enterprise, Tech & Structured Work'}</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #047857;">${profile.corporateFit}% (Optimal Fit)</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'संरचित संगठनों, तकनीक और प्रबंधन में उच्च सफलता।' : 'Strong alignment with structured organization, tech execution, and management.'}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B;">${isHindi ? 'व्यवसाय, उद्यमिता एवं स्वतंत्र कार्य' : 'Entrepreneurship & Independent Practice'}</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #B45309;">${profile.entrepreneurshipFit}% (High Potential)</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'उच्च पहल, बाजार चपलता, स्वतंत्र प्रदर्शन और सलाहकारी क्षमता।' : 'High initiative, market agility, independent performance, and strategic advisory capability.'}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 500; color: #1E293B;">${isHindi ? 'सार्वजनिक क्षेत्र, शासन एवं संस्थागत भूमिकाएं' : 'Public Sector & Institutional Roles'}</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; font-weight: 600; color: #1D4ED8;">${profile.governmentFit}% (Favorable)</td>
-            <td style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #1E293B; line-height: 1.35; font-weight: 400;">${isHindi ? 'संस्थागत नीति निर्माण, सार्वजनिक नेतृत्व और प्रशासनिक अधिकार का समर्थन।' : 'Supported by institutional policy planning, public leadership, and administrative authority.'}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  `;
-
-  const dashaTimelineHtml = renderDashaTimelineSpectrum(profile.dashaPeriods, isHindi);
-
-  const page6Content = renderCard({
-    title: isHindi ? 'अवसर और रणनीतिक रोडमैप' : 'Career Opportunities & Strategic Roadmap',
-    subtitle: isHindi ? 'उद्योग अनुकूलता और समय चक्र' : 'Sector Alignment & Multi-Year Growth Phases',
-    content: `
-      ${sectorTableHtml}
-      ${dashaTimelineHtml}
-      ${renderYearlyForecastHeatmap(profile.monthlyHeatmap, isHindi)}
-    `
+    variant: 'emerald',
+    iconName: 'compass'
   });
 
   // ---------------------------------------------------------
@@ -869,8 +989,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   const remediesPageHtml = `
     <div style="background: #FFFFFF; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 10px 12px;" class="avoid-break">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #FEF3C7; padding-bottom: 5px; margin-bottom: 8px;">
-        <h3 style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #78350F; margin: 0;">
-          ${isHindi ? 'व्यक्तिगत संरेखण और उपाय' : 'Personal Alignment & Peak Performance Remedies'}
+        <h3 style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: #78350F; margin: 0; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('lotus', 18, '#78350F')} ${isHindi ? 'व्यक्तिगत संरेखण और उपाय' : 'Personal Alignment & Peak Performance Remedies'}
         </h3>
         <span style="font-size: 11.5px; font-weight: 700; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 9999px;">
           Optimal Remedies
@@ -879,8 +999,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
 
       <!-- Top 3 Priority Remedies -->
       <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;">
-        <h4 style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 600; color: #92400E; margin-bottom: 3px;">
-          ${isHindi ? 'शीर्ष 3 प्राथमिक उपाय' : 'Top 3 Priority Remedies'}
+        <h4 style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 600; color: #92400E; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('pin', 15, '#92400E')} ${isHindi ? 'शीर्ष 3 प्राथमिक उपाय' : 'Top 3 Priority Remedies'}
         </h4>
         <div style="font-size: 12px; color: #1E293B; line-height: 1.35;">
           <strong>1. Focus Alignment:</strong> ${isHindi ? `${profile.lagnaSignName} लग्न हेतु: महत्वपूर्ण बैठकों एवं निर्णयों से पूर्व सुबह ध्यान का अभ्यास करें।` : `For ${profile.lagnaSignName} Lagna: Practice 10 minutes of morning focus exercises before high-stakes discussions.`}<br/>
@@ -892,8 +1012,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- ONE Gemstone Recommendation -->
       <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 600; color: #166534; margin: 0;">
-            ${isHindi ? 'अनुशंसित रत्न' : 'Recommended Gemstone'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 600; color: #166534; margin: 0; display: flex; align-items: center; gap: 6px;">
+            ${getReportSvgIcon('diamond', 15, '#166534')} ${isHindi ? 'अनुशंसित रत्न' : 'Recommended Gemstone'}
           </h4>
           <span style="font-size: 11px; font-weight: 700; background: #166534; color: #FFFFFF; padding: 1px 6px; border-radius: 9999px;">
             95% Chart Alignment
@@ -912,8 +1032,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- Mantra & Lifestyle Grid -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
         <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 6px 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #1E40AF; margin-bottom: 3px;">
-            ${isHindi ? 'मंत्र साधना' : 'Sacred Mantra'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #1E40AF; margin-bottom: 3px; display: flex; align-items: center; gap: 5px;">
+            ${getReportSvgIcon('mantra', 14, '#1E40AF')} ${isHindi ? 'मंत्र साधना' : 'Sacred Mantra'}
           </h4>
           <div style="font-size: 12px; color: #1E3A8A; line-height: 1.35;">
             <strong>${isHindi ? 'दैनिक मंत्र:' : 'Daily Mantra:'}</strong> ${profile.luckyInfo.mantra}<br/>
@@ -922,8 +1042,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         </div>
 
         <div style="background: #FAF5FF; border: 1px solid #E9D5FF; border-radius: 8px; padding: 6px 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #6B21A8; margin-bottom: 3px;">
-            ${isHindi ? '3 जीवनशैली आदतें' : '3 Lifestyle Tips'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #6B21A8; margin-bottom: 3px; display: flex; align-items: center; gap: 5px;">
+            ${getReportSvgIcon('leaf', 14, '#6B21A8')} ${isHindi ? '3 जीवनशैली आदतें' : '3 Lifestyle Tips'}
           </h4>
           <ul style="padding-left: 14px; font-size: 12px; color: #581C87; margin: 0; line-height: 1.35;">
             ${profile.lifestyleTips.map(tip => `<li>${tip}</li>`).join('')}
@@ -934,8 +1054,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- Charity & Lucky Elements Grid -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
         <div style="background: #FFF7ED; border: 1px solid #FFEDD5; border-radius: 8px; padding: 6px 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #C2410C; margin-bottom: 3px;">
-            ${isHindi ? 'दान सिफारिश' : 'Charity Recommendation'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #C2410C; margin-bottom: 3px; display: flex; align-items: center; gap: 5px;">
+            ${getReportSvgIcon('puja', 14, '#C2410C')} ${isHindi ? 'दान सिफारिश' : 'Charity Recommendation'}
           </h4>
           <div style="font-size: 12px; color: #9A3412; line-height: 1.35;">
             ${profile.luckyInfo.charity}
@@ -943,8 +1063,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         </div>
 
         <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 6px 8px;">
-          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #92400E; margin-bottom: 3px;">
-            ${isHindi ? 'शुभ तत्व' : 'Lucky Focus Elements'}
+          <h4 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 600; color: #92400E; margin-bottom: 3px; display: flex; align-items: center; gap: 5px;">
+            ${getReportSvgIcon('compass', 14, '#92400E')} ${isHindi ? 'शुभ तत्व' : 'Lucky Focus Elements'}
           </h4>
           <div style="font-size: 12px; color: #78350F; line-height: 1.35;">
             <strong>${isHindi ? 'शुभ रंग:' : 'Lucky Colour:'}</strong> ${profile.luckyInfo.colour}<br/>
@@ -966,6 +1086,10 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   const closingHtml = `
     <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; height: 230mm; box-sizing: border-box; padding: 16px;" class="avoid-break">
       
+      <div style="margin-bottom: 10px;">
+        ${getReportSvgIcon('sparkle', 28, '#B45309')}
+      </div>
+
       <div style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 600; color: #78350F; margin-bottom: 6px;">
         Peace & Happiness,
       </div>
@@ -974,7 +1098,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         Team AstroKundli
       </div>
 
-      <div style="font-size: 20px; margin-bottom: 14px; color: #B45309;">❖</div>
+      <div style="width: 40px; height: 2px; background-color: #B45309; margin: 0 auto 14px; border-radius: 1px;"></div>
 
       <p style="font-size: 13px; color: #1E293B; max-width: 520px; line-height: 1.4; margin-bottom: 14px;">
         Thank you for trusting AstroKundliAI.
@@ -1030,21 +1154,21 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         ${page3Footer}
       </div>
 
-      <!-- Page 4: Key Planetary Influences -->
+      <!-- Page 4: Opportunities & Roadmap -->
       <div class="report-paper avoid-break">
         ${page4Header}
         ${page4Content}
         ${page4Footer}
       </div>
 
-      <!-- Page 5: Promotion & Financial Outlook -->
+      <!-- Page 5: Key Planetary Influences -->
       <div class="report-paper avoid-break">
         ${page5Header}
         ${page5Content}
         ${page5Footer}
       </div>
 
-      <!-- Page 6: Opportunities & Roadmap -->
+      <!-- Page 6: Promotion & Financial Outlook -->
       <div class="report-paper avoid-break">
         ${page6Header}
         ${page6Content}

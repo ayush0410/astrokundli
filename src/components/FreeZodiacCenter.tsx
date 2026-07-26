@@ -237,7 +237,7 @@ const tMap = {
 
 interface FreeZodiacCenterProps {
   lang: 'en' | 'hi';
-  onCtaSelect: () => void;
+  onCtaSelect: (planId?: string) => void;
   activeTab?: 'comp' | 'match';
   userLocation?: string;
 }
@@ -908,7 +908,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                             </p>
                           </div>
                           <button
-                            onClick={onCtaSelect}
+                            onClick={() => onCtaSelect('match')}
                             className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white font-bold uppercase tracking-widest text-xs px-5 py-3 rounded-xl hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-md shrink-0 cursor-pointer border border-amber-400/25"
                           >
                             {t.ctaBtnComp} <ArrowRight className="w-3.5 h-3.5" />
@@ -1239,7 +1239,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                         </div>
                         
                         <button
-                          onClick={onCtaSelect}
+                          onClick={() => onCtaSelect('match')}
                           className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white font-extrabold uppercase tracking-widest text-xs py-3.5 px-5 rounded-xl hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-md cursor-pointer border border-amber-400/20"
                         >
                           {t.ctaBtnMatch} <ArrowRight className="w-3.5 h-3.5" />

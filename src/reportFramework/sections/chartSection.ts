@@ -1,4 +1,5 @@
 import { ReportTheme } from '../types/report';
+import { getReportSvgIcon } from '../designSystem/svgComponents';
 
 export function renderChartSection(
   title: string,
@@ -46,8 +47,8 @@ export function renderChartSection(
 
   return `
     <div class="section-card avoid-break">
-      <div class="section-title">
-        <span>☸️</span>
+      <div class="section-title" style="display: flex; align-items: center; gap: 8px;">
+        ${getReportSvgIcon('chart', 20, primaryColor)}
         <span>${title || (isHindi ? 'वैदिक लग्न चक्र' : 'Vedic Lagna & Divisional Charts')}</span>
       </div>
       <div style="margin-top: 12px;">

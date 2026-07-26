@@ -5,6 +5,7 @@
  */
 
 import { DESIGN_TOKENS } from './designSystem/tokens';
+import { getReportSvgIcon } from './designSystem/svgComponents';
 
 export interface VizBaseOptions {
   width?: number;
@@ -36,7 +37,7 @@ export function renderCareerTrajectorySVG({
 
   return `
     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 12px; margin: 12px 0;" class="avoid-break">
-      <svg width="${width}" height="${height}" viewBox="0 0 340 150" style="display: block; overflow: visible;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 340 150" style="display: block; overflow: visible;">
         <!-- Arc Background -->
         <path d="M 35 125 A 135 135 0 0 1 305 125" fill="none" stroke="${DESIGN_TOKENS.colors.slate[200]}" stroke-width="16" stroke-linecap="round"/>
         <!-- Active Progress Arc -->
@@ -223,16 +224,18 @@ export function renderYearlyForecastHeatmap(items: MonthHeatmapItem[], isHindi =
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
         <!-- Top 3 Best Months -->
         <div style="background: #F0FDF4; border: 1px solid #A7F3D0; border-left: 3.5px solid #059669; border-radius: 6px; padding: 6px 8px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 3px;">
-            🚀 ${isHindi ? 'सर्वश्रेष्ठ अवसर वाले महीने' : 'Best Months'}
+          <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('sparkle', 14, '#059669')}
+            <span>${isHindi ? 'सर्वश्रेष्ठ अवसर वाले महीने' : 'Best Months'}</span>
           </div>
           ${bestHtml || `<div style="font-size: 11px; color: #065F46;">${isHindi ? 'उच्चतम स्कोर वाले महीनों में प्रमुख करियर कदम उठाएं।' : 'Focus key career initiatives during peak scoring months.'}</div>`}
         </div>
 
         <!-- Caution Months -->
         <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-left: 3.5px solid #D97706; border-radius: 6px; padding: 6px 8px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 3px;">
-            ⚠ ${isHindi ? 'अतिरिक्त योजना की आवश्यकता वाले महीने' : 'Months Requiring Extra Planning'}
+          <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('warning', 14, '#D97706')}
+            <span>${isHindi ? 'अतिरिक्त योजना की आवश्यकता वाले महीने' : 'Months Requiring Extra Planning'}</span>
           </div>
           ${cautionHtml || `<div style="font-size: 11px; color: #92400E;">${isHindi ? 'इन महीनों में जोखिम कम करें और समीक्षा पर जोर दें।' : 'Emphasize planning, learning & risk mitigation.'}</div>`}
         </div>
@@ -287,7 +290,7 @@ export function renderHealthDoshaTriangleSVG(vata = 35, pitta = 45, kapha = 20, 
   return `
     <div style="display: flex; flex-direction: column; align-items: center; margin: 10px 0;" class="avoid-break">
       <div style="font-family: 'Cinzel', serif; font-size: 9pt; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]}; margin-bottom: 6px;">
-        🧘 ${isHindi ? 'त्रिदोष शारीरिक संतुलन' : 'Ayurvedic Tridosha Constitutional Balance'}
+        ${isHindi ? 'त्रिदोष शारीरिक संतुलन' : 'Ayurvedic Tridosha Constitutional Balance'}
       </div>
       <div style="display: flex; gap: 12px; font-size: 8pt; font-weight: 700;">
         <span style="background: #E0E7FF; color: #3730A3; padding: 4px 10px; border-radius: 6px;">Vata (Air): ${vata}%</span>
@@ -327,7 +330,7 @@ export function renderPlanetaryStrengthSpectrum(planets: PlanetShadbala[], isHin
   return `
     <div style="background:#FFFFFF; border:1px solid ${DESIGN_TOKENS.colors.amber[200]}; border-radius:10px; padding:12px; margin:10px 0;" class="avoid-break">
       <div style="font-family:'Cinzel', serif; font-size:9pt; font-weight:700; color:${DESIGN_TOKENS.colors.amber[900]}; margin-bottom:8px;">
-        🪐 ${isHindi ? 'षड्बल ग्रह बल तालिका' : 'Shadbala Planetary Strength Spectrum'}
+        ${isHindi ? 'षड्बल ग्रह बल तालिका' : 'Shadbala Planetary Strength Spectrum'}
       </div>
       ${bars}
     </div>
@@ -553,50 +556,63 @@ export function renderNorthIndianKundliSVG(
   const getSignNum = (h: number) => ((lagnaSignIdx + h - 1) % 12) + 1;
   const getSignName = (h: number) => signs[(lagnaSignIdx + h - 1) % 12];
 
+  // Exact geometric centers for houses in 280x280 viewBox
   const houseCoords: Record<number, { x: number; y: number }> = {
-    1: { x: 120, y: 55 },
-    2: { x: 60, y: 30 },
-    3: { x: 30, y: 65 },
-    4: { x: 55, y: 120 },
-    5: { x: 30, y: 175 },
-    6: { x: 60, y: 210 },
-    7: { x: 120, y: 185 },
-    8: { x: 180, y: 210 },
-    9: { x: 210, y: 175 },
-    10: { x: 185, y: 120 },
-    11: { x: 210, y: 65 },
-    12: { x: 180, y: 30 }
+    1: { x: 140, y: 75 },
+    2: { x: 75, y: 32 },
+    3: { x: 32, y: 75 },
+    4: { x: 75, y: 140 },
+    5: { x: 32, y: 205 },
+    6: { x: 75, y: 248 },
+    7: { x: 140, y: 205 },
+    8: { x: 205, y: 248 },
+    9: { x: 248, y: 205 },
+    10: { x: 205, y: 140 },
+    11: { x: 248, y: 75 },
+    12: { x: 205, y: 32 }
   };
 
   let houseTexts = '';
   for (let h = 1; h <= 12; h++) {
     const { x, y } = houseCoords[h];
     const signNum = getSignNum(h);
-    const planets = (housePlanets[h] || []).join(', ');
+    const planetsList = housePlanets[h] || [];
+    const planets = planetsList.join(' ');
+
+    const signY = planets ? y - 7 : y + 4;
+    const planetsY = y + 9;
+    const planetFontSize = planetsList.length > 2 ? '9.5' : '11';
+
     houseTexts += `
-      <g transform="translate(${x}, ${y})">
-        <text x="0" y="-8" text-anchor="middle" font-family="'Cinzel', serif" font-size="7pt" font-weight="700" fill="#B45309">${signNum}</text>
-        <text x="0" y="6" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-size="7.5pt" font-weight="600" fill="#1E293B">${planets || '-'}</text>
+      <g>
+        <!-- House ${h} Zodiac Sign Number -->
+        <text x="${x}" y="${signY}" text-anchor="middle" dominant-baseline="central" font-family="Cinzel, Georgia, serif" font-size="12" font-weight="700" fill="#B45309">${signNum}</text>
+        ${planets ? `<text x="${x}" y="${planetsY}" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, sans-serif" font-size="${planetFontSize}" font-weight="800" fill="#1E293B">${planets}</text>` : ''}
       </g>
     `;
   }
 
   return `
-    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 6px 0;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 8pt; font-weight: 700; color: #78350F; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">
-        ${isHindi ? 'जन्म कुण्डली (लग्न चक्र)' : 'NORTH INDIAN BIRTH CHART (LAGNA KUNDLI)'}
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 8px 0;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #78350F; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em; text-align: center;">
+        ${isHindi ? 'जन्म कुण्डली (लग्न चक्र)' : 'Birth Chart (Lagna Kundli)'}
       </div>
-      <div style="width: 180px; height: 180px; position: relative; background: #FFFDF5; border: 1.5px solid #B45309; border-radius: 4px; box-shadow: 0 2px 6px rgba(180, 83, 9, 0.06);">
-        <svg viewBox="0 0 240 240" style="width: 100%; height: 100%;">
-          <rect x="0" y="0" width="240" height="240" fill="none" stroke="#B45309" stroke-width="2"/>
-          <line x1="0" y1="0" x2="240" y2="240" stroke="#FDE68A" stroke-width="1.5"/>
-          <line x1="240" y1="0" x2="0" y2="240" stroke="#FDE68A" stroke-width="1.5"/>
-          <polygon points="120,0 240,120 120,240 0,120" fill="none" stroke="#B45309" stroke-width="1.5"/>
+      <div style="width: 240px; max-width: 100%; background: #FFFDF5; border: 2px solid #B45309; border-radius: 8px; box-shadow: 0 4px 12px rgba(180, 83, 9, 0.08); padding: 4px; box-sizing: border-box;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="280" height="280" viewBox="0 0 280 280" style="display: block; width: 100%; height: auto; max-width: 100%;">
+          <!-- Outer Boundary -->
+          <rect x="10" y="10" width="260" height="260" fill="none" stroke="#B45309" stroke-width="2.5"/>
+          <!-- Diagonal Inner Crosses -->
+          <line x1="10" y1="10" x2="270" y2="270" stroke="#FDE68A" stroke-width="1.8"/>
+          <line x1="270" y1="10" x2="10" y2="270" stroke="#FDE68A" stroke-width="1.8"/>
+          <!-- Kendra Diamond (Houses 1, 4, 7, 10) -->
+          <polygon points="140,10 270,140 140,270 10,140" fill="#FEF3C7" fill-opacity="0.25" stroke="#B45309" stroke-width="2"/>
+          <!-- House 1 (Lagna) Highlight -->
+          <polygon points="140,10 205,75 140,140 75,75" fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="1.2"/>
           ${houseTexts}
         </svg>
       </div>
-      <div style="font-size: 7pt; color: #64748B; margin-top: 3px; text-align: center;">
-        ${isHindi ? 'संख्याएँ राशियों को दर्शाती हैं • भाव 10 (कर्म क्षेत्र)' : 'Numbers represent Zodiac Signs • House 10 governs Career & Profession'}
+      <div style="font-size: 10px; font-weight: 600; color: #64748B; margin-top: 5px; text-align: center;">
+        ${isHindi ? 'संख्याएँ राशियों को दर्शाती हैं • भाव 1 (लग्न)' : 'Numbers represent Zodiac Signs • House 1 is Lagna (Ascendant)'}
       </div>
     </div>
   `;
@@ -612,7 +628,8 @@ export function renderThreePartScoreCard({
   whatThisMeans,
   nextBestStep,
   isHindi = false,
-  variant = 'amber'
+  variant = 'amber',
+  iconName
 }: {
   title: string;
   score: number;
@@ -623,6 +640,7 @@ export function renderThreePartScoreCard({
   nextBestStep: string;
   isHindi?: boolean;
   variant?: 'amber' | 'emerald' | 'indigo' | 'saffron';
+  iconName?: string;
 }): string {
   const bgStyles = {
     amber: 'background: #FFFDF5; border: 1.5px solid #FDE68A;',
@@ -638,13 +656,22 @@ export function renderThreePartScoreCard({
     saffron: '#C2410C'
   };
 
+  const defaultIcons = {
+    amber: 'rocket',
+    emerald: 'crown',
+    indigo: 'compass',
+    saffron: 'diamond'
+  };
+
   const color = titleColors[variant];
+  const activeIcon = iconName || defaultIcons[variant];
+  const iconSvg = getReportSvgIcon(activeIcon, 17, color);
 
   return `
     <div style="${bgStyles[variant]} border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;" class="avoid-break">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-        <span style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: ${color};">
-          ${title}
+        <span style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: ${color}; display: flex; align-items: center; gap: 6px;">
+          ${iconSvg} ${title}
         </span>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 700; color: ${color};">
@@ -680,7 +707,7 @@ export function renderPlanetaryCard({
   recommendation,
   isHindi = false
 }: {
-  planetIcon: string;
+  planetIcon?: string;
   planetName: string;
   influence: string;
   strengthPct: number;
@@ -689,11 +716,14 @@ export function renderPlanetaryCard({
   recommendation: string;
   isHindi?: boolean;
 }): string {
+  const cleanName = planetName.split(' ')[0];
+  const iconSvg = planetIcon || getReportSvgIcon(cleanName, 18, '#78350F');
+
   return `
     <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;" class="avoid-break">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px; margin-bottom: 6px;">
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${planetIcon}</span>
+          <span style="display: inline-flex; align-items: center;">${iconSvg}</span>
           <span style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: #78350F;">${planetName}</span>
           <span style="font-size: 11.5px; color: #475569; font-weight: 500;">• ${influence}</span>
         </div>
@@ -855,20 +885,34 @@ export function renderIdealCareerPathCard(
   data: IdealCareerPathResult,
   isHindi: boolean = false
 ): string {
+  const getItemIcon = (id: string) => {
+    switch (id) {
+      case 'corporate': return getReportSvgIcon('work', 13, '#0284C7');
+      case 'business': return getReportSvgIcon('rocket', 13, '#D97706');
+      case 'consulting': return getReportSvgIcon('lightbulb', 13, '#059669');
+      case 'government': return getReportSvgIcon('shield', 13, '#1E40AF');
+      case 'familyBusiness': return getReportSvgIcon('diamond', 13, '#0D9488');
+      case 'international': return getReportSvgIcon('globe', 13, '#2563EB');
+      case 'creativeMedia': return getReportSvgIcon('sparkle', 13, '#D946EF');
+      case 'researchAcademia': return getReportSvgIcon('star', 13, '#6366F1');
+      default: return getReportSvgIcon('briefcase', 13, '#B45309');
+    }
+  };
+
   return `
     <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;" class="avoid-break">
       <!-- Section Title -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #FEF3C7; padding-bottom: 8px;">
         <div>
-          <h3 style="font-family: 'Cinzel', serif; font-size: 16px; font-weight: 700; color: #78350F; margin: 0;">
-            ${isHindi ? 'आपकी आदर्श करियर दिशा' : 'Your Ideal Career Path'}
+          <h3 style="font-family: 'Cinzel', serif; font-size: 16px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 6px;">
+            ${getReportSvgIcon('direction', 18, '#78350F')} ${isHindi ? 'आपकी आदर्श करियर दिशा' : 'Your Ideal Career Path'}
           </h3>
           <p style="font-size: 11.5px; color: #92400E; margin: 2px 0 0 0; font-weight: 400;">
             ${isHindi ? 'आपकी जन्म कुंडली के अनुसार करियर मार्गों की अनुकूलता दर' : 'Astrology-driven career path suitability & long-term orientation'}
           </p>
         </div>
-        <span style="font-size: 10.5px; font-weight: 600; background: #FEF3C7; color: #92400E; padding: 3px 10px; border-radius: 9999px; border: 1px solid #FDE68A;">
-          ${isHindi ? '100% ज्योतिष-संचालित' : 'Deterministic Astro Score'}
+        <span style="font-size: 10.5px; font-weight: 600; background: #FEF3C7; color: #92400E; padding: 3px 10px; border-radius: 9999px; border: 1px solid #FDE68A; display: flex; align-items: center; gap: 4px;">
+          ${getReportSvgIcon('verified', 12, '#92400E')} ${isHindi ? '100% ज्योतिष-संचालित' : 'Deterministic Astro Score'}
         </span>
       </div>
 
@@ -877,7 +921,7 @@ export function renderIdealCareerPathCard(
         ${data.scores.map(item => `
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; font-size: 12px;">
-              <span style="font-weight: 500; color: #1E293B;">${item.title}</span>
+              <span style="font-weight: 500; color: #1E293B; display: flex; align-items: center; gap: 4px;">${getItemIcon(item.id)} ${item.title}</span>
               <span style="font-weight: 700; color: ${item.color}; font-family: 'Cinzel', serif;">${item.score}%</span>
             </div>
             <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 9999px; overflow: hidden;">
@@ -891,11 +935,11 @@ export function renderIdealCareerPathCard(
       <div style="background: #ECFDF5; border: 1.5px solid #A7F3D0; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <div>
-            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #047857; letter-spacing: 0.5px; display: block;">
-              ${isHindi ? 'प्राथमिक करियर सिफारिश' : 'Primary Career Recommendation'}
+            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #047857; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
+              ${getReportSvgIcon('sparkle', 12, '#047857')} ${isHindi ? 'प्राथमिक करियर सिफारिश' : 'Primary Career Recommendation'}
             </span>
-            <h4 style="font-family: 'Cinzel', serif; font-size: 16px; font-weight: 700; color: #065F46; margin: 2px 0 0 0;">
-              ${data.primary.title}
+            <h4 style="font-family: 'Cinzel', serif; font-size: 16px; font-weight: 700; color: #065F46; margin: 2px 0 0 0; display: flex; align-items: center; gap: 6px;">
+              ${getReportSvgIcon('briefcase', 18, '#065F46')} ${data.primary.title}
             </h4>
           </div>
           <div style="text-align: right; background: #FFFFFF; border: 1px solid #A7F3D0; border-radius: 8px; padding: 4px 10px;">
@@ -911,8 +955,8 @@ export function renderIdealCareerPathCard(
       <!-- Secondary Recommendation Box -->
       <div style="background: #FEF3C7; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-          <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #B45309; letter-spacing: 0.5px;">
-            ${isHindi ? 'द्वितीयक अनुकूल मार्ग' : 'Also Well Suited For'}
+          <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #B45309; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('lightning', 12, '#B45309')} ${isHindi ? 'द्वितीयक अनुकूल मार्ग' : 'Also Well Suited For'}
           </span>
           <span style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E;">
             ${data.secondary.title} (${data.secondary.score}%)
@@ -926,8 +970,8 @@ export function renderIdealCareerPathCard(
       <!-- Less Suitable Paths (if any) -->
       ${data.lessSuitable ? `
         <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px;">
-          <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748B; margin-bottom: 3px;">
-            ${data.lessSuitable.title}
+          <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748B; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('target', 12, '#64748B')} ${data.lessSuitable.title}
           </div>
           <div style="font-size: 11px; color: #334155; line-height: 1.4; font-weight: 400;">
             ${data.lessSuitable.items.map(i => `<strong style="font-weight: 600;">${i.title} (${i.score}%)</strong>`).join(', ')} — ${data.lessSuitable.note}
@@ -939,8 +983,8 @@ export function renderIdealCareerPathCard(
       ${data.transitionGuidance && data.transitionGuidance.show ? `
         <div style="background: #EFF6FF; border: 1.5px solid #BFDBFE; border-radius: 10px; padding: 10px 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #1D4ED8; letter-spacing: 0.5px;">
-              ${isHindi ? 'अनुशंसित परिवर्तन समय' : 'Recommended Transition Window'}
+            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #1D4ED8; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
+              ${getReportSvgIcon('calendar', 13, '#1D4ED8')} ${isHindi ? 'अनुशंसित परिवर्तन समय' : 'Recommended Transition Window'}
             </span>
             <span style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E40AF; background: #FFFFFF; padding: 2px 8px; border-radius: 9999px; border: 1px solid #BFDBFE;">
               ${data.transitionGuidance.windowLabel}

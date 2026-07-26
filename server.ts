@@ -17,6 +17,7 @@ import firebaseConfig from './firebase-applet-config.json';
 
 import nodemailer from "nodemailer";
 import { generateCompleteCareerReportHTML } from "./src/reportFramework/generators/generateCareerReport";
+import { generateCompleteBasicReportHTML } from "./src/reportFramework/generators/generateBasicReport";
 
 // Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
 const firebaseApp = initializeApp(firebaseConfig);
@@ -1061,6 +1062,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     const planLower = (data.plan || "").toLowerCase();
     const typeLower = (data.type || "").toLowerCase();
     const isCareerReport = planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity');
+    const isBasicReport = planLower.includes('basic') || planLower.includes('discover') || planLower.includes('free') || typeLower.includes('basic') || typeLower.includes('discover') || data.planId === 'basic' || planLower === 'basic kundli';
 
     if (isCareerReport) {
       const careerHtml = generateCompleteCareerReportHTML({
@@ -1078,6 +1080,31 @@ Keep the tone warm, positive, respectful, and helpful.`
       const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
       const page = await browser.newPage();
       await page.setContent(careerHtml, { waitUntil: 'networkidle0' });
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
+      });
+      await browser.close();
+      return Buffer.from(pdfBuffer).toString('base64');
+    }
+
+    if (isBasicReport) {
+      const basicHtml = generateCompleteBasicReportHTML({
+        seekerName: data.name || data.seekerName || 'Seeker',
+        dob: data.dob || 'Not Provided',
+        tob: data.tob || 'Not Provided',
+        pob: data.birthPlace || data.pob || 'Not Provided',
+        orderId: data.orderId || ('AK-FREE-' + Math.floor(1000 + Math.random() * 9000)),
+        isHindi: isHindi || data.lang === 'hi',
+        reportText: reportText,
+        astroData: data.astroData
+      });
+
+      const puppeteer = (await import('puppeteer')).default;
+      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+      const page = await browser.newPage();
+      await page.setContent(basicHtml, { waitUntil: 'networkidle0' });
       const pdfBuffer = await page.pdf({
         format: 'A4',
         printBackground: true,
@@ -1854,6 +1881,7 @@ Keep the tone warm, positive, respectful, and helpful.`
       const aiNoHumanAstrologerClaimInstruction = `
 CRITICAL FORMATTING INSTRUCTIONS:
 - You must write the report as an objective, calculated AI analysis (AstroKundli AI).
+- DO NOT output any cover page headers, report titles, client names, birth details, or metadata headers at the beginning of the text (e.g. DO NOT write "ASTROKUNDLI AI:", "Prepared for:", "Birth Details:", "Analytical Framework:"). The cover page and customer details are rendered automatically by our PDF engine. Begin immediately with the core astrological analysis paragraphs.
 - DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
 - At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
 \n\n`;
@@ -2009,7 +2037,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
         rawPhone = cleanCC + rawPhone;
       }
 
-      const defaultMsg = `Pranam ${data.name}! 🙏\n\nYour AstroKundli Vedic Report (Order ID: ${orderId}) is ready!\n${customMessage ? `\nNote from Admin: "${customMessage}"\n` : ''}\nView or track your report: https://astrokundliai.com/?orderId=${orderId}\n\n⭐ Leave a review: https://astrokundliai.com/?review=true&orderId=${orderId}\n\nThank you for choosing AstroKundli AI! ✨`;
+      const defaultMsg = `Pranam ${data.name}! 🙏\n\nYour AstroKundli Vedic Report (Order ID: ${orderId}) is ready!\n${customMessage ? `\nNote from Admin: "${customMessage}"\n` : ''}\nView or track your report: https://astrokundliai.com/?orderId=${orderId}\n\n⭐ Leave a review: https://astrokundliai.com/?review=true&orderId=${orderId}&name=${encodeURIComponent(data.name || '')}\n\nThank you for choosing AstroKundli AI! ✨`;
       
       const whatsappWebUrl = `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(defaultMsg)}`;
 
@@ -2514,6 +2542,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
       const aiNoHumanAstrologerClaimInstruction = `
 CRITICAL FORMATTING INSTRUCTIONS:
 - You must write the report as an objective, calculated AI analysis (AstroKundli AI).
+- DO NOT output any cover page headers, report titles, client names, birth details, or metadata headers at the beginning of the text (e.g. DO NOT write "ASTROKUNDLI AI:", "Prepared for:", "Birth Details:", "Analytical Framework:"). The cover page and customer details are rendered automatically by our PDF engine. Begin immediately with the core astrological analysis paragraphs.
 - DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
 - At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
 \n\n`;
@@ -2579,7 +2608,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
                <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
                  <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ आपकी प्रतिक्रिया हमारे लिए मूल्यवान है!</h3>
                  <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">क्या हमारे वैदिक ज्योतिष गणित और व्यापक स्पष्टीकरणों ने आपका सही मार्गदर्शन किया? अपनी प्रतिक्रिया और अनुभव हमारे साथ साझा करें। नीचे दिए गए लिंक पर क्लिक करें और अपनी ऑर्डर आईडी <strong>${reportId}</strong> का उपयोग कर सत्यापित समीक्षा दर्ज करें।</p>
-                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">समीक्षा सबमिट करें</a>
+                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}&name=${encodeURIComponent(data.name || '')}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">समीक्षा सबमिट करें</a>
                </div>
 
                ${voucherCode ? `
@@ -2600,7 +2629,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
                <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
                  <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ We Value Your Feedback!</h3>
                  <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">Did our Vedic calculations and neural explanations guide you well? We'd love to hear your experiences. Click below to submit a verified purchase review using your ID: <strong>${reportId}</strong>.</p>
-                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">Submit Verified Review</a>
+                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}&name=${encodeURIComponent(data.name || '')}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">Submit Verified Review</a>
                </div>
 
                ${voucherCode ? `
