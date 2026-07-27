@@ -206,10 +206,10 @@ export const sampleReports: Record<string, SampleReport> = {
     ]
   },
   marriage: {
-    titleEn: "Vedic Relationship Blueprint (Premium Sample)",
-    titleHi: "वैदिक रिलेशनशिप ब्लूप्रिंट (प्रीमियम नमूना)",
-    typeEn: "Relationship Blueprint",
-    typeHi: "रिलेशनशिप ब्लूप्रिंट",
+    titleEn: "Vedic Relationship & Marriage Blueprint (Premium Sample)",
+    titleHi: "वैदिक रिलेशनशिप एवं मैरिज ब्लूप्रिंट (प्रीमियम नमूना)",
+    typeEn: "Relationship & Marriage Blueprint",
+    typeHi: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट",
     introEn: "Pranaam User, this report delivers a profound analysis of your relationship house, partner characteristics, communication style, and celestial advice for romantic harmony.",
     introHi: "प्रणाम, यह रिपोर्ट आपके विवाह भाव, जीवनसाथी के स्वभाव, संचार शैली और प्रेम संबंधों में मधुरता के लिए दिव्य उपायों का गहरा विश्लेषण प्रदान करती है।",
     sectionsEn: [

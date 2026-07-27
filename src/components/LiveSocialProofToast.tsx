@@ -11,12 +11,12 @@ const proofEvents = [
   { name: 'Priya M.', city: 'Lucknow', planEn: 'Compatibility Analysis', planHi: 'अनुकूलता विश्लेषण', timeEn: '1 min ago', timeHi: '1 मिनट पहले' },
   { name: 'Amit K.', city: 'Indore', planEn: 'Career & Wealth Blueprint', planHi: 'करियर और धन ब्लूप्रिंट', timeEn: '4 mins ago', timeHi: '4 मिनट पहले' },
   { name: 'Sneha R.', city: 'Varanasi', planEn: 'Discover Yourself (Free Kundli)', planHi: 'स्वयं को खोजें (मुफ़्त कुंडली)', timeEn: 'Just now', timeHi: 'अभी-अभी' },
-  { name: 'Vikram T.', city: 'Jaipur', planEn: 'Relationship Blueprint', planHi: 'रिलेशनशिप ब्लूप्रिंट', timeEn: '5 mins ago', timeHi: '5 मिनट पहले' },
+  { name: 'Vikram T.', city: 'Jaipur', planEn: 'Relationship & Marriage Blueprint', planHi: 'रिलेशनशिप एवं मैरिज ब्लूप्रिंट', timeEn: '5 mins ago', timeHi: '5 मिनट पहले' },
   { name: 'Ananya D.', city: 'Patna', planEn: '2026 Life Forecast', planHi: '2026 लाइफ फोरकास्ट', timeEn: '3 mins ago', timeHi: '3 मिनट पहले' },
   { name: 'Rajesh P.', city: 'Surat', planEn: 'Career & Wealth Blueprint', planHi: 'करियर और धन ब्लूप्रिंट', timeEn: '2 mins ago', timeHi: '2 मिनट पहले' },
   { name: 'Meera K.', city: 'Dehradun', planEn: 'Compatibility Analysis', planHi: 'अनुकूलता विश्लेषण', timeEn: '6 mins ago', timeHi: '6 मिनट पहले' },
   { name: 'Deepak V.', city: 'Ranchi', planEn: 'Discover Yourself (Free Kundli)', planHi: 'स्वयं को खोजें (मुफ़्त कुंडली)', timeEn: '1 min ago', timeHi: '1 मिनट पहले' },
-  { name: 'Siddharth N.', city: 'Nagpur', planEn: 'Relationship Blueprint', planHi: 'रिलेशनशिप ब्लूप्रिंट', timeEn: '4 mins ago', timeHi: '4 मिनट पहले' },
+  { name: 'Siddharth N.', city: 'Nagpur', planEn: 'Relationship & Marriage Blueprint', planHi: 'रिलेशनशिप एवं मैरिज ब्लूप्रिंट', timeEn: '4 mins ago', timeHi: '4 मिनट पहले' },
 ];
 
 export default function LiveSocialProofToast({ lang }: LiveSocialProofToastProps) {

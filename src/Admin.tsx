@@ -27,9 +27,12 @@ import {
   Filter,
   RefreshCw,
   Layers,
-  Activity
+  Activity,
+  Eye,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { buildTransactionalReportEmailHtml, getReportTitleName } from './reportFramework/emailTemplate';
 
 const formatAmount = (val: number) => {
   if (val === undefined || val === null || isNaN(val)) return '0';
@@ -154,6 +157,7 @@ const Admin: React.FC = () => {
   const [uploadedFileBase64, setUploadedFileBase64] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [customEmailMessage, setCustomEmailMessage] = useState<string>('');
+  const [showEmailPreviewModal, setShowEmailPreviewModal] = useState(false);
   
   // Date range
   const today = new Date().toISOString().split('T')[0];
@@ -1083,9 +1087,19 @@ const Admin: React.FC = () => {
 
                   {/* Action 3: Manual File Upload & Email Dispatch */}
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 bg-slate-900 text-amber-400 border border-slate-700 font-extrabold text-xs rounded-full flex items-center justify-center font-mono shadow-sm">3</span>
-                      <h3 className="text-sm font-bold text-slate-900">Manual Email Dispatch</h3>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 bg-slate-900 text-amber-400 border border-slate-700 font-extrabold text-xs rounded-full flex items-center justify-center font-mono shadow-sm">3</span>
+                        <h3 className="text-sm font-bold text-slate-900">Manual Email Dispatch</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowEmailPreviewModal(true)}
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-300"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-slate-600" />
+                        <span>Preview Email Template</span>
+                      </button>
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       Upload any PDF file and dispatch it directly to <strong className="text-slate-900 font-mono">{foundOrder.email}</strong>.
@@ -1153,6 +1167,54 @@ const Admin: React.FC = () => {
                   </div>
 
                   {/* Action 4: Manual WhatsApp Dispatch - Hidden until WhatsApp template approval */}
+
+                  {/* Email Template Preview Modal */}
+                  {showEmailPreviewModal && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+                        <div className="p-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+                          <div className="flex items-center gap-2">
+                            <Mail className="w-4 h-4 text-emerald-400" />
+                            <span className="font-bold text-sm">Transactional Delivery Email Preview</span>
+                          </div>
+                          <button 
+                            type="button"
+                            onClick={() => setShowEmailPreviewModal(false)}
+                            className="p-1 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+                        <div className="p-3 bg-slate-100 border-b border-slate-200 text-xs text-slate-600 flex items-center justify-between font-mono">
+                          <span><strong>Subject:</strong> Your {getReportTitleName(foundOrder.plan)} - {foundOrder.name}</span>
+                          <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Transactional</span>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-4 bg-slate-50">
+                          <iframe
+                            srcDoc={buildTransactionalReportEmailHtml({
+                              customerName: foundOrder.name || 'Customer',
+                              orderId: foundOrder.orderId || 'AK-DEMO',
+                              reportName: getReportTitleName(foundOrder.plan),
+                              voucherCode: 'AK-WELCOME100',
+                              customMessage: customEmailMessage || undefined,
+                              isHindi: (foundOrder.lang || '').toLowerCase().includes('hi')
+                            })}
+                            className="w-full h-[550px] border border-slate-200 rounded-xl bg-white shadow-sm"
+                            title="Email Preview"
+                          />
+                        </div>
+                        <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setShowEmailPreviewModal(false)}
+                            className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors"
+                          >
+                            Close Preview
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

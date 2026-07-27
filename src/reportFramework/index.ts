@@ -14,3 +14,4 @@ export * from './designSystem';
 export * from './visualizationSystem';
 export * from './generators/generateCareerReport';
 export * from './generators/generateBasicReport';
+export * from './generators/generateRelationshipReport';

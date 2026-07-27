@@ -18,6 +18,8 @@ import firebaseConfig from './firebase-applet-config.json';
 import nodemailer from "nodemailer";
 import { generateCompleteCareerReportHTML } from "./src/reportFramework/generators/generateCareerReport";
 import { generateCompleteBasicReportHTML } from "./src/reportFramework/generators/generateBasicReport";
+import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstructions } from "./src/reportFramework/generators/generateRelationshipReport";
+import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
 
 // Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
 const firebaseApp = initializeApp(firebaseConfig);
@@ -1062,6 +1064,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     const planLower = (data.plan || "").toLowerCase();
     const typeLower = (data.type || "").toLowerCase();
     const isCareerReport = planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity');
+    const isRelationshipReport = planLower.includes('marriage') || planLower.includes('relationship') || typeLower.includes('marriage') || typeLower.includes('relationship') || data.planId === 'marriage';
     const isBasicReport = planLower.includes('basic') || planLower.includes('discover') || planLower.includes('free') || typeLower.includes('basic') || typeLower.includes('discover') || data.planId === 'basic' || planLower === 'basic kundli';
 
     if (isCareerReport) {
@@ -1080,6 +1083,34 @@ Keep the tone warm, positive, respectful, and helpful.`
       const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
       const page = await browser.newPage();
       await page.setContent(careerHtml, { waitUntil: 'networkidle0' });
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
+      });
+      await browser.close();
+      return Buffer.from(pdfBuffer).toString('base64');
+    }
+
+    if (isRelationshipReport) {
+      const relHtml = generateCompleteRelationshipReportHTML({
+        seekerName: data.name || data.seekerName || 'Seeker',
+        dob: data.dob || 'Not Provided',
+        tob: data.tob || 'Not Provided',
+        pob: data.birthPlace || data.pob || 'Not Provided',
+        orderId: data.orderId || ('AK-REL-' + Math.floor(1000 + Math.random() * 9000)),
+        isHindi: isHindi || data.lang === 'hi',
+        reportText: reportText,
+        relationshipStatus: data.relationshipStatus,
+        marriageMonthYear: data.marriageMonthYear,
+        reportIntent: data.reportIntent,
+        astroData: data.astroData
+      });
+
+      const puppeteer = (await import('puppeteer')).default;
+      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+      const page = await browser.newPage();
+      await page.setContent(relHtml, { waitUntil: 'networkidle0' });
       const pdfBuffer = await page.pdf({
         format: 'A4',
         printBackground: true,
@@ -1878,12 +1909,240 @@ Keep the tone warm, positive, respectful, and helpful.`
         `;
       }
 
+function buildRelationshipPromptInstructions(relStatus?: string, isHindi?: boolean): string {
+  const status = (relStatus || 'single').toLowerCase().trim();
+  const isMarried = status === 'married';
+  const isSeparated = status === 'separated_divorced' || status === 'separated' || status === 'divorced';
+  const isEngaged = status === 'engaged';
+  const isInRel = status === 'in_relationship';
+
+  let statusSpecificPrompt = '';
+
+  if (isMarried) {
+    statusSpecificPrompt = `
+CRITICAL USER STATUS RULE (USER IS MARRIED):
+- The user is MARRIED. You MUST NEVER generate single-person, dating, or partner-finding content.
+- NEVER write wording related to: attracting new partners, finding love, meeting someone, dating, relationship readiness, marriage timing, commitment window, getting married, ideal partner, future spouse, permanent partnership, legally recognized union, marriage opportunity, marriage opportunities.
+- Focus 100% on: marital harmony, emotional intimacy, communication, shared goals, family harmony, conflict resolution, financial teamwork, parenting/household synergy, relationship renewal, strengthening the marriage, long-term partnership.
+
+DYNAMIC SECTION SCHEMAS FOR MARRIED STATUS:
+1. "relationshipStyle" (Page 3 - Marriage Communication & Intimacy):
+   Cards MUST be:
+   - "Marriage Communication": Detailed analysis of spousal dialogue, active listening, and resolving marital friction.
+   - "Emotional Intimacy": Detailed analysis of emotional closeness, warmth, and spousal support.
+   - "Conflict Patterns": Detailed analysis of resolving differences calmly and constructive problem solving.
+   - "Shared Vision": Detailed analysis of alignment on long-term goals, family stability, and mutual growth.
+
+2. "deepAnalysis" (Page 4 - Spousal Dynamics & Marital Renewal):
+   Title MUST be: "Spousal Dynamics & Marital Harmony"
+   Subtitle MUST be: "Communication Balance, Emotional Partnership & Shared Values"
+   Cards MUST be:
+   - "Spousal Dynamics": Detailed analysis of personality interaction with current spouse.
+   - "Communication Balance": Detailed analysis of maintaining open dialogue and appreciation.
+   - "Emotional Partnership": Detailed analysis of mutual support, vulnerability, and comfort.
+   - "Relationship Renewal": Detailed analysis of reigniting romance and shared life milestones.
+   (DO NOT mention "Ideal Partner", "Future Partner", or "Marriage Readiness").
+
+3. "timeline":
+   Must focus on marital phases: Marriage validation, relationship renewal, communication growth, family harmony, shared achievements, long-term stability. (NEVER mention meeting partners, marriage opportunities, commitment windows, or dating).
+`;
+  } else if (isSeparated) {
+    statusSpecificPrompt = `
+CRITICAL USER STATUS RULE (USER IS SEPARATED / DIVORCED):
+- The user is SEPARATED or DIVORCED.
+- NEVER generate wording related to "Ideal Partner" or career/business growth.
+- Focus on: emotional healing, recovery, self-discovery, healthy relationship patterns, rebuilding trust, future relationship readiness, and remarriage outlook.
+
+DYNAMIC SECTION SCHEMAS FOR SEPARATED / DIVORCED STATUS:
+1. "relationshipStyle" (Page 3 - Healing & Personal Recovery):
+   Cards MUST be:
+   - "Healing Style": Detailed analysis of processing past relationship experiences and self-care.
+   - "Emotional Recovery": Detailed analysis of restoring inner peace and emotional balance.
+   - "Trust Rebuilding": Detailed analysis of restoring trust in oneself and future bonds.
+   - "Future Readiness": Detailed analysis of self-awareness and emotional readiness.
+
+2. "deepAnalysis" (Page 4 - Healing & Relationship Readiness):
+   Title MUST be: "Healing & Relationship Readiness"
+   Subtitle MUST be: "Healthy Relationship Patterns, Boundary Setting & Remarriage Outlook"
+   Cards MUST be:
+   - "Healing & Self-Discovery": Detailed analysis of learning from past patterns and reclaiming confidence.
+   - "Future Relationship Readiness": Detailed analysis of readiness for healthy new connections.
+   - "Healthy Relationship Patterns": Detailed analysis of positive dynamics and healthy boundaries.
+   - "Red Flags & Remarriage Outlook": Detailed analysis of boundary setting and remarriage alignment.
+   (DO NOT mention "Ideal Partner").
+
+3. "timeline":
+   Must focus on: Healing, recovery, self-discovery, fresh relationship opportunities, and remarriage window.
+`;
+  } else if (isEngaged) {
+    statusSpecificPrompt = `
+CRITICAL USER STATUS RULE (USER IS ENGAGED):
+- The user is ENGAGED to be married.
+- Focus on: pre-marital alignment, wedding planning harmony, expectation management, family integration, and transition to married life.
+
+DYNAMIC SECTION SCHEMAS FOR ENGAGED STATUS:
+1. "relationshipStyle" (Page 3 - Pre-Marital Alignment):
+   Cards MUST be:
+   - "Pre-Marital Communication": Detailed analysis of transparent dialogue and future plans.
+   - "Transition Management": Detailed analysis of adjusting to married life and commitment.
+   - "Expectation Alignment": Detailed analysis of aligning household and lifestyle expectations.
+   - "Shared Household Vision": Detailed analysis of creating a peaceful shared home environment.
+
+2. "deepAnalysis" (Page 4 - Preparing for Married Life):
+   Title MUST be: "Preparing for Married Life"
+   Subtitle MUST be: "Wedding Planning Harmony, Household Goals & Family Integration"
+   Cards MUST be:
+   - "Wedding & Family Alignment": Detailed analysis of family synergy and ceremony discussions.
+   - "Household Harmony": Detailed analysis of practical cohabitation and shared responsibilities.
+   - "Pre-Marital Communication": Detailed analysis of managing stress and mutual support.
+   - "Commitment Transition": Detailed analysis of stepping into a lifelong sacred union.
+
+3. "timeline":
+   Must focus on: Engagement transition, wedding & union milestone, early marital harmony, long-term marital growth.
+`;
+  } else if (isInRel) {
+    statusSpecificPrompt = `
+CRITICAL USER STATUS RULE (USER IS IN A RELATIONSHIP):
+- The user is IN A RELATIONSHIP.
+- Focus on: relationship compatibility, bond depth, mutual trust, resolving friction, and commitment pathways.
+
+DYNAMIC SECTION SCHEMAS FOR IN A RELATIONSHIP STATUS:
+1. "relationshipStyle" (Page 3 - Relationship Dynamics):
+   Cards MUST be:
+   - "Relationship Style": Detailed analysis of current partnership interaction and warmth.
+   - "Conflict Resolution": Detailed analysis of managing differences with empathy.
+   - "Trust Building": Detailed analysis of deepening security and mutual dependability.
+   - "Long-Term Compatibility": Detailed analysis of shared values and future potential.
+
+2. "deepAnalysis" (Page 4 - Relationship Compatibility):
+   Title MUST be: "Relationship Compatibility & Growth"
+   Subtitle MUST be: "Building Mutual Trust, Alignment on Values & Shared Future"
+   Cards MUST be:
+   - "Partnership Compatibility": Detailed analysis of core personality match.
+   - "Shared Goals Alignment": Detailed analysis of future planning and shared dreams.
+   - "Communication Balance": Detailed analysis of expressing needs and active listening.
+   - "Partnership Depth": Detailed analysis of commitment readiness and emotional bond.
+
+3. "timeline":
+   Must focus on: Relationship consolidation, deepening trust, future commitment steps, shared life milestones.
+`;
+  } else {
+    statusSpecificPrompt = `
+CRITICAL USER STATUS RULE (USER IS SINGLE):
+- The user is SINGLE.
+- Focus on: dating dynamics, emotional orientation, ideal partner traits, compatibility framework, and marriage timing.
+
+DYNAMIC SECTION SCHEMAS FOR SINGLE STATUS:
+1. "relationshipStyle" (Page 3 - Personal Relationship Orientation):
+   Cards MUST be:
+   - "Emotional Style": Detailed analysis of emotional needs and attachment style in dating.
+   - "Dating Behaviour": Detailed analysis of social approach, attraction, and meeting partners.
+   - "Communication": Detailed analysis of expression, dialogue, and resolving early friction.
+   - "Commitment Style": Detailed analysis of readiness for long-term commitment.
+
+2. "deepAnalysis" (Page 4 - Ideal Partner Blueprint):
+   Title MUST be: "Ideal Partner Blueprint"
+   Subtitle MUST be: "Key Personality Traits, Values, Lifestyle & Emotional Mindset"
+   Cards MUST be:
+   - "Core Personality & Temperament": Detailed analysis of ideal partner traits and temperament.
+   - "Intellect & Mindset Alignment": Detailed analysis of intellectual wavelength and mind match.
+   - "Shared Values & Life Purpose": Detailed analysis of shared ethics and long-term vision.
+   - "Bond Quality & Intimacy": Detailed analysis of emotional warmth and connection potential.
+
+3. "timeline":
+   Must focus on: Personal growth, dating, compatibility, and prime marriage/partnership opportunity windows.
+`;
+  }
+
+  return `
+CRITICAL FOR RELATIONSHIP & MARRIAGE REPORTS:
+- Output MUST be a single valid JSON object (enclosed in \`\`\`json ... \`\`\` or as raw JSON).
+- Do NOT output markdown or conversational text outside the JSON block.
+- Write strictly like an experienced relationship consultant and coach, NOT an astrologer explaining technical mechanics.
+- DO NOT explain or output planet names, house placements/numbers, degrees, dashas, yogas, or lords in the text values. Present ONLY real-life interpretations (personality tendencies, relationship patterns, communication style, emotional behavior, strengths, challenges, blind spots, practical implications).
+
+MANDATORY CAREER & BUSINESS BAN:
+- DO NOT INCLUDE ANY CAREER OR BUSINESS CONTENT!
+- Strictly ZERO mention of: promotions, career growth, business, professional visibility, networking, deal sign-offs, clients, leadership, or salary. Focus 100% on relationships, marriage, emotional bond, communication, trust, and shared family life.
+
+${statusSpecificPrompt}
+
+JSON SCHEMA REQUIREMENT:
+Your output MUST follow this exact JSON structure:
+{
+  "snapshotOverview": "Detailed foundation paragraph summarizing core relationship orientation, emotional authenticity, and shared values.",
+  "relationshipStyle": {
+    "title": "Title for Section 2",
+    "subtitle": "Subtitle for Section 2",
+    "cards": [
+      { "title": "Card 1 Title", "description": "Detailed analysis for card 1" },
+      { "title": "Card 2 Title", "description": "Detailed analysis for card 2" },
+      { "title": "Card 3 Title", "description": "Detailed analysis for card 3" },
+      { "title": "Card 4 Title", "description": "Detailed analysis for card 4" }
+    ],
+    "deepAnalysis": "Deep analysis paragraph on personal dynamics and communication."
+  },
+  "deepAnalysis": {
+    "title": "Title for Section 3",
+    "subtitle": "Subtitle for Section 3",
+    "cards": [
+      { "title": "Card 1 Title", "description": "Detailed analysis for card 1" },
+      { "title": "Card 2 Title", "description": "Detailed analysis for card 2" },
+      { "title": "Card 3 Title", "description": "Detailed analysis for card 3" },
+      { "title": "Card 4 Title", "description": "Detailed analysis for card 4" }
+    ],
+    "content": "Detailed relational assessment paragraph on compatibility and partner dynamics."
+  },
+  "timeline": [
+    { "period": "Phase 1 Period", "title": "Phase 1 Title", "description": "Phase 1 narrative", "icon": "sparkle" },
+    { "period": "Phase 2 Period", "title": "Phase 2 Title", "description": "Phase 2 narrative", "icon": "compass" },
+    { "period": "Phase 3 Period", "title": "Present Phase Title", "description": "Present Phase narrative", "icon": "heart" },
+    { "period": "Phase 4 Period", "title": "Future Window Title", "description": "Future Window narrative", "icon": "calendar" }
+  ],
+  "timelineGuidance": "Detailed paragraph guiding on timeline opportunity windows and relationship milestones.",
+  "blindSpots": [
+    { "title": "Blind spot 1 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" },
+    { "title": "Blind spot 2 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" },
+    { "title": "Blind spot 3 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" }
+  ],
+  "strengths": [
+    "Core strength 1",
+    "Core strength 2",
+    "Core strength 3",
+    "Core strength 4"
+  ],
+  "growthAreas": [
+    "Growth area 1",
+    "Growth area 2",
+    "Growth area 3",
+    "Growth area 4"
+  ],
+  "rules": [
+    { "title": "Rule 1 Title", "description": "Practical rule 1 for relationship harmony" },
+    { "title": "Rule 2 Title", "description": "Practical rule 2 for relationship harmony" },
+    { "title": "Rule 3 Title", "description": "Practical rule 3 for relationship harmony" }
+  ],
+  "strengthsGuidance": "Detailed paragraph on strengths, growth focus, and harmony guidance.",
+  "calendarGuidance": "Detailed paragraph on monthly opportunity calendar and bonding insights.",
+  "actionPlan": [
+    "Action step 1 description",
+    "Action step 2 description",
+    "Action step 3 description"
+  ],
+  "actionPlanSummary": "Final guidance and action plan summary paragraph."
+}
+`;
+}
+
+      const isRelReport1 = (data.plan || "").toLowerCase().includes("marriage") || (data.plan || "").toLowerCase().includes("relationship") || data.planId === "marriage";
+
       const aiNoHumanAstrologerClaimInstruction = `
 CRITICAL FORMATTING INSTRUCTIONS:
 - You must write the report as an objective, calculated AI analysis (AstroKundli AI).
 - DO NOT output any cover page headers, report titles, client names, birth details, or metadata headers at the beginning of the text (e.g. DO NOT write "ASTROKUNDLI AI:", "Prepared for:", "Birth Details:", "Analytical Framework:"). The cover page and customer details are rendered automatically by our PDF engine. Begin immediately with the core astrological analysis paragraphs.
 - DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
 - At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
+${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, isHindi) : ''}
 \n\n`;
 
       const languageInstruction = isHindi
@@ -1976,20 +2235,22 @@ CRITICAL FORMATTING INSTRUCTIONS:
 
       console.log(`[ADMIN-SEND-EMAIL] Sending manually uploaded file ${filename} to ${data.email} for order: ${orderId}`);
 
+      const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
+      const reportName = getReportTitleName(data.plan, isHindi);
+      const emailSubject = getTransactionalEmailSubject(data.plan, data.name, isHindi);
+      const emailHtml = buildTransactionalReportEmailHtml({
+        customerName: data.name,
+        orderId: orderId,
+        reportName,
+        customMessage,
+        isHindi
+      });
+
       await resend.emails.send({
         from: "AstroKundli AI <reports@astrokundliai.com>",
         to: [data.email],
-        subject: `✨ Your Vedic Kundli Report - ${data.name}`,
-        html: `
-          <div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #d97706; max-width: 600px; margin: auto;">
-            <h2 style="color: #92400e; font-family: 'Georgia', serif;">Pranam ${data.name},</h2>
-            <p style="font-size: 15px; color: #1a0f00; line-height: 1.6;">Your customized premium AstroKundli Vedic astrological report has been dispatched by our administration support team.</p>
-            ${customMessage ? `<p style="padding: 15px; background: #fffcf4; border-left: 3px solid #b45309; font-style: italic; color: #3b1f00; font-family: 'Times New Roman', serif;">"${customMessage}"</p>` : ''}
-            <p style="font-size: 15px; color: #1a0f00; line-height: 1.6;">We have attached your premium PDF analysis report to this email. Please open the attachment to view your celestial blueprint.</p>
-            <br />
-            <p style="font-size: 14px; color: #92400e;"><strong>Peace & Happiness,</strong><br />AstroKundli AI Support Team</p>
-          </div>
-        `,
+        subject: emailSubject,
+        html: emailHtml,
         attachments: [
           {
             filename: filename,
@@ -2097,7 +2358,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
       console.log(`[QUEUE] Received request for order: ${req.body.orderId}`);
       const { 
         orderId, paymentId, amount, name, email, phone, whatsappPhone, countryCode, deliveryMethod, dob, tob, birthPlace, lang, plan, geoData,
-        partnerName, partnerDob, partnerTob, partnerBirthPlace, couponCode 
+        partnerName, partnerDob, partnerTob, partnerBirthPlace, relationshipStatus, marriageMonthYear, reportIntent, couponCode 
       } = req.body;
       if (!orderId || !name || (!email && !phone && !whatsappPhone)) {
         console.warn("[QUEUE] Validation failed: Missing required fields.");
@@ -2116,6 +2377,9 @@ CRITICAL FORMATTING INSTRUCTIONS:
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
         partnerBirthPlace: partnerBirthPlace || null,
+        relationshipStatus: relationshipStatus || null,
+        marriageMonthYear: marriageMonthYear || null,
+        reportIntent: reportIntent || null,
         couponCode: couponCode || null,
         status: req.body.status || 'pending',
         createdAt: serverTimestamp(),
@@ -2539,12 +2803,15 @@ CRITICAL FORMATTING INSTRUCTIONS:
         `;
       }
 
+      const isRelReport2 = (data.plan || "").toLowerCase().includes("marriage") || (data.plan || "").toLowerCase().includes("relationship") || data.planId === "marriage";
+
       const aiNoHumanAstrologerClaimInstruction = `
 CRITICAL FORMATTING INSTRUCTIONS:
 - You must write the report as an objective, calculated AI analysis (AstroKundli AI).
 - DO NOT output any cover page headers, report titles, client names, birth details, or metadata headers at the beginning of the text (e.g. DO NOT write "ASTROKUNDLI AI:", "Prepared for:", "Birth Details:", "Analytical Framework:"). The cover page and customer details are rendered automatically by our PDF engine. Begin immediately with the core astrological analysis paragraphs.
 - DO NOT use claims of being a human senior or individual astrologer (e.g. NEVER write "As a Senior Vedic Astrologer, I have analyzed..."). Write from an analytical perspective, for example: "Your birth chart has been analyzed..." or "The planetary alignments indicate...".
 - At the end of the report, use the signature "Peace & Happiness, AstroKundli AI" (or "शांति एवं प्रसन्नता, एस्ट्रोकुंडली एआई" if in Hindi). DO NOT use "Senior Vedic Astrologer" or human name signatures.
+${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, isHindi) : ''}
 \n\n`;
 
       const languageInstruction = isHindi
@@ -2596,53 +2863,16 @@ CRITICAL FORMATTING INSTRUCTIONS:
         }
 
         const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
-        const emailSubject = isHindi 
-          ? `✨ आपकी दिव्य कुंडली रिपोर्ट - ${data.name}`
-          : `✨ Your Celestial Kundli Report - ${data.name}`;
+        const reportName = getReportTitleName(data.plan, isHindi);
+        const emailSubject = getTransactionalEmailSubject(data.plan, data.name, isHindi);
 
-        const emailHtml = isHindi 
-          ? `<div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #b45309; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
-               <h1 style="color: #92400e; font-size: 24px; margin-bottom: 20px;">प्रणाम ${data.name} 🙏</h1>
-               <p style="font-size: 16px; line-height: 1.6; margin-bottom: 20px;">आपकी प्रीमियम वैदिक कुंडली रिपोर्ट तैयार है और इस ईमेल में पीडीएफ (PDF) अटैमेंट के रूप में संलग्न है।</p>
-               
-               <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
-                 <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ आपकी प्रतिक्रिया हमारे लिए मूल्यवान है!</h3>
-                 <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">क्या हमारे वैदिक ज्योतिष गणित और व्यापक स्पष्टीकरणों ने आपका सही मार्गदर्शन किया? अपनी प्रतिक्रिया और अनुभव हमारे साथ साझा करें। नीचे दिए गए लिंक पर क्लिक करें और अपनी ऑर्डर आईडी <strong>${reportId}</strong> का उपयोग कर सत्यापित समीक्षा दर्ज करें।</p>
-                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}&name=${encodeURIComponent(data.name || '')}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">समीक्षा सबमिट करें</a>
-               </div>
-
-               ${voucherCode ? `
-               <div style="margin: 30px 0; padding: 25px; background: #fff; border: 2px dashed #d97706; border-radius: 12px; text-align: center;">
-                 <h2 style="color: #d97706; margin-top: 0; font-size: 18px;">🎁 आपके लिए एक उपहार: ₹100 का डिस्काउंट वाउचर!</h2>
-                 <p style="font-size: 14px; margin-bottom: 15px; color: #4b5563;">हमारे प्लेटफॉर्म पर विश्वास करने के लिए धन्यवाद। आप इस वाउचर का उपयोग अपनी अगली रिपोर्ट पर ₹100 की छूट पाने के लिए कर सकते हैं (अपने परिवार, दोस्तों या किसी अन्य ज्योतिषीय प्लान के लिए)।</p>
-                 <div style="font-family: monospace; font-size: 24px; font-weight: bold; background: #fef3c7; color: #92400e; padding: 12px 20px; display: inline-block; border-radius: 8px; letter-spacing: 2px; border: 1px solid #fcd34d;">${voucherCode}</div>
-                 <p style="font-size: 11px; color: #78350f; margin-top: 10px;">* यह कूपन कोड केवल एक बार इस्तेमाल किया जा सकता है।</p>
-               </div>
-               ` : ''}
-               
-               <p style="font-size: 14px; color: #78350f; margin-top: 30px;">शुभकामनाएँ,<br><strong>एस्ट्रोकुंडली AI टीम</strong></p>
-             </div>`
-          : `<div style="font-family: serif; padding: 40px; background: #fffbeb; border: 1px solid #b45309; border-radius: 16px; color: #1a0f00; max-width: 600px; margin: 0 auto;">
-               <h1 style="color: #92400e; font-size: 24px; margin-bottom: 20px;">Pranam ${data.name} 🙏</h1>
-               <p style="font-size: 16px; line-height: 1.6; margin-bottom: 20px;">Your premium Vedic Kundli report has been successfully prepared by our Neural Engine. It is attached to this email as a PDF document.</p>
-               
-               <div style="margin: 25px 0; padding: 20px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 12px; text-align: left;">
-                 <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">✨ We Value Your Feedback!</h3>
-                 <p style="font-size: 14px; margin-bottom: 15px; color: #44403c;">Did our Vedic calculations and neural explanations guide you well? We'd love to hear your experiences. Click below to submit a verified purchase review using your ID: <strong>${reportId}</strong>.</p>
-                 <a href="https://astrokundliai.com/?review=true&orderId=${reportId}&name=${encodeURIComponent(data.name || '')}" style="display: inline-block; background: #d97706; color: #fff; text-decoration: none; padding: 10px 20px; font-weight: bold; font-size: 14px; border-radius: 8px;">Submit Verified Review</a>
-               </div>
-
-               ${voucherCode ? `
-               <div style="margin: 30px 0; padding: 25px; background: #fff; border: 2px dashed #d97706; border-radius: 12px; text-align: center;">
-                 <h2 style="color: #d97706; margin-top: 0; font-size: 18px;">🎁 A Gift for You: ₹100 Discount Voucher!</h2>
-                 <p style="font-size: 14px; margin-bottom: 15px; color: #4b5563;">Thank you for trusting AstroKundli AI. You can use this coupon to get an instant ₹100 discount on your next report (for friends, family, or other cosmic plans).</p>
-                 <div style="font-family: monospace; font-size: 24px; font-weight: bold; background: #fef3c7; color: #92400e; padding: 12px 20px; display: inline-block; border-radius: 8px; letter-spacing: 2px; border: 1px solid #fcd34d;">${voucherCode}</div>
-                 <p style="font-size: 11px; color: #78350f; margin-top: 10px;">* This coupon can be redeemed exactly once on checkout.</p>
-               </div>
-               ` : ''}
-               
-               <p style="font-size: 14px; color: #78350f; margin-top: 30px;">Peace & Happiness,<br><strong>AstroKundli AI Team</strong></p>
-             </div>`;
+        const emailHtml = buildTransactionalReportEmailHtml({
+          customerName: data.name,
+          orderId: reportId,
+          reportName,
+          voucherCode,
+          isHindi
+        });
 
         await resend.emails.send({
           from: "AstroKundli AI <reports@astrokundliai.com>",
@@ -2684,14 +2914,25 @@ CRITICAL FORMATTING INSTRUCTIONS:
 
   apiRouter.post("/dispatch-report", async (req, res) => {
     try {
-      const { email, report, name, attachment } = req.body;
+      const { email, report, name, attachment, plan, orderId, isHindi } = req.body;
       const resend = getResend();
       if (!resend) throw new Error("Resend not configured");
+      const hindiBool = isHindi || false;
+      const reportName = getReportTitleName(plan, hindiBool);
+      const emailSubject = getTransactionalEmailSubject(plan, name, hindiBool);
+
+      const emailHtml = buildTransactionalReportEmailHtml({
+        customerName: name,
+        orderId: orderId || 'AK-REPORT',
+        reportName,
+        isHindi: hindiBool
+      });
+
       const emailOptions: any = {
         from: "AstroKundli AI <reports@astrokundliai.com>",
         to: [email],
-        subject: `✨ Your Celestial Kundli Report - ${name}`,
-        html: `<div style="font-family: serif; padding: 40px; background: #fffbeb;"><h1>Pranam ${name}</h1><p>Your Vedic report is ready and attached below.</p></div>`
+        subject: emailSubject,
+        html: emailHtml
       };
       if (attachment) {
         emailOptions.attachments = [{ filename: `${name}_Report.pdf`, content: Buffer.from(attachment.includes(',') ? attachment.split(',')[1] : attachment, 'base64') }];

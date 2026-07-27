@@ -14,12 +14,15 @@ import {
 import { renderNorthIndianKundliSVG } from '../visualizationSystem';
 
 export interface BasicReportInputData {
-  seekerName: string;
+  seekerName?: string;
+  name?: string;
   dob: string;
-  tob: string;
-  pob: string;
+  tob?: string;
+  pob?: string;
+  birthPlace?: string;
   orderId?: string;
   isHindi?: boolean;
+  lang?: string;
   reportText?: string;
   reportTitle?: string;
   astroData?: any;
@@ -164,7 +167,12 @@ function extractParagraphs(text?: string, maxParagraphs = 10): string[] {
 }
 
 function calculateBasicAstroProfile(data: BasicReportInputData) {
-  const { seekerName, dob, pob, tob, isHindi = false, astroData } = data;
+  const seekerName = data.seekerName || data.name || 'Valued Seeker';
+  const dob = data.dob || 'Not Provided';
+  const pob = data.pob || data.birthPlace || 'Not Provided';
+  const tob = data.tob || '08:00 AM';
+  const isHindi = data.isHindi || data.lang === 'hi' || false;
+  const astroData = data.astroData;
   const seed = getSeedHash(`${seekerName}_${dob}_${pob}_${tob}`);
 
   const lagnaSignIdx = astroData?.ascendantSignIdx ?? (seed % 12);
@@ -543,7 +551,13 @@ function calculateBasicAstroProfile(data: BasicReportInputData) {
 }
 
 export function generateCompleteBasicReportHTML(data: BasicReportInputData): string {
-  const { seekerName, dob, tob, pob, orderId = "AK-FREE-1008", isHindi = false, reportText = "" } = data;
+  const seekerName = data.seekerName || data.name || 'Valued Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || '08:00 AM';
+  const pob = data.pob || data.birthPlace || 'Not Provided';
+  const orderId = data.orderId || "AK-FREE-1008";
+  const isHindi = data.isHindi || data.lang === 'hi' || false;
+  const reportText = data.reportText || "";
   const profile = calculateBasicAstroProfile(data);
   const reportTitle = data.reportTitle || (isHindi ? 'स्वयं को खोजें — बेसिक वैदिक कुंडली' : 'Discover Yourself — Basic Kundli Report');
 
@@ -975,7 +989,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           "Your birth chart reveals opportunities and timing.<br/>Your choices determine your future."
         </p>
         <div style="font-size: 11.5px; color: #94A3B8;">
-          Visit us at <strong style="color: #B45309;">www.astrokundliai.com</strong>
+          Visit us at <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; text-decoration: none; font-weight: 700;">https://astrokundliai.com</a>
         </div>
       </div>
     </div>

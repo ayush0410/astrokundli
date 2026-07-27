@@ -119,7 +119,7 @@ export function renderPageFooter(leftText = 'Confidential Career Advisory', curr
   return `
     <div class="page-footer-bar avoid-break">
       <span>${leftText}</span>
-      <span>astrokundliai.com</span>
+      <span>https://astrokundliai.com</span>
       ${currentPage ? `<span>Page ${currentPage} ${totalPages ? `of ${totalPages}` : ''}</span>` : ''}
     </div>
   `;
@@ -178,7 +178,7 @@ export function renderCoverPageContainer(
 
         <!-- Footer Note -->
         <div style="text-align: center; font-size: 12.5px; color: ${DESIGN_TOKENS.colors.slate[600]}; font-weight: 500; margin-top: 4px;">
-          Privately Prepared by Astrokundli AI • https://astrokundliai.com
+          Privately Prepared by AstroKundli AI • https://astrokundliai.com
         </div>
 
       </div>

@@ -38,6 +38,7 @@ import * as Astronomy from 'astronomy-engine';
 import Admin from './Admin';
 import FreeZodiacCenter from './components/FreeZodiacCenter';
 import FeatureCarousel from './components/FeatureCarousel';
+import TestimonialCarousel from './components/TestimonialCarousel';
 import PricingCarousel from './components/PricingCarousel';
 import StickyMobileCta from './components/StickyMobileCta';
 import LiveSocialProofToast from './components/LiveSocialProofToast';
@@ -71,7 +72,7 @@ const content: any = {
     howItWorks: { title: "Flow of the Stars", steps: [ { title: "Fill Details", desc: "Name, Date, Time, and Place of birth. Select Hindi or English." }, { title: "AI Analysis", desc: "Our Vedic system & neural engine process your patterns instantly." }, { title: "Instant Delivery", desc: "Receive your PDF by Email within minutes." } ] },
     whatsInside: { title: "What's in your report?", items: [ "High-Precision Astronomical AI Hybrid", "Executive Summary of Your Destiny", "Career, Wealth & Health Deep Analysis", "Propitious Phases & Date Windows", "Specific Actions & Astro-Remedies" ], sampleCta: "View Sample Report", explorePremiumCta: "Explore Premium Kundlis" },
     benefits: { title: "Why AstroKundliAI?", items: [ { icon: <Compass className="w-6 h-6 text-amber-600" />, title: "Precision Astro-Hybrid", desc: "Highly precise mathematical calculations based on Vedic mathematical algorithms and advanced AI models." }, { icon: <Zap className="w-6 h-6 text-amber-600" />, title: "24/7 Fast Delivery", desc: "No waiting for human astrologers. Instant reports delivered within minutes." }, { icon: <Globe className="w-6 h-6 text-amber-600" />, title: "Hindi + English", desc: "Get perfect clarity in the language you are most comfortable with." }, { icon: <ShieldCheck className="w-6 h-6 text-amber-600" />, title: "Private & Secure", desc: "Your birth data is used only for generation and is never shared with third parties." } ] },
-    pricing: { title: "Select Your Kundli", sub: "Choose from our complimentary starter service or dive into premium professional Vedic analyses.", plans: [ { id: 'yearly', name: "2026 Life Forecast", price: "₹499", originalPrice: "₹998", desc: "A deeper look at the broader year ahead.", badge: "Recommended", features: ["Year overview", "Month windows", "Propitious phases"], cta: "Get Full Forecast" }, { id: 'match', name: "Compatibility Analysis", price: "₹399", originalPrice: "₹798", desc: "Horoscope Matching & Compatibility Report.", popular: true, badge: "Most Popular", features: ["Astagoota compatibility", "Couple Gun Milan points", "Relationship harmony remedies"], cta: "Analyze Compatibility" }, { id: 'marriage', name: "Relationship Blueprint", price: "₹299", originalPrice: "₹598", desc: "Relationship style & compatibility insights.", features: ["General compatibility", "Relationship style", "Caution points"], cta: "Unlock Relationship Blueprint" }, { id: 'career', name: "Career & Wealth Blueprint", price: "₹199", originalPrice: "₹398", desc: "Deep dive into strengths & professional timing.", features: ["Career strengths", "Suitable fields", "Rough timing"], cta: "Unlock Prosperity Path" }, { id: 'basic', name: "Discover Yourself", price: "Free", originalPrice: "₹398", desc: "Concise overview of personality & life traits, delivered as a complimentary planetary overview.", features: ["Personality overview", "Life tendencies", "Instant PDF"], cta: "Unlock My Destiny" } ] },
+    pricing: { title: "Select Your Kundli", sub: "Choose from our complimentary starter service or dive into premium professional Vedic analyses.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", originalPrice: "₹398", desc: "Concise overview of personality & life traits, delivered as a complimentary planetary overview.", features: ["Personality overview", "Life tendencies", "Instant PDF"], cta: "Unlock My Destiny" }, { id: 'yearly', name: "2026 Life Forecast", price: "₹499", originalPrice: "₹998", desc: "A deeper look at the broader year ahead.", badge: "Recommended", features: ["Year overview", "Month windows", "Propitious phases"], cta: "Get Full Forecast" }, { id: 'match', name: "Compatibility Analysis", price: "₹399", originalPrice: "₹798", desc: "Horoscope Matching & Compatibility Report.", popular: true, badge: "Most Popular", features: ["Astagoota compatibility", "Couple Gun Milan points", "Relationship harmony remedies"], cta: "Analyze Compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: "₹299", originalPrice: "₹598", desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Unlock Relationship & Marriage Blueprint" }, { id: 'career', name: "Career & Wealth Blueprint", price: "₹199", originalPrice: "₹398", desc: "Deep dive into strengths & professional timing.", features: ["Career strengths", "Suitable fields", "Rough timing"], cta: "Unlock Prosperity Path" } ] },
     form: { title: "Vedic astrology needs your exact birth time & place to calculate your real planetary positions - that's what makes this more accurate than a sun-sign horoscope.", fields: { name: "Name", dob: "Date of Birth", tob: "Time of Birth", birthPlace: "Birth Place", lang: "Language", type: "Report Type", email: "Email Address", phone: "Contact Number" }, submit: "Proceed to Payment", processing: "Processing...", selectState: "Select State", contactNote: "* Optional: Provide an email to receive your report directly.", langEnglish: "English", langHindi: "Hindi", agreement: { title: "I understand:", items: [ "Reports are generated with high-precision mathematical models and AI synthesis.", "No refund shall be processed after successful report generation.", "In case of report generation failure, refund shall be automatically processed." ] }, accuracyNote: "High-Precision Astro Calculations" },
     result: {
       queued: {
@@ -97,7 +98,7 @@ const content: any = {
     howItWorks: { title: "सितारों का प्रवाह", steps: [ { title: "विवरण भरें", desc: "नाम, जन्म तिथि, समय और जन्म स्थान। हिंदी या अंग्रेजी चुनें।" }, { title: "AI विश्लेषण", desc: "हमारा वैदिक सिस्टम और न्यूरल इंजन आपके पैटर्न को तुरंत प्रोसेस करता है।" }, { title: "त्वरित डिलीवरी", desc: "मिनटों के भीतर ईमेल द्वारा अपनी पीडीएफ प्राप्त करें।" } ] },
     whatsInside: { title: "आपकी रिपोर्ट में क्या है?", items: [ "अत्यधिक सटीक खगोलीय गणना और वैदिक मॉडल", "आपके भाग्य का विस्तृत सारांश", "करियर, धन और स्वास्थ्य का गहरा विश्लेषण", "शुभ समय और विशिष्ट तिथियां", "ज्योतिषीय उपाय और समाधान" ], sampleCta: "नमूना रिपोर्ट देखें", explorePremiumCta: "प्रीमियम कुंडली देखें" },
     benefits: { title: "AstroKundliAI क्यों?", items: [ { icon: <Compass className="w-6 h-6 text-amber-600" />, title: "उच्च-सटीक वैदिक गणित", desc: "वैदिक गणितीय सिद्धांतों और उन्नत एआई एल्गोरिदम का उपयोग करके अत्यधिक सटीक गणना।" }, { icon: <Zap className="w-6 h-6 text-amber-600" />, title: "24/7 तेज़ डिलीवरी", desc: "मानव ज्योतिषी का इंतज़ार नहीं। मिनटों में अपनी रिपोर्ट प्राप्त करें।" }, { icon: <Globe className="w-6 h-6 text-amber-600" />, title: "हिंदी + अंग्रेजी", desc: "अपनी पसंदीदा भाषा में पूर्ण स्पष्टता प्राप्त करें।" }, { icon: <ShieldCheck className="w-6 h-6 text-amber-600" />, title: "सुरक्षित और निजी", desc: "आपका डेटा केवल रिपोर्ट बनाने के लिए उपयोग किया जाता है और किसी के साथ साझा नहीं किया जाता।" } ] },
-    pricing: { title: "अपनी कुंडली चुनें", sub: "हमारे मुफ़्त प्लान से शुरुआत करें या गहरी व्यावसायिक विश्लेषण रिपोर्ट्स प्राप्त करें।", plans: [ { id: 'yearly', name: "2026 लाइफ फोरकास्ट", price: "₹499", originalPrice: "₹998", desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["वर्ष का अवलोकन", "महीने दर महीने", "शुभ तिथियां"], cta: "रिपोर्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: "₹399", originalPrice: "₹798", desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "सबसे लोकप्रिय", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता का विश्लेषण करें" }, { id: 'marriage', name: "रिलेशनशिप ब्लूप्रिंट", price: "₹299", originalPrice: "₹598", desc: "संबंध शैली और अनुकूलता अंतर्दृष्टि।", features: ["सामान्य अनुकूलता", "संबंध शैली", "सावधानी बिंदु"], cta: "संबंध ब्लूप्रिंट अनलॉक करें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: "₹199", originalPrice: "₹398", desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "समृद्धि पथ अनलॉक करें" }, { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", originalPrice: "₹398", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "त्वरित PDF"], cta: "अपना भाग्य अनलॉक करें" } ] },
+    pricing: { title: "अपनी कुंडली चुनें", sub: "हमारे मुफ़्त प्लान से शुरुआत करें या गहरी व्यावसायिक विश्लेषण रिपोर्ट्स प्राप्त करें।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", originalPrice: "₹398", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "त्वरित PDF"], cta: "अपना भाग्य अनलॉक करें" }, { id: 'yearly', name: "2026 लाइफ फोरकास्ट", price: "₹499", originalPrice: "₹998", desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["वर्ष का अवलोकन", "महीने दर महीने", "शुभ तिथियां"], cta: "रिपोर्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: "₹399", originalPrice: "₹798", desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "सबसे लोकप्रिय", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता का विश्लेषण करें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: "₹299", originalPrice: "₹598", desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट अनलॉक करें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: "₹199", originalPrice: "₹398", desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "समृद्धि पथ अनलॉक करें" } ] },
     form: { title: "वैदिक ज्योतिष को आपकी वास्तविक ग्रहों की स्थिति की गणना करने के लिए आपके सटीक जन्म समय और स्थान की आवश्यकता होती है - यही इसे केवल सूर्य-राशि (सन-साइन) राशिफल से अधिक सटीक बनाता है।", fields: { name: "नाम", dob: "जन्म तिथि", tob: "जन्म समय", birthPlace: "जन्म स्थान", lang: "भाषा", type: "रिपोर्ट प्रकार", email: "ईमेल पता", phone: "संपर्क नंबर" }, submit: "भुगतान के लिए आगे बढ़ें", processing: "प्रक्रिया जारी है...", selectState: "राज्य चुनें", contactNote: "* वकल्पक: अपनी रपोर्ट सीधे प्राप्त करने के लिए ईमेल प्रदान करें।", langEnglish: "अंग्रेज़ी", langHindi: "हिंदी", agreement: { title: "मैं समझता/समझती हूँ:", items: [ "रिपोर्ट उच्च-सटीक वैदिक गणित और एआई संश्लेषण के साथ तैयार की जाती हैं।", "सफल रिपोर्ट जनरेशन के बाद कोई रिफंड प्रक्रिया नहीं की जाएगी।", "रिपोर्ट जनरेशन विफलता के मामले में, रिफंड स्वचालित रूप से प्रोसेस किया जाएगा।" ] }, accuracyNote: "अत्यधिक सटीक वैदिक गणना" },
     result: {
       queued: {
@@ -949,7 +950,8 @@ export default function App() {
 
   const [formData, setFormData] = useState({
     name: '', gender: 'Male', email: '', phone: '', whatsappPhone: '', countryCode: '+91', deliveryMethod: 'email', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
-    timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false
+    timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false,
+    relationshipStatus: '', marriageMonthYear: '', reportIntent: ''
   });
   
   // Update the default selected language in user details form to match the website language selection
@@ -1113,7 +1115,8 @@ export default function App() {
     setFeedbackError(null);
     setFormData({
       name: '', gender: 'Male', email: '', phone: '', whatsappPhone: '', countryCode: '+91', deliveryMethod: 'email', dob: '', lang: lang === 'en' ? 'English' : 'Hindi', birthPlace: '',
-      timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false
+      timeHour: '12', timeMinute: '00', timeAmPm: 'AM', unknownTime: false,
+      relationshipStatus: 'single', marriageMonthYear: '', reportIntent: ''
     });
     setFormStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1316,13 +1319,13 @@ export default function App() {
       try {
         const trackingId = generateStandardOrderId();
         await generateAIReport({
-          id: trackingId,
+          id: `free_${Date.now()}`,
           amount: 0,
           trackingId,
           geoData: null
         });
       } catch (err: any) {
-        setGenerationError(err.message || 'Failed to generate free report');
+        setGenerationError(err.message || 'Failed to generate report');
       } finally {
         setIsProcessing(false);
       }
@@ -1359,6 +1362,9 @@ export default function App() {
           partnerDob: partnerDetails.dob || null,
           partnerTob: `${partnerDetails.timeHour}:${partnerDetails.timeMinute} ${partnerDetails.timeAmPm}`,
           partnerBirthPlace: partnerDetails.birthPlace || null,
+          relationshipStatus: formData.relationshipStatus || null,
+          marriageMonthYear: formData.marriageMonthYear || null,
+          reportIntent: formData.reportIntent || null,
           couponCode: appliedCoupon?.code || null
         })
       });
@@ -1502,6 +1508,9 @@ export default function App() {
           partnerDob: isMatch ? partnerData.dob : undefined,
           partnerTob: isMatch ? `${partnerData.timeHour}:${partnerData.timeMinute} ${partnerData.timeAmPm}` : undefined,
           partnerBirthPlace: isMatch ? partnerData.birthPlace : undefined,
+          relationshipStatus: currentData.relationshipStatus || undefined,
+          marriageMonthYear: currentData.marriageMonthYear || undefined,
+          reportIntent: currentData.reportIntent || undefined,
           couponCode: appliedCoupon?.code || undefined,
         })
       });
@@ -2041,52 +2050,55 @@ export default function App() {
               </div>
             </section>
 
-            <section id="benefits" className="py-24 px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
-              <div className="max-w-7xl mx-auto text-center mb-12">
-                <h2 className="text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.benefits.title}</h2>
+            <section id="benefits" className="py-16 md:py-24 px-4 sm:px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
+              <div className="max-w-7xl mx-auto text-center mb-10 md:mb-14">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.benefits.title}</h2>
               </div>
-              <div className="max-w-7xl mx-auto grid md:grid-cols-4 gap-8 mb-16">
+              <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 mb-12 md:mb-16">
                 {t.benefits.items.map((item: any, i: number) => (
-                  <div key={i} className="group p-10 bg-white border border-amber-600/5 rounded-[40px] hover:shadow-2xl transition-all duration-500 hover:-translate-y-1">
-                    <div className="mb-6 w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center group-hover:scale-110 transition-transform">{item.icon}</div>
-                    <h3 className="text-2xl font-serif font-bold mb-4 text-[#0F172A]">{item.title}</h3>
-                    <p className="text-slate-500 leading-relaxed">{item.desc}</p>
+                  <div key={i} className="group p-6 sm:p-8 lg:p-9 bg-white border border-amber-600/5 rounded-[28px] sm:rounded-[36px] hover:shadow-2xl transition-all duration-500 hover:-translate-y-1 flex flex-col items-start text-left">
+                    <div className="mb-5 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-50 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">{item.icon}</div>
+                    <h3 className="text-xl sm:text-2xl font-serif font-bold mb-3 text-[#0F172A]">{item.title}</h3>
+                    <p className="text-slate-500 leading-relaxed text-sm sm:text-base">{item.desc}</p>
                   </div>
                 ))}
               </div>
               <div className="text-center">
                 <button 
                   onClick={handleFreeReportClick}
-                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-10 py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
+                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
                 >
                   {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
                 </button>
               </div>
             </section>
 
-            <section id="how-it-works" className="py-24 px-6 max-w-7xl mx-auto">
-              <div className="text-center mb-16">
-                <h2 className="text-4xl md:text-5xl font-serif font-bold text-[#0F172A]">{t.howItWorks.title}</h2>
+            <section id="how-it-works" className="py-16 md:py-24 px-4 sm:px-6 max-w-7xl mx-auto border-t border-white/5">
+              <div className="text-center mb-12 md:mb-16">
+                <span className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-3 block">
+                  {lang === 'en' ? "Simple 3-Step Process" : "सरल 3-चरण प्रक्रिया"}
+                </span>
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.howItWorks.title}</h2>
               </div>
               
-              <div className="grid md:grid-cols-3 gap-12 relative mb-20">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-10 relative mb-12 md:mb-16">
                 {t.howItWorks.steps.map((step: any, i: number) => (
-                  <div key={i} className="relative group text-center">
-                    <div className="mb-8 relative inline-block">
-                      <div className="w-20 h-20 rounded-3xl bg-[#0F172A] flex items-center justify-center text-white font-serif font-bold text-3xl shrink-0 shadow-2xl group-hover:scale-105 transition-transform duration-500 mx-auto relative z-10">
+                  <div key={i} className="relative group text-center bg-white/5 border border-white/10 rounded-[28px] sm:rounded-[32px] p-6 sm:p-8 hover:bg-white/10 transition-all duration-300 flex flex-col items-center">
+                    <div className="mb-6 relative inline-block">
+                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 flex items-center justify-center text-slate-950 font-serif font-black text-2xl shrink-0 shadow-lg group-hover:scale-105 transition-transform duration-300 mx-auto relative z-10">
                         {i + 1}
                       </div>
-                      <div className="absolute inset-0 bg-amber-500 rounded-3xl blur-xl opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                      <div className="absolute inset-0 bg-amber-500 rounded-2xl blur-lg opacity-20 group-hover:opacity-40 transition-opacity"></div>
                     </div>
                     
-                    <h3 className="text-2xl font-serif font-bold mb-4 text-slate-800">{step.title}</h3>
-                    <p className="text-slate-500 leading-relaxed text-lg px-4">
+                    <h3 className="text-xl sm:text-2xl font-serif font-bold mb-3 text-white">{step.title}</h3>
+                    <p className="text-slate-300 leading-relaxed text-sm sm:text-base">
                       {step.desc}
                     </p>
 
                     {i < t.howItWorks.steps.length - 1 && (
-                      <div className="hidden md:block absolute top-10 -right-6 z-0">
-                        <ChevronRight className="w-10 h-10 text-amber-600/10" />
+                      <div className="hidden lg:block absolute top-1/2 -right-6 -translate-y-1/2 z-20 pointer-events-none">
+                        <ChevronRight className="w-8 h-8 text-amber-500/40" />
                       </div>
                     )}
                   </div>
@@ -2095,7 +2107,7 @@ export default function App() {
               <div className="text-center">
                 <button 
                   onClick={handleFreeReportClick}
-                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-10 py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
+                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
                 >
                   {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
                 </button>
@@ -2673,6 +2685,134 @@ export default function App() {
                                 onPlaceSelected={(place) => setFormData(prev => ({...prev, birthPlace: place.formatted_address || ''}))}
                               />
                             </div>
+
+                            {/* Relationship & Marriage Blueprint specific fields in Step 2 */}
+                            {selectedPlan?.id === 'marriage' && (
+                              <div className="bg-gradient-to-b from-[#120c2e] to-[#0a071d] p-5 sm:p-6 rounded-2xl border border-amber-500/30 space-y-5 shadow-xl relative overflow-hidden mt-5">
+                                <div className="text-xs font-serif font-bold text-amber-300 border-b border-amber-500/20 pb-2.5 flex items-center gap-2">
+                                  <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">💍</span>
+                                  <span className="tracking-wide text-amber-200 font-medium text-sm">
+                                    {lang === 'en' ? "Relationship & Marriage Details" : "रिश्ते एवं विवाह संबंधी जानकारी"}
+                                  </span>
+                                </div>
+
+                                {/* Relationship Status Dropdown */}
+                                <div>
+                                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-2 text-amber-200/90">
+                                    {lang === 'en' ? "Current Relationship Status" : "वर्तमान रिश्ते की स्थिति"} <span className="text-rose-400">*</span>
+                                  </label>
+                                  <div className="relative">
+                                    <select
+                                      required
+                                      className="w-full px-4 py-3.5 rounded-2xl border border-amber-500/30 focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 outline-none text-amber-100 font-medium text-sm bg-[#161133] cursor-pointer appearance-none transition-all pr-10 shadow-lg hover:border-amber-400/50"
+                                      value={formData.relationshipStatus}
+                                      onChange={e => {
+                                        const newStatus = e.target.value;
+                                        setFormData(prev => ({
+                                          ...prev,
+                                          relationshipStatus: newStatus,
+                                          marriageMonthYear: newStatus === 'married' ? prev.marriageMonthYear : '',
+                                          reportIntent: ''
+                                        }));
+                                      }}
+                                    >
+                                      <option value="" className="bg-[#120d2d] text-slate-400 font-sans">{lang === 'en' ? "-- Select Relationship Status --" : "-- रिश्ते की स्थिति चुनें --"}</option>
+                                      <option value="single" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Single" : "अविवाहित (Single)"}</option>
+                                      <option value="in_relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "In a Relationship" : "रिश्ते में (In a Relationship)"}</option>
+                                      <option value="engaged" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Engaged" : "सगाई हो चुकी है (Engaged)"}</option>
+                                      <option value="married" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Married" : "विवाहित (Married)"}</option>
+                                      <option value="separated_divorced" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Separated / Divorced" : "अलग / तलाकशुदा (Separated / Divorced)"}</option>
+                                    </select>
+                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-amber-400">
+                                      <ChevronDown className="w-4 h-4" />
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Conditional Marriage Month & Year field */}
+                                {formData.relationshipStatus === 'married' && (
+                                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-2 text-amber-200/90">
+                                      {lang === 'en' ? "Marriage Month & Year" : "विवाह का महीना एवं वर्ष"} <span className="text-rose-400">*</span>
+                                    </label>
+                                    <input
+                                      type="month"
+                                      required
+                                      className="w-full px-4 py-3.5 rounded-2xl border border-amber-500/30 focus:border-amber-400 outline-none text-amber-100 font-medium text-sm bg-[#161133] [color-scheme:dark] shadow-lg"
+                                      value={formData.marriageMonthYear}
+                                      onChange={e => setFormData(prev => ({ ...prev, marriageMonthYear: e.target.value }))}
+                                    />
+                                  </motion.div>
+                                )}
+
+                                {/* Optional Report Intent dropdown, shown AFTER relationshipStatus is selected */}
+                                {Boolean(formData.relationshipStatus) && (
+                                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5 text-amber-200/90">
+                                      {lang === 'en' ? "What would you like this report to focus on? (Optional)" : "आप इस रिपोर्ट में किस बात पर ध्यान देना चाहते हैं? (वैकल्पिक)"}
+                                    </label>
+                                    <p className="text-[11px] text-amber-300/70 mb-2">
+                                      {lang === 'en' ? "Leave blank if you'd like a balanced report." : "संतुलित रिपोर्ट के लिए इसे खाली छोड़ दें।"}
+                                    </p>
+                                    <div className="relative">
+                                      <select
+                                        className="w-full px-4 py-3.5 rounded-2xl border border-amber-500/30 focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 outline-none text-amber-100 font-medium text-sm bg-[#161133] cursor-pointer appearance-none transition-all pr-10 shadow-lg hover:border-amber-400/50"
+                                        value={formData.reportIntent}
+                                        onChange={e => setFormData(prev => ({ ...prev, reportIntent: e.target.value }))}
+                                      >
+                                        <option value="" className="bg-[#120d2d] text-slate-400 font-sans">{lang === 'en' ? "-- Balanced Report (Default) --" : "-- संतुलित रिपोर्ट (डिफ़ॉल्ट) --"}</option>
+                                        {formData.relationshipStatus === 'single' && (
+                                          <>
+                                            <option value="Finding the Right Partner" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Finding the Right Partner" : "उपयुक्त जीवनसाथी की खोज"}</option>
+                                            <option value="Understanding My Relationship Patterns" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Understanding My Relationship Patterns" : "अपने रिश्ते के पैटर्न को समझना"}</option>
+                                            <option value="Marriage Timing" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Marriage Timing" : "विवाह का समय"}</option>
+                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
+                                          </>
+                                        )}
+                                        {formData.relationshipStatus === 'in_relationship' && (
+                                          <>
+                                            <option value="Understanding My Relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Understanding My Relationship" : "अपने रिश्ते को समझना"}</option>
+                                            <option value="Strengthening My Relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Strengthening My Relationship" : "रिश्ते को मजबूत बनाना"}</option>
+                                            <option value="Marriage Readiness" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Marriage Readiness" : "विवाह की तत्परता"}</option>
+                                            <option value="Long-Term Compatibility" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Long-Term Compatibility" : "दीर्घकालिक अनुकूलता"}</option>
+                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
+                                          </>
+                                        )}
+                                        {formData.relationshipStatus === 'engaged' && (
+                                          <>
+                                            <option value="Preparing for Marriage" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Preparing for Marriage" : "विवाह की तैयारी"}</option>
+                                            <option value="Building a Strong Foundation" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Building a Strong Foundation" : "मजबूत नींव का निर्माण"}</option>
+                                            <option value="Long-Term Compatibility" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Long-Term Compatibility" : "दीर्घकालिक अनुकूलता"}</option>
+                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
+                                          </>
+                                        )}
+                                        {formData.relationshipStatus === 'married' && (
+                                          <>
+                                            <option value="Strengthening My Marriage" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Strengthening My Marriage" : "वैवाहिक जीवन को मजबूत बनाना"}</option>
+                                            <option value="Improving Communication" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Improving Communication" : "संवाद एवं समझ में सुधार"}</option>
+                                            <option value="Family Harmony" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Family Harmony" : "पारिवारिक सामंजस्य"}</option>
+                                            <option value="Long-Term Relationship Growth" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Long-Term Relationship Growth" : "दीर्घकालिक संबंध वृद्धि"}</option>
+                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
+                                          </>
+                                        )}
+                                        {formData.relationshipStatus === 'separated_divorced' && (
+                                          <>
+                                            <option value="Healing & Moving Forward" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Healing & Moving Forward" : "मानसिक स्वास्थ्य एवं आगे बढ़ना"}</option>
+                                            <option value="Exploring a New Relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Exploring a New Relationship" : "नए रिश्ते की संभावना"}</option>
+                                            <option value="Remarriage Possibilities" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Remarriage Possibilities" : "पुनर्विवाह की संभावना"}</option>
+                                            <option value="Understanding Past Relationship Patterns" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Understanding Past Relationship Patterns" : "अतीत के पैटर्न को समझना"}</option>
+                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
+                                          </>
+                                        )}
+                                      </select>
+                                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-amber-400">
+                                        <ChevronDown className="w-4 h-4" />
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                )}
+                              </div>
+                            )}
                           </>
                         )}
 
@@ -2699,6 +2839,16 @@ export default function App() {
                                 if (!formData.unknownTime && (!formData.timeHour || !formData.timeMinute)) {
                                   triggerAlert(lang === 'en' ? "Please enter your time of birth or check 'Exact Time Unknown'." : "कृपया अपना जन्म समय दर्ज करें या 'सटीक समय नहीं पता' पर टिक करें।");
                                   return;
+                                }
+                                if (selectedPlan?.id === 'marriage') {
+                                  if (!formData.relationshipStatus) {
+                                    triggerAlert(lang === 'en' ? "Please select your current relationship status." : "कृपया अपनी वर्तमान रिश्ते की स्थिति चुनें।");
+                                    return;
+                                  }
+                                  if (formData.relationshipStatus === 'married' && !formData.marriageMonthYear) {
+                                    triggerAlert(lang === 'en' ? "Please select your marriage month and year." : "कृपया विवाह का महीना और वर्ष चुनें।");
+                                    return;
+                                  }
                                 }
                                 if (selectedPlan?.id === 'match') {
                                   if (!partnerDetails.birthPlace.trim()) {
@@ -2989,135 +3139,26 @@ export default function App() {
                       ? "Real predictions and celestial feedback from verified seekers who transformed their paths."
                       : "अपनी जीवन यात्रा में सकारात्मक बदलाव महसूस करने वाले जातकों के वास्तविक और सत्यापित अनुभव।"}
                   </p>
-                  {/* Goal Filter Pills for Testimonials - Hidden during review submission */}
-                  {!showFeedbackForm && (
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-                      {[
-                        { id: 'all' as const, labelEn: '🌟 All Reviews', labelHi: '🌟 सभी समीक्षाएं' },
-                        { id: 'career' as const, labelEn: '💼 Career & Business', labelHi: '💼 करियर एवं व्यापार' },
-                        { id: 'relationship' as const, labelEn: '💍 Marriage & Relationship', labelHi: '💍 विवाह एवं संबंध' },
-                        { id: 'yearly' as const, labelEn: '🔮 Yearly Forecast', labelHi: '🔮 वार्षिक भविष्यफल' }
-                      ].map((filterTab) => (
-                        <button
-                          key={filterTab.id}
-                          type="button"
-                          onClick={() => {
-                            setReviewGoalFilter(filterTab.id);
-                            setVisibleReviewCount(6);
-                          }}
-                          className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer border ${
-                            reviewGoalFilter === filterTab.id
-                              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:border-amber-300'
-                          }`}
-                        >
-                          {lang === 'en' ? filterTab.labelEn : filterTab.labelHi}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {!showFeedbackForm && (
-                    <button 
-                      onClick={() => {
-                        setShowFeedbackForm(true);
-                        setTimeout(() => {
-                          document.getElementById('feedback-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 100);
-                      }}
-                      className="mt-6 px-5 py-3.5 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-2xl hover:shadow-amber-500/20 shadow-amber-900/40 border border-amber-500/30 transition-all font-bold tracking-wider text-xs uppercase cursor-pointer hover:scale-105 active:scale-95 inline-flex items-center gap-2"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-200 animate-pulse" />
-                      {lang === 'en' ? "Loved us? Leave a review" : "पसंद आया? समीक्षा लिखें"}
-                    </button>
-                  )}
                 </div>
 
-                {/* Grid layout for reviews and feedback submission form */}
+                {/* Animated Testimonial Carousel */}
+                {!showFeedbackForm && (
+                  <div className="mb-8">
+                    <TestimonialCarousel 
+                      testimonials={testimonials}
+                      lang={lang}
+                      showFeedbackForm={showFeedbackForm}
+                      setShowFeedbackForm={setShowFeedbackForm}
+                      reviewGoalFilter={reviewGoalFilter}
+                      setReviewGoalFilter={setReviewGoalFilter}
+                      isFetchingTestimonials={isFetchingTestimonials}
+                    />
+                  </div>
+                )}
+
+                {/* Grid layout for feedback submission form */}
                 <div className="grid lg:grid-cols-12 gap-12 items-start">
                   
-                  {/* Reviews Grid List - Hidden when submitting review */}
-                  {!showFeedbackForm && (
-                    <div className="lg:col-span-12">
-                      {isFetchingTestimonials ? (
-                        <div className="py-12 text-center text-slate-400 text-sm flex flex-col items-center gap-3">
-                          <Loader2 className="w-6 h-6 animate-spin text-amber-600" />
-                          <span>{lang === 'en' ? "Aligning cosmic feedback..." : "अनुभव संरेखित किए जा रहे हैं..."}</span>
-                        </div>
-                      ) : testimonials.length === 0 ? (
-                        <div className="py-8 text-center text-slate-400 text-sm italic">
-                          {lang === 'en' ? "No verified testimonials found. Be the first to share your journey!" : "कोई सत्यापित अनुभव उपलब्ध नहीं है। अपना अनुभव साझा करने वाले पहले व्यक्ति बनें!"}
-                        </div>
-                      ) : (() => {
-                        const filteredList = testimonials.filter((item) => {
-                          if (reviewGoalFilter === 'all') return true;
-                          const commentLower = (item.comment || '').toLowerCase();
-                          if (reviewGoalFilter === 'career') {
-                            return /career|job|work|business|promotion|money|wealth|नौकरी|करियर|व्यापार|प्रमोशन|धन/.test(commentLower);
-                          }
-                          if (reviewGoalFilter === 'relationship') {
-                            return /marriag|wedding|spouse|partner|relation|match|love|milan|विवाह|शादी|जीवनसाथी|रिश्ता|मिलान/.test(commentLower);
-                          }
-                          if (reviewGoalFilter === 'yearly') {
-                            return /year|forecast|dasha|future|predict|period|202|वर्ष|भविष्य|दशा|वार्षिक/.test(commentLower);
-                          }
-                          return true;
-                        });
-                        const displayList = filteredList.length > 0 ? filteredList : testimonials;
-
-                        return (
-                          <>
-                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                              {displayList.slice(0, visibleReviewCount).map((item) => (
-                                <motion.div 
-                                  key={item.id}
-                                  initial={{ opacity: 0, y: 15 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all duration-300"
-                                >
-                                  <div className="flex items-center gap-1.5 mb-4 select-none">
-                                    {[...Array(5)].map((_, i) => (
-                                      <Star 
-                                        key={i} 
-                                        className={`w-4 h-4 ${i < item.rating ? 'text-orange-500 fill-orange-500' : 'text-slate-200'}`} 
-                                      />
-                                    ))}
-                                  </div>
-                                  <p className="text-slate-600 text-xs leading-relaxed mb-4 italic select-text">
-                                    "{item.comment}"
-                                  </p>
-                                  <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                                    <span className="font-serif font-bold text-xs text-slate-800">
-                                      {item.name === 'Anonymous' ? (lang === 'en' ? 'Anonymous' : 'अज्ञात') : item.name}
-                                    </span>
-                                    <span className="text-[9px] font-black tracking-wider text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full select-none">
-                                      {lang === 'en' ? "Verified Seeker" : "सत्यापित साधक"}
-                                    </span>
-                                  </div>
-                                </motion.div>
-                              ))}
-                            </div>
-
-                            {displayList.length > visibleReviewCount && (
-                              <div className="mt-8 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => setVisibleReviewCount(prev => prev + 3)}
-                                  className="text-amber-600 hover:text-amber-700 font-extrabold text-sm underline decoration-amber-400 decoration-2 underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                                >
-                                  <Sparkles className="w-4 h-4 text-amber-500" />
-                                  <span>
-                                    {lang === 'en' ? "Read More Reviews" : "और भी समीक्षाएं देखें"}
-                                  </span>
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
-                  )}
-
                   {/* Submit Feedback Form - Full width centered when open */}
                   {showFeedbackForm && (
                     <motion.div 
@@ -4345,13 +4386,10 @@ export default function App() {
           selectedPlanName={selectedPlan?.name}
           price={selectedPlan?.price}
           onCtaClick={() => {
-            if (!showOrderForm) {
-              setShowOrderForm(true);
+            const el = document.getElementById('pricing');
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' });
             }
-            setTimeout(() => {
-              const el = document.getElementById('order') || document.getElementById('pricing');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
           }}
         />
       )}

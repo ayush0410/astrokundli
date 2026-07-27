@@ -123,7 +123,7 @@ export function renderCoverPageSection(
       <div style="text-align: center; font-size: 8pt; color: #94A3B8; margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
         <div style="display: flex; align-items: center; gap: 4px;">
           ${getReportSvgIcon('authenticated', 14, '#059669')}
-          <span>Confirmed & Authenticated by Astrokundli AI Computational Engine</span>
+          <span>Confirmed & Authenticated by AstroKundli AI Computational Engine</span>
         </div>
         <div>https://astrokundliai.com</div>
       </div>

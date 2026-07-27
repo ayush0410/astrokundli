@@ -26,12 +26,15 @@ import { calculate12MonthCareerOpportunityCalendar } from '../engine/opportunity
 import { calculateIdealCareerPath } from '../engine/idealCareerPathEngine';
 
 export interface CareerReportInputData {
-  seekerName: string;
+  seekerName?: string;
+  name?: string;
   dob: string;
-  tob: string;
-  pob: string;
+  tob?: string;
+  pob?: string;
+  birthPlace?: string;
   orderId?: string;
   isHindi?: boolean;
+  lang?: string;
   reportText?: string;
   reportTitle?: string;
   astroData?: any;
@@ -103,7 +106,12 @@ function extractParagraphs(text?: string, maxParagraphs = 10): string[] {
 }
 
 function calculateAstroProfile(data: CareerReportInputData) {
-  const { seekerName, dob, pob, tob, isHindi = false, astroData } = data;
+  const seekerName = data.seekerName || data.name || 'Valued Seeker';
+  const pob = data.pob || data.birthPlace || 'Location';
+  const dob = data.dob || '1995-01-01';
+  const tob = data.tob || '08:00 AM';
+  const isHindi = data.isHindi || data.lang === 'hi' || false;
+  const astroData = data.astroData;
   const seed = getSeedHash(`${seekerName}_${dob}_${pob}_${tob}`);
 
   const lagnaSignIdx = astroData?.ascendantSignIdx ?? (seed % 12);
@@ -627,7 +635,13 @@ function cleanCareerOverviewText(rawText: string, isHindi = false): string {
 }
 
 export function generateCompleteCareerReportHTML(data: CareerReportInputData): string {
-  const { seekerName, dob, tob, pob, orderId = "CK-EXP-8892", isHindi = false, reportText = "" } = data;
+  const seekerName = data.seekerName || data.name || 'Valued Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || '08:00 AM';
+  const pob = data.pob || data.birthPlace || 'Not Provided';
+  const orderId = data.orderId || 'CK-EXP-8892';
+  const isHindi = data.isHindi || data.lang === 'hi' || false;
+  const reportText = data.reportText || '';
   const seed = getSeedHash(`${seekerName}_${dob}_${pob}_${tob}`);
   const profile = calculateAstroProfile(data);
   const reportTitle = data.reportTitle || (isHindi ? 'करियर एवं संपत्ति ब्लूप्रिंट' : 'Career & Wealth Blueprint');
@@ -1120,7 +1134,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
 
       <div style="border-top: 1px solid #E2E8F0; padding-top: 14px; font-size: 12px; color: #64748B; line-height: 1.4;">
         Visit us again for personalized guidance on Career, Marriage, Compatibility, Yearly Forecasts<br/>
-        <strong style="color: #B45309; font-size: 12.5px;">www.astrokundliai.com</strong>
+        <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; font-size: 12.5px; text-decoration: none; font-weight: 700;">https://astrokundliai.com</a>
       </div>
 
     </div>

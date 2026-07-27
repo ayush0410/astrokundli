@@ -155,7 +155,7 @@ export interface MonthHeatmapItem {
   cautionReason?: string;
 }
 
-export function renderYearlyForecastHeatmap(items: MonthHeatmapItem[], isHindi = false): string {
+export function renderYearlyForecastHeatmap(items: MonthHeatmapItem[], isHindi = false, customTitle?: string): string {
   const getStyle = (s: number, raw?: number) => {
     const val = raw ?? (s >= 5 ? 90 : s === 4 ? 80 : s === 3 ? 70 : s === 2 ? 60 : 50);
     if (val >= 90) return { bg: '#ECFDF5', text: '#065F46', border: '#A7F3D0', badgeBg: '#D1FAE5' };
@@ -194,13 +194,15 @@ export function renderYearlyForecastHeatmap(items: MonthHeatmapItem[], isHindi =
     </div>
   `).join('');
 
+  const displayTitle = customTitle !== undefined ? customTitle : (isHindi ? '12-मासिक अवसर कैलेंडर' : '12-Month Opportunity Calendar');
+
   return `
     <div style="margin: 8px 0;" class="avoid-break">
       <!-- Title & Scale Legend -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]};">
-          ${isHindi ? '12-मासिक करियर अवसर कैलेंडर' : '12-Month Career Opportunity Calendar'}
-        </div>
+        ${displayTitle ? `<div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]};">
+          ${displayTitle}
+        </div>` : '<div></div>'}
         <div style="font-size: 10.5px; font-weight: 700; color: #047857;">
           ${isHindi 
             ? '5★ सर्वोच्च (90-100) • 4★ वृद्धि (80-89) • 3★ प्रगति (70-79) • 2★ समीक्षा • 1★ सावधानी' 
@@ -211,8 +213,8 @@ export function renderYearlyForecastHeatmap(items: MonthHeatmapItem[], isHindi =
       <!-- Instruction banner -->
       <div style="font-size: 11.5px; color: #1E293B; margin-bottom: 6px; line-height: 1.3; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 4px 8px;">
         ${isHindi 
-          ? 'यह 12-मासिक कैलेंडर आपकी कुंडली के दशा चक्र, मासिक ग्रह गोचर और योगों के गणितीय विश्लेषण पर आधारित है।'
-          : 'Deterministic 12-month calendar computed mathematically from your Vimshottari dasha, planetary transits, and yoga activations.'}
+          ? 'यह 12-मासिक कैलेंडर आपके जन्म विवरण, सामंजस्य संकेतकों और जीवन चरण चक्रों के विश्लेषण पर आधारित है।'
+          : '12-month calendar computed mathematically from your birth profile, relational harmony indicators, and life stage timing cycles.'}
       </div>
 
       <!-- 12-Month Grid -->
