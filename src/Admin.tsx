@@ -90,9 +90,13 @@ interface Stats {
     name: string;
     email: string;
     status: string;
+    rawStatus?: string;
+    paymentId?: string | null;
+    failureReason?: string | null;
     refundStatus?: string;
     refundAmount?: number | null;
     createdAt: string;
+    isResolved?: boolean;
   }>;
 }
 
@@ -117,6 +121,9 @@ interface OrderDetails {
   plan: string;
   status: string;
   amount: number;
+  paymentId?: string | null;
+  failureReason?: string | null;
+  isResolved?: boolean;
   reportText?: string | null;
   geoData?: any;
   refundAmount?: number | null;
@@ -262,6 +269,35 @@ const Admin: React.FC = () => {
       }
     } catch (err) {
       setMsg({ text: 'Connection failed while updating details', type: 'error' });
+    }
+  };
+
+  const handleMarkResolved = async (orderId: string) => {
+    try {
+      const res = await fetch('/api/admin/resolve-issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId })
+      });
+      if (res.ok) {
+        setStats(prev => {
+          if (!prev) return prev;
+          const updated = prev.problematicOrders.filter(o => o.orderId !== orderId);
+          return {
+            ...prev,
+            problematicOrders: updated
+          };
+        });
+        if (foundOrder && foundOrder.orderId === orderId) {
+          setFoundOrder(prev => prev ? { ...prev, isResolved: true } : null);
+        }
+        setMsg({ text: `Order ${orderId} marked as resolved!`, type: 'success' });
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setMsg({ text: errData.error || 'Failed to resolve issue', type: 'error' });
+      }
+    } catch (err) {
+      setMsg({ text: 'Connection error while resolving issue', type: 'error' });
     }
   };
 
@@ -1246,6 +1282,7 @@ const Admin: React.FC = () => {
                   <tr>
                     <th className="p-3.5">Order ID & User</th>
                     <th className="p-3.5">Status</th>
+                    <th className="p-3.5">Failure Reason / Notes</th>
                     <th className="p-3.5">Refund Info</th>
                     <th className="p-3.5">Date</th>
                     <th className="p-3.5 text-right">Action</th>
@@ -1254,19 +1291,25 @@ const Admin: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {stats?.problematicOrders && stats.problematicOrders.length > 0 ? (
                     stats.problematicOrders.map((order) => (
-                      <tr key={order.orderId} className="hover:bg-slate-800/80 transition-colors">
+                      <tr key={order.orderId} className="hover:bg-slate-50 transition-colors">
                         <td className="p-3.5">
-                          <p className="font-mono font-bold text-amber-400 text-sm">{order.orderId}</p>
+                          <p className="font-mono font-bold text-amber-600 text-sm">{order.orderId}</p>
                           <p className="font-bold text-slate-900">{order.name}</p>
                           <p className="text-slate-500 font-mono text-[11px]">{order.email}</p>
                         </td>
                         <td className="p-3.5">
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${
+                            order.status === 'payment_pending' ? 'bg-slate-900 text-amber-400 border-amber-500/40' :
                             order.status === 'failed' ? 'bg-slate-900 text-rose-400 border-rose-500/40' :
                             order.status === 'refunded' ? 'bg-slate-900 text-purple-400 border-purple-500/40' : 'bg-slate-900 text-amber-400 border-amber-500/40'
                           }`}>
-                            {order.status}
+                            {order.status === 'payment_pending' ? 'Payment pending' : order.status}
                           </span>
+                        </td>
+                        <td className="p-3.5 max-w-[220px]">
+                          <p className="text-slate-700 font-medium text-xs break-words">
+                            {order.failureReason || (order.status === 'payment_pending' ? 'Order initialized before payment' : 'None')}
+                          </p>
                         </td>
                         <td className="p-3.5 text-slate-800 font-medium">
                           {order.refundStatus || order.refundAmount ? (
@@ -1277,26 +1320,36 @@ const Admin: React.FC = () => {
                             <span className="text-slate-400 italic">None</span>
                           )}
                         </td>
-                        <td className="p-3.5 font-mono text-slate-600">
+                        <td className="p-3.5 font-mono text-slate-600 whitespace-nowrap">
                           {new Date(order.createdAt).toLocaleString('en-IN', {
                             dateStyle: 'medium',
                             timeStyle: 'short'
                           })}
                         </td>
-                        <td className="p-3.5 text-right">
-                          <button
-                            onClick={() => selectOrderById(order.orderId)}
-                            className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-700 rounded-lg font-extrabold text-xs transition-all shadow-sm"
-                          >
-                            Manage Order
-                          </button>
+                        <td className="p-3.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => selectOrderById(order.orderId)}
+                              className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-700 rounded-lg font-extrabold text-xs transition-all shadow-sm"
+                            >
+                              Manage Order
+                            </button>
+                            <button
+                              onClick={() => handleMarkResolved(order.orderId)}
+                              className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-600 rounded-lg font-extrabold text-xs transition-all shadow-sm flex items-center gap-1"
+                              title="Mark issue as resolved and hide from pending list"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />
+                              Mark Resolved
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={5} className="p-12 text-center text-slate-500 italic">
-                        No problematic orders found in system. All systems operating normally.
+                      <td colSpan={6} className="p-12 text-center text-slate-500 italic">
+                        No pending issues found in system. All systems operating normally.
                       </td>
                     </tr>
                   )}

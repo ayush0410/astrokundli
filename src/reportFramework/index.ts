@@ -15,3 +15,4 @@ export * from './visualizationSystem';
 export * from './generators/generateCareerReport';
 export * from './generators/generateBasicReport';
 export * from './generators/generateRelationshipReport';
+export * from './generators/generateCompatibilityReport';

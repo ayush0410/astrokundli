@@ -416,6 +416,7 @@ export default function App() {
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [latestOrderId, setLatestOrderId] = useState<string | null>(null);
+  const [isTestMode, setIsTestMode] = useState<boolean>(true);
   const [isQueued, setIsQueued] = useState(false);
   const [showTrackModal, setShowTrackModal] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -1333,14 +1334,11 @@ export default function App() {
     }
 
     try {
-      // 1. Get Razorpay key
+      // 1. Get Razorpay key info
       const keyRes = await fetch('/api/razorpay-key');
       const keyData = await keyRes.json();
-      if (!keyRes.ok || !keyData.keyId) {
-        throw new Error("Could not retrieve payment credentials");
-      }
 
-      // 2. Create Razorpay order on our server
+      // 2. Create order on server
       const orderRes = await fetch('/api/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1365,7 +1363,8 @@ export default function App() {
           relationshipStatus: formData.relationshipStatus || null,
           marriageMonthYear: formData.marriageMonthYear || null,
           reportIntent: formData.reportIntent || null,
-          couponCode: appliedCoupon?.code || null
+          couponCode: appliedCoupon?.code || null,
+          isTestMode: isTestMode
         })
       });
       const orderData = await orderRes.json();
@@ -1375,7 +1374,35 @@ export default function App() {
 
       const standardOrderId = orderData.orderId || generateStandardOrderId();
 
-      // 3. Open Razorpay checkout options
+      // If test mode is active (or backend responded in test mode), perform instant simulated verification
+      if (isTestMode || orderData.isTestMode) {
+        setPaymentStep('processing');
+        const testPaymentId = `pay_test_${Date.now()}`;
+        const verifyRes = await fetch('/api/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: orderData.id,
+            razorpay_payment_id: testPaymentId,
+            razorpay_signature: 'test_signature',
+            isTestMode: true
+          })
+        });
+        const verifyData = await verifyRes.json();
+        if (verifyRes.ok && verifyData.success) {
+          await generateAIReport({
+            id: testPaymentId,
+            amount: amount,
+            trackingId: standardOrderId,
+            geoData: null
+          });
+        } else {
+          throw new Error("Test payment verification failed");
+        }
+        return;
+      }
+
+      // 3. Open standard Razorpay checkout modal
       const options = {
         key: keyData.keyId,
         amount: orderData.amount,
@@ -1550,7 +1577,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#03010a] text-slate-100 font-sans relative">
-      <header className={`fixed top-0 w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
+      {/* Test Mode Banner */}
+      <div className={`w-full text-xs font-semibold py-1.5 px-4 flex items-center justify-between transition-colors z-[60] relative ${isTestMode ? 'bg-amber-600/90 text-white shadow-inner' : 'bg-slate-800/80 text-slate-300'}`}>
+        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+            <span>{isTestMode ? "🧪 TEST MODE ACTIVE — Instant Payment Simulation Enabled" : "💳 LIVE PAYMENT MODE"}</span>
+          </div>
+          <button 
+            type="button"
+            onClick={() => setIsTestMode(!isTestMode)}
+            className={`px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              isTestMode 
+                ? 'bg-amber-100 hover:bg-white text-amber-900 shadow-sm' 
+                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30'
+            }`}
+          >
+            {isTestMode ? "Switch to Live Mode" : "Enable Test Mode"}
+          </button>
+        </div>
+      </div>
+
+      <header className={`fixed top-[28px] w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center text-[16px]">
           <div className="flex items-center gap-2 sm:gap-3 cursor-pointer" onClick={() => window.location.href = '/'}>
             <div className="relative w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center shrink-0">
@@ -2719,7 +2767,6 @@ export default function App() {
                                       <option value="" className="bg-[#120d2d] text-slate-400 font-sans">{lang === 'en' ? "-- Select Relationship Status --" : "-- रिश्ते की स्थिति चुनें --"}</option>
                                       <option value="single" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Single" : "अविवाहित (Single)"}</option>
                                       <option value="in_relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "In a Relationship" : "रिश्ते में (In a Relationship)"}</option>
-                                      <option value="engaged" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Engaged" : "सगाई हो चुकी है (Engaged)"}</option>
                                       <option value="married" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Married" : "विवाहित (Married)"}</option>
                                       <option value="separated_divorced" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Separated / Divorced" : "अलग / तलाकशुदा (Separated / Divorced)"}</option>
                                     </select>
@@ -2774,14 +2821,6 @@ export default function App() {
                                             <option value="Understanding My Relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Understanding My Relationship" : "अपने रिश्ते को समझना"}</option>
                                             <option value="Strengthening My Relationship" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Strengthening My Relationship" : "रिश्ते को मजबूत बनाना"}</option>
                                             <option value="Marriage Readiness" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Marriage Readiness" : "विवाह की तत्परता"}</option>
-                                            <option value="Long-Term Compatibility" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Long-Term Compatibility" : "दीर्घकालिक अनुकूलता"}</option>
-                                            <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
-                                          </>
-                                        )}
-                                        {formData.relationshipStatus === 'engaged' && (
-                                          <>
-                                            <option value="Preparing for Marriage" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Preparing for Marriage" : "विवाह की तैयारी"}</option>
-                                            <option value="Building a Strong Foundation" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Building a Strong Foundation" : "मजबूत नींव का निर्माण"}</option>
                                             <option value="Long-Term Compatibility" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "Long-Term Compatibility" : "दीर्घकालिक अनुकूलता"}</option>
                                             <option value="General Relationship Guidance" className="bg-[#120d2d] text-amber-100 font-sans">{lang === 'en' ? "General Relationship Guidance" : "सामान्य संबंध मार्गदर्शन"}</option>
                                           </>
