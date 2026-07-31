@@ -171,11 +171,18 @@ const Admin: React.FC = () => {
   const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const [dateRange, setDateRange] = useState({ start: monthAgo, end: today });
 
+  const getAdminAuthHeaders = () => {
+    const token = sessionStorage.getItem('admin_token') || sessionStorage.getItem('admin_auth');
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+  };
+
   const fetchStats = async () => {
     if (!isAuthenticated) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/stats?start=${dateRange.start}&end=${dateRange.end}`);
+      const res = await fetch(`/api/admin/stats?start=${dateRange.start}&end=${dateRange.end}`, {
+        headers: getAdminAuthHeaders()
+      });
       const data = await res.json();
       if (res.ok) setStats(data);
     } catch (err) {
@@ -198,9 +205,13 @@ const Admin: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password })
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         setIsAuthenticated(true);
         sessionStorage.setItem('admin_auth', 'true');
+        if (data.token) {
+          sessionStorage.setItem('admin_token', data.token);
+        }
       } else {
         setLoginError('Invalid Administrator Password');
       }
@@ -217,6 +228,7 @@ const Admin: React.FC = () => {
 
   const handleLogout = () => {
     sessionStorage.removeItem('admin_auth');
+    sessionStorage.removeItem('admin_token');
     setIsAuthenticated(false);
   };
 
@@ -229,7 +241,9 @@ const Admin: React.FC = () => {
     setOrderQuery(cleanId);
     setActiveTab('order_management');
     try {
-      const res = await fetch(`/api/admin/order/${encodeURIComponent(cleanId)}`);
+      const res = await fetch(`/api/admin/order/${encodeURIComponent(cleanId)}`, {
+        headers: getAdminAuthHeaders()
+      });
       const data = await res.json();
       if (res.ok) {
         setFoundOrder(data);
@@ -253,7 +267,7 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/update-refund', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({
           orderId: foundOrder.orderId,
           ...fieldsToUpdate
@@ -276,7 +290,7 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/resolve-issue', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({ orderId })
       });
       if (res.ok) {
@@ -330,13 +344,15 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/regenerate-scratch', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({ orderId: foundOrder.orderId })
       });
       const data = await res.json();
       if (res.ok) {
         setMsg({ text: 'Report regenerated from scratch successfully! PDF downloaded.', type: 'success' });
-        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
+        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`, {
+          headers: getAdminAuthHeaders()
+        });
         if (freshRes.ok) {
           const freshData = await freshRes.json();
           setFoundOrder(freshData);
@@ -362,7 +378,7 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/generate-pdf', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({ orderId: foundOrder.orderId })
       });
       const data = await res.json();
@@ -407,7 +423,7 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/send-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({
           orderId: foundOrder.orderId,
           fileBase64: uploadedFileBase64,
@@ -421,7 +437,9 @@ const Admin: React.FC = () => {
         setUploadedFileBase64(null);
         setUploadedFileName('');
         setCustomEmailMessage('');
-        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
+        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`, {
+          headers: getAdminAuthHeaders()
+        });
         if (freshRes.ok) {
           const freshData = await freshRes.json();
           setFoundOrder(freshData);
@@ -447,7 +465,7 @@ const Admin: React.FC = () => {
     try {
       const res = await fetch('/api/admin/send-whatsapp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
         body: JSON.stringify({
           orderId: foundOrder.orderId,
           customMessage: customWaMessage,
@@ -480,7 +498,9 @@ const Admin: React.FC = () => {
           }
         }
         setCustomWaMessage('');
-        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`);
+        const freshRes = await fetch(`/api/admin/order/${foundOrder.orderId}`, {
+          headers: getAdminAuthHeaders()
+        });
         if (freshRes.ok) {
           const freshData = await freshRes.json();
           setFoundOrder(freshData);

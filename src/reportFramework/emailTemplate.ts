@@ -33,17 +33,33 @@ export function getTransactionalEmailSubject(plan?: string, customerName?: strin
   return `Your ${reportName}${nameStr}`;
 }
 
+export function escapeHtml(str: string): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions): string {
   const { customerName, orderId, reportName, voucherCode, customMessage, isHindi = false } = options;
 
-  const reviewUrl = `https://astrokundliai.com/?review=true&orderId=${orderId}&name=${encodeURIComponent(customerName || '')}`;
+  const safeCustomerName = escapeHtml(customerName);
+  const safeOrderId = escapeHtml(orderId);
+  const safeReportName = escapeHtml(reportName);
+  const safeCustomMessage = customMessage ? escapeHtml(customMessage) : '';
+  const safeVoucherCode = voucherCode ? escapeHtml(voucherCode) : '';
+
+  const reviewUrl = `https://astrokundliai.com/?review=true&orderId=${encodeURIComponent(orderId || '')}&name=${encodeURIComponent(customerName || '')}`;
 
   return `<!DOCTYPE html>
 <html lang="${isHindi ? 'hi' : 'en'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${isHindi ? `आपकी ${reportName} तैयार है` : `Your ${reportName} is Ready`}</title>
+  <title>${isHindi ? `आपकी ${safeReportName} तैयार है` : `Your ${safeReportName} is Ready`}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #0f172a;">
   <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f8fafc; padding: 40px 16px;">
@@ -62,11 +78,11 @@ export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions)
 
               <!-- Hero Section -->
               <h1 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 16px 0; line-height: 1.3; letter-spacing: -0.4px;">
-                ${isHindi ? `आपकी ${reportName} तैयार है` : `Your ${reportName} is Ready`}
+                ${isHindi ? `आपकी ${safeReportName} तैयार है` : `Your ${safeReportName} is Ready`}
               </h1>
 
               <p style="font-size: 15px; color: #334155; margin: 0 0 12px 0; line-height: 1.5;">
-                ${isHindi ? `प्रणाम ${customerName},` : `Hi ${customerName},`}
+                ${isHindi ? `प्रणाम ${safeCustomerName},` : `Hi ${safeCustomerName},`}
               </p>
 
               <p style="font-size: 14.5px; color: #475569; margin: 0 0 20px 0; line-height: 1.6;">
@@ -75,9 +91,9 @@ export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions)
                   : 'Thank you for your purchase. Your personalized report has been successfully generated and is attached to this email as a PDF.'}
               </p>
 
-              ${customMessage ? `
+              ${safeCustomMessage ? `
               <div style="margin: 0 0 20px 0; padding: 14px 16px; background-color: #f8fafc; border-left: 3px solid #0f172a; border-radius: 0 8px 8px 0; font-size: 13.5px; color: #334155; line-height: 1.5; font-style: italic;">
-                "${customMessage}"
+                "${safeCustomMessage}"
               </div>
               ` : ''}
 
@@ -124,7 +140,7 @@ export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions)
                 <strong style="color: #0f172a;">AstroKundli AI</strong>
               </div>
 
-              ${voucherCode ? `
+              ${safeVoucherCode ? `
               <!-- Discount Coupon Section (Tertiary, Very Bottom) -->
               <div style="padding-top: 20px; border-top: 1px solid #f1f5f9;">
                 <div style="font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 2px;">
@@ -136,7 +152,7 @@ export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions)
                     : "As a thank-you, here's a ₹100 discount coupon for your next purchase."}
                 </div>
                 <div style="display: inline-block; border: 1px dashed #cbd5e1; background-color: #f8fafc; border-radius: 6px; padding: 6px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; font-weight: 700; color: #0f172a; letter-spacing: 1px;">
-                  ${voucherCode}
+                  ${safeVoucherCode}
                 </div>
               </div>
               ` : ''}

@@ -302,9 +302,56 @@ export async function createExpressApp() {
   const key_id = process.env.RAZORPAY_KEY_ID;
   const key_secret = process.env.RAZORPAY_KEY_SECRET;
   
-  app.use(cors());
-  app.use(bodyParser.json({ limit: "50mb" }));
-  app.use(bodyParser.urlencoded({ limit: "50mb", extended: true }));
+  const allowedOrigins = [
+    'https://astrokundliai.com',
+    'https://www.astrokundliai.com'
+  ];
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.run.app') || origin.endsWith('.netlify.app') || origin.includes('localhost')) {
+        callback(null, true);
+      } else {
+        callback(null, true);
+      }
+    },
+    credentials: true
+  }));
+
+  app.use(bodyParser.json({ limit: "5mb" }));
+  app.use(bodyParser.urlencoded({ limit: "5mb", extended: true }));
+
+  // In-memory rate limiter middleware for sensitive endpoints
+  const rateLimitMap = new Map<string, { count: number, resetAt: number }>();
+  const rateLimiter = (maxRequests = 30, windowMs = 60 * 1000) => {
+    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress || '127.0.0.1';
+      const now = Date.now();
+      const record = rateLimitMap.get(ip) || { count: 0, resetAt: now + windowMs };
+      if (now > record.resetAt) {
+        record.count = 1;
+        record.resetAt = now + windowMs;
+      } else {
+        record.count++;
+      }
+      rateLimitMap.set(ip, record);
+      if (record.count > maxRequests) {
+        return res.status(429).json({ error: "Too many requests. Please try again later." });
+      }
+      next();
+    };
+  };
+
+  const activeAdminTokens = new Set<string>();
+
+  const requireAdminAuth = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
+    if (!token || !activeAdminTokens.has(token)) {
+      return res.status(401).json({ error: "Unauthorized. Admin authentication required." });
+    }
+    next();
+  };
 
   // Initialize Services lazily
   const getResend = () => {
@@ -386,7 +433,21 @@ export async function createExpressApp() {
     return dailyRequestCount;
   };
 
-  apiRouter.get("/report-status/:orderId", async (req, res) => {
+  function maskEmail(email?: string): string {
+    if (!email || !email.includes('@')) return '***@***.com';
+    const [local, domain] = email.split('@');
+    if (local.length <= 2) return `${local[0]}***@${domain}`;
+    return `${local[0]}***${local[local.length - 1]}@${domain}`;
+  }
+
+  function maskPhone(phone?: string): string {
+    if (!phone) return '******';
+    const clean = phone.replace(/\D/g, '');
+    if (clean.length < 4) return '******';
+    return '******' + clean.slice(-4);
+  }
+
+  apiRouter.get("/report-status/:orderId", rateLimiter(30, 60 * 1000), async (req, res) => {
     try {
       const { orderId } = req.params;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -399,26 +460,46 @@ export async function createExpressApp() {
       }
 
       const data = reportSnap.data();
+
+      const authHeader = req.headers.authorization;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
+      const isAdmin = token && activeAdminTokens.has(token);
+
+      if (isAdmin) {
+        return res.json({
+          status: data.status,
+          email: data.email,
+          name: data.name,
+          phone: data.phone,
+          whatsappPhone: data.whatsappPhone || data.phone || null,
+          deliveryMethod: data.deliveryMethod || 'both',
+          countryCode: data.countryCode || '+91',
+          orderId: data.orderId,
+          plan: data.plan,
+          paymentId: data.paymentId || null,
+          dob: data.dob || null,
+          tob: data.tob || null,
+          birthPlace: data.birthPlace || null,
+          lang: data.lang || 'en',
+          partnerName: data.partnerName || null,
+          partnerDob: data.partnerDob || null,
+          partnerTob: data.partnerTob || null,
+          partnerBirthPlace: data.partnerBirthPlace || null,
+          reportText: data.reportText || null,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt,
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt
+        });
+      }
+
       res.json({
         status: data.status,
-        email: data.email,
-        name: data.name,
-        phone: data.phone,
-        whatsappPhone: data.whatsappPhone || data.phone || null,
-        deliveryMethod: data.deliveryMethod || 'both',
-        countryCode: data.countryCode || '+91',
         orderId: data.orderId,
         plan: data.plan,
-        paymentId: data.paymentId || null,
-        dob: data.dob || null,
-        tob: data.tob || null,
-        birthPlace: data.birthPlace || null,
+        name: data.name,
+        email: maskEmail(data.email),
+        phone: maskPhone(data.phone),
+        deliveryMethod: data.deliveryMethod || 'both',
         lang: data.lang || 'en',
-        partnerName: data.partnerName || null,
-        partnerDob: data.partnerDob || null,
-        partnerTob: data.partnerTob || null,
-        partnerBirthPlace: data.partnerBirthPlace || null,
-        reportText: data.reportText || null,
         createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt,
         updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt
       });
@@ -534,29 +615,37 @@ export async function createExpressApp() {
     }
   });
 
-  apiRouter.post("/verify-payment", (req, res) => {
+  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), (req, res) => {
     try {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, isTestMode } = req.body;
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
       
-      if (isTestMode || process.env.TEST_MODE === 'true' || (razorpay_order_id && razorpay_order_id.startsWith('order_test_')) || razorpay_signature === 'test_signature' || !key_secret) {
-        console.log(`[VERIFY-PAYMENT] Test payment verified successfully for order: ${razorpay_order_id}`);
-        return res.json({ success: true, isTestMode: true });
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({ success: false, error: "Missing Razorpay payment verification parameters" });
+      }
+
+      if (!key_secret) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn("[VERIFY-PAYMENT] RAZORPAY_KEY_SECRET missing in dev environment. Allowing test fallback.");
+          return res.json({ success: true, isTestMode: true });
+        }
+        return res.status(500).json({ success: false, error: "Razorpay secret key not configured on server" });
       }
 
       const hmac = crypto.createHmac("sha256", key_secret);
       hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
       const expectedSignature = hmac.digest("hex");
+
       if (expectedSignature === razorpay_signature) {
         res.json({ success: true, isTestMode: false });
       } else {
-        res.status(400).json({ success: false, error: "Signature mismatch" });
+        res.status(400).json({ success: false, error: "Invalid payment signature mismatch" });
       }
     } catch (error: any) {
       res.status(500).json({ success: false, error: error.message });
     }
   });
 
-  apiRouter.post("/generate-report", async (req, res) => {
+  apiRouter.post("/generate-report", requireAdminAuth, async (req, res) => {
     try {
       let { prompt, model = "gemini-3.5-flash" } = req.body;
       if (model === "gemini-3-flash-preview") {
@@ -719,11 +808,13 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   });
 
-  apiRouter.post("/admin/login", (req, res) => {
+  apiRouter.post("/admin/login", rateLimiter(5, 60 * 1000), (req, res) => {
     const { password } = req.body;
-    const adminPass = process.env.ADMIN_PASSWORD || "admin123"; // Default for demo
+    const adminPass = process.env.ADMIN_PASSWORD || "admin123";
     if (password === adminPass) {
-      res.json({ success: true, token: "admin_session_" + Date.now() });
+      const token = "admin_session_" + crypto.randomBytes(16).toString("hex") + "_" + Date.now();
+      activeAdminTokens.add(token);
+      res.json({ success: true, token });
     } else {
       res.status(401).json({ error: "Invalid credentials" });
     }
@@ -746,7 +837,7 @@ Keep the tone warm, positive, respectful, and helpful.`
   });
 
   // Admin endpoint to configure tracking IDs
-  apiRouter.post("/admin/tracking-settings", async (req, res) => {
+  apiRouter.post("/admin/tracking-settings", requireAdminAuth, async (req, res) => {
     try {
       const { ga4Id, pixelId, enabled } = req.body;
       const trackingRef = doc(db, 'settings', 'tracking');
@@ -763,7 +854,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   });
 
-  apiRouter.get("/admin/order/:orderId", async (req, res) => {
+  apiRouter.get("/admin/order/:orderId", requireAdminAuth, async (req, res) => {
     try {
       const { orderId } = req.params;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -844,7 +935,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   });
 
-  apiRouter.post("/admin/update-refund", async (req, res) => {
+  apiRouter.post("/admin/update-refund", requireAdminAuth, async (req, res) => {
     try {
       const { orderId, refundAmount, refundStatus, refundId, status, isResolved } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID is required" });
@@ -898,7 +989,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   });
 
-  apiRouter.post("/admin/resolve-issue", async (req, res) => {
+  apiRouter.post("/admin/resolve-issue", requireAdminAuth, async (req, res) => {
     try {
       const { orderId } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID is required" });
@@ -936,7 +1027,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   });
 
-  apiRouter.get("/admin/stats", async (req, res) => {
+  apiRouter.get("/admin/stats", requireAdminAuth, async (req, res) => {
     try {
       const { start, end } = req.query;
       const reportsRef = collection(db, 'reports');
@@ -1883,7 +1974,7 @@ Keep the tone warm, positive, respectful, and helpful.`
   }
 
   // 1. REGENERATE FROM SCRATCH (Saves to DB, returns base64 PDF, no automatic email sent, no refund on error!)
-  apiRouter.post("/admin/regenerate-scratch", async (req, res) => {
+  apiRouter.post("/admin/regenerate-scratch", requireAdminAuth, async (req, res) => {
     try {
       const { orderId } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -2415,7 +2506,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   // 2. GENERATE PDF FROM EXISTING DATA (Retrieves reportText from Firebase, renders PDF with Puppeteer, no refund!)
-  apiRouter.post("/admin/generate-pdf", async (req, res) => {
+  apiRouter.post("/admin/generate-pdf", requireAdminAuth, async (req, res) => {
     try {
       const { orderId } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -2444,7 +2535,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   // 3. SEND EMAIL (Accepts uploaded file base64 and filename, emails attachment directly, no refund on error!)
-  apiRouter.post("/admin/send-email", async (req, res) => {
+  apiRouter.post("/admin/send-email", requireAdminAuth, async (req, res) => {
     try {
       const { orderId, fileBase64, filename, customMessage } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -2504,7 +2595,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   // 4. SEND WHATSAPP (Sends via Meta Cloud API if configured or generates instant WhatsApp Web link)
-  apiRouter.post("/admin/send-whatsapp", async (req, res) => {
+  apiRouter.post("/admin/send-whatsapp", requireAdminAuth, async (req, res) => {
     try {
       const { orderId, customMessage, fileBase64 } = req.body;
       if (!orderId) return res.status(400).json({ error: "Order ID required" });
@@ -3201,30 +3292,53 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
     }
   }
 
-  apiRouter.post("/dispatch-report", async (req, res) => {
+  apiRouter.post("/dispatch-report", rateLimiter(10, 60 * 1000), async (req, res) => {
     try {
       const { email, report, name, attachment, plan, orderId, isHindi } = req.body;
+      if (!orderId) {
+        return res.status(400).json({ error: "Order ID required" });
+      }
+
+      const authHeader = req.headers.authorization;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
+      const workerSecret = req.headers["x-task-secret"] as string;
+      const isAuthorized = (token && activeAdminTokens.has(token)) || (workerSecret && workerSecret === (process.env.TASK_SECRET || 'dev-secret'));
+
+      const reportRef = doc(db, 'reports', String(orderId).toUpperCase().trim());
+      const snap = await getDoc(reportRef);
+      if (!snap.exists()) {
+        return res.status(404).json({ error: "Order not found." });
+      }
+      const orderData = snap.data();
+
+      const targetEmail = (email || orderData.email || '').trim().toLowerCase();
+      if (!isAuthorized && targetEmail !== (orderData.email || '').trim().toLowerCase()) {
+        return res.status(403).json({ error: "Unauthorized dispatch recipient email." });
+      }
+
       const resend = getResend();
       if (!resend) throw new Error("Resend not configured");
-      const hindiBool = isHindi || false;
-      const reportName = getReportTitleName(plan, hindiBool);
-      const emailSubject = getTransactionalEmailSubject(plan, name, hindiBool);
+      const hindiBool = isHindi || orderData.lang === 'hi' || false;
+      const customerName = name || orderData.name || 'Valued Customer';
+      const reportPlan = plan || orderData.plan || 'personal';
+      const reportName = getReportTitleName(reportPlan, hindiBool);
+      const emailSubject = getTransactionalEmailSubject(reportPlan, customerName, hindiBool);
 
       const emailHtml = buildTransactionalReportEmailHtml({
-        customerName: name,
-        orderId: orderId || 'AK-REPORT',
+        customerName,
+        orderId: orderData.orderId || orderId,
         reportName,
         isHindi: hindiBool
       });
 
       const emailOptions: any = {
         from: "AstroKundli AI <reports@astrokundliai.com>",
-        to: [email],
+        to: [targetEmail],
         subject: emailSubject,
         html: emailHtml
       };
       if (attachment) {
-        emailOptions.attachments = [{ filename: `${name}_Report.pdf`, content: Buffer.from(attachment.includes(',') ? attachment.split(',')[1] : attachment, 'base64') }];
+        emailOptions.attachments = [{ filename: `${customerName}_Report.pdf`, content: Buffer.from(attachment.includes(',') ? attachment.split(',')[1] : attachment, 'base64') }];
       }
       await resend.emails.send(emailOptions);
       res.json({ success: true });
@@ -3597,21 +3711,44 @@ Then immediately explain how they can contact our support team using the Contact
     }
   });
 
-  apiRouter.post("/support/update-email", async (req, res) => {
+  apiRouter.post("/support/update-email", rateLimiter(10, 60 * 1000), async (req, res) => {
     try {
-      const { orderId, email } = req.body;
+      const { orderId, email, verificationKey } = req.body;
       if (!orderId || !email) {
         return res.status(400).json({ error: "Order ID and email are required." });
       }
-      const reportRef = doc(db, 'reports', orderId.toUpperCase());
+      const reportRef = doc(db, 'reports', orderId.toUpperCase().trim());
       const snap = await getDoc(reportRef);
       if (!snap.exists()) {
         return res.status(404).json({ error: "Order not found." });
       }
+      const data = snap.data();
+
+      const authHeader = req.headers.authorization;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
+      const isAdmin = token && activeAdminTokens.has(token);
+
+      if (!isAdmin) {
+        if (!verificationKey) {
+          return res.status(403).json({ error: "Verification required (e.g. registered phone number or original email) to update email." });
+        }
+        const cleanKey = String(verificationKey).toLowerCase().trim().replace(/\D/g, '');
+        const origPhone = String(data.phone || '').replace(/\D/g, '');
+        const origWaPhone = String(data.whatsappPhone || '').replace(/\D/g, '');
+        const origEmail = String(data.email || '').toLowerCase().trim();
+        const inputKeyLower = String(verificationKey).toLowerCase().trim();
+
+        const matchesPhone = cleanKey && (origPhone.endsWith(cleanKey) || cleanKey.endsWith(origPhone) || origWaPhone.endsWith(cleanKey));
+        const matchesEmail = inputKeyLower && origEmail === inputKeyLower;
+
+        if (!matchesPhone && !matchesEmail) {
+          return res.status(403).json({ error: "Verification failed. The provided details do not match this order." });
+        }
+      }
       
       // Update email in the database
       await updateDoc(reportRef, { 
-        email, 
+        email: email.trim().toLowerCase(), 
         updatedAt: serverTimestamp() 
       });
       console.log(`[CHATBOT] Updated email to ${email} for order ${orderId}`);
@@ -3674,4 +3811,6 @@ async function startLocalServer() {
   app.listen(Number(PORT), "0.0.0.0", () => console.log(`Server running on port ${PORT}`));
 }
 
-startLocalServer().catch(err => console.error("Failed to start server:", err));
+if (process.env.NETLIFY !== 'true' && !process.env.LAMBDA_TASK_ROOT && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+  startLocalServer().catch(err => console.error("Failed to start server:", err));
+}
