@@ -416,7 +416,6 @@ export default function App() {
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [latestOrderId, setLatestOrderId] = useState<string | null>(null);
-  const [isTestMode, setIsTestMode] = useState<boolean>(true);
   const [isQueued, setIsQueued] = useState(false);
   const [showTrackModal, setShowTrackModal] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -1363,8 +1362,7 @@ export default function App() {
           relationshipStatus: formData.relationshipStatus || null,
           marriageMonthYear: formData.marriageMonthYear || null,
           reportIntent: formData.reportIntent || null,
-          couponCode: appliedCoupon?.code || null,
-          isTestMode: isTestMode
+          couponCode: appliedCoupon?.code || null
         })
       });
       const orderData = await orderRes.json();
@@ -1374,8 +1372,8 @@ export default function App() {
 
       const standardOrderId = orderData.orderId || generateStandardOrderId();
 
-      // If test mode is active (or backend responded in test mode), perform instant simulated verification
-      if (isTestMode || orderData.isTestMode) {
+      // If backend responded in test mode (e.g. missing Razorpay credentials), perform fallback test verification
+      if (orderData.isTestMode) {
         setPaymentStep('processing');
         const testPaymentId = `pay_test_${Date.now()}`;
         const verifyRes = await fetch('/api/verify-payment', {
@@ -1397,7 +1395,7 @@ export default function App() {
             geoData: null
           });
         } else {
-          throw new Error("Test payment verification failed");
+          throw new Error("Payment verification failed");
         }
         return;
       }
@@ -1577,28 +1575,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#03010a] text-slate-100 font-sans relative">
-      {/* Test Mode Banner */}
-      <div className={`w-full text-xs font-semibold py-1.5 px-4 flex items-center justify-between transition-colors z-[60] relative ${isTestMode ? 'bg-amber-600/90 text-white shadow-inner' : 'bg-slate-800/80 text-slate-300'}`}>
-        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
-            <span>{isTestMode ? "🧪 TEST MODE ACTIVE — Instant Payment Simulation Enabled" : "💳 LIVE PAYMENT MODE"}</span>
-          </div>
-          <button 
-            type="button"
-            onClick={() => setIsTestMode(!isTestMode)}
-            className={`px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-              isTestMode 
-                ? 'bg-amber-100 hover:bg-white text-amber-900 shadow-sm' 
-                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30'
-            }`}
-          >
-            {isTestMode ? "Switch to Live Mode" : "Enable Test Mode"}
-          </button>
-        </div>
-      </div>
-
-      <header className={`fixed top-[28px] w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
+      <header className={`fixed top-0 w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center text-[16px]">
           <div className="flex items-center gap-2 sm:gap-3 cursor-pointer" onClick={() => window.location.href = '/'}>
             <div className="relative w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center shrink-0">
