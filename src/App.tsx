@@ -1314,28 +1314,13 @@ export default function App() {
     const isFree = selectedPlan?.id === 'basic';
     const amount = getFinalAmount();
 
-    if (isFree || amount === 0) {
-      // Free plan directly calls generateAIReport
-      try {
-        const trackingId = generateStandardOrderId();
-        await generateAIReport({
-          id: `free_${Date.now()}`,
-          amount: 0,
-          trackingId,
-          geoData: null
-        });
-      } catch (err: any) {
-        setGenerationError(err.message || 'Failed to generate report');
-      } finally {
-        setIsProcessing(false);
-      }
-      return;
-    }
-
     try {
       // 1. Get Razorpay key info
-      const keyRes = await fetch('/api/razorpay-key');
-      const keyData = await keyRes.json();
+      const keyData = isFree ? null : await fetch('/api/razorpay-key').then(async res => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Payment service is unavailable.');
+        return data;
+      });
 
       // 2. Create order on server
       const orderRes = await fetch('/api/create-order', {
@@ -1362,7 +1347,8 @@ export default function App() {
           relationshipStatus: formData.relationshipStatus || null,
           marriageMonthYear: formData.marriageMonthYear || null,
           reportIntent: formData.reportIntent || null,
-          couponCode: appliedCoupon?.code || null
+          couponCode: appliedCoupon?.code || null,
+          planId: selectedPlan?.id
         })
       });
       const orderData = await orderRes.json();
@@ -1372,37 +1358,16 @@ export default function App() {
 
       const standardOrderId = orderData.orderId || generateStandardOrderId();
 
-      // If backend responded in test mode (e.g. missing Razorpay credentials), perform fallback test verification
-      if (orderData.isTestMode) {
+      // Free reports are created and authorized by the server. Paid reports continue to Razorpay.
+      if (orderData.isFreeOrder) {
         setPaymentStep('processing');
-        const testPaymentId = `pay_test_${Date.now()}`;
-        const verifyRes = await fetch('/api/verify-payment', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            razorpay_order_id: orderData.id,
-            razorpay_payment_id: testPaymentId,
-            razorpay_signature: 'test_signature',
-            isTestMode: true
-          })
-        });
-        const verifyData = await verifyRes.json();
-        if (verifyRes.ok && verifyData.success) {
-          await generateAIReport({
-            id: testPaymentId,
-            amount: amount,
-            trackingId: standardOrderId,
-            geoData: null
-          });
-        } else {
-          throw new Error("Payment verification failed");
-        }
+        await generateAIReport({ id: orderData.id, amount: 0, trackingId: standardOrderId, geoData: null });
         return;
       }
 
       // 3. Open standard Razorpay checkout modal
       const options = {
-        key: keyData.keyId,
+        key: keyData!.keyId,
         amount: orderData.amount,
         currency: orderData.currency,
         name: "ASTROKUNDLIAI",
@@ -1514,31 +1479,17 @@ export default function App() {
       const partnerData = partnerDetailsRef.current;
       const isMatch = selectedPlan?.id === 'match';
 
-      await fetch('/api/queue-report', {
+      const queueRes = await fetch('/api/queue-report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderId: finalOrderId,
-          paymentId: paymentCtx?.id,
-          amount: paymentCtx?.amount,
-          name: currentData.name, 
-          email: currentData.email, 
-          phone: processedPhone,
-          whatsappPhone: targetPhone,
-          countryCode: cc,
-          deliveryMethod: currentData.deliveryMethod || 'both',
-          dob: currentData.dob, tob: birthTime, birthPlace: currentData.birthPlace, lang: currentData.lang,
-          plan: selectedPlan?.name, status: 'pending', geoData: paymentCtx?.geoData,
-          partnerName: isMatch ? partnerData.name : undefined,
-          partnerDob: isMatch ? partnerData.dob : undefined,
-          partnerTob: isMatch ? `${partnerData.timeHour}:${partnerData.timeMinute} ${partnerData.timeAmPm}` : undefined,
-          partnerBirthPlace: isMatch ? partnerData.birthPlace : undefined,
-          relationshipStatus: currentData.relationshipStatus || undefined,
-          marriageMonthYear: currentData.marriageMonthYear || undefined,
-          reportIntent: currentData.reportIntent || undefined,
-          couponCode: appliedCoupon?.code || undefined,
+          orderId: finalOrderId
         })
       });
+      if (!queueRes.ok) {
+        const errorData = await queueRes.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Unable to queue your report.');
+      }
       
       console.info("[REPORT] Queue request sent successfully.");
 

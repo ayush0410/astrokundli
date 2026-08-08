@@ -309,13 +309,14 @@ export async function createExpressApp() {
 
   app.use(cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.run.app') || origin.endsWith('.netlify.app') || origin.includes('localhost')) {
+      const isLocalOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
+      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.run.app') || origin.endsWith('.netlify.app') || isLocalOrigin) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error('Origin is not allowed by CORS'));
       }
     },
-    credentials: true
+    credentials: false
   }));
 
   app.use(bodyParser.json({ limit: "5mb" }));
@@ -342,12 +343,32 @@ export async function createExpressApp() {
     };
   };
 
-  const activeAdminTokens = new Set<string>();
+  const adminSessionSecret = process.env.ADMIN_SESSION_SECRET;
+
+  const createAdminToken = () => {
+    if (!adminSessionSecret) return null;
+    const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
+    const signature = crypto.createHmac('sha256', adminSessionSecret).update(payload).digest('base64url');
+    return `${payload}.${signature}`;
+  };
+
+  const isValidAdminToken = (token?: string) => {
+    if (!token || !adminSessionSecret) return false;
+    const [payload, suppliedSignature] = token.split('.');
+    if (!payload || !suppliedSignature) return false;
+    const expectedSignature = crypto.createHmac('sha256', adminSessionSecret).update(payload).digest('base64url');
+    if (suppliedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(Buffer.from(suppliedSignature), Buffer.from(expectedSignature))) return false;
+    try {
+      return JSON.parse(Buffer.from(payload, 'base64url').toString()).exp > Date.now();
+    } catch {
+      return false;
+    }
+  };
 
   const requireAdminAuth = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
-    if (!token || !activeAdminTokens.has(token)) {
+    if (!isValidAdminToken(token)) {
       return res.status(401).json({ error: "Unauthorized. Admin authentication required." });
     }
     next();
@@ -384,10 +405,10 @@ export async function createExpressApp() {
     const location = process.env.CLOUD_TASKS_LOCATION || 'asia-east1';
     const queue = process.env.CLOUD_TASKS_QUEUE || 'report-queue';
     const workerUrl = process.env.WORKER_URL; // e.g. https://your-service.a.run.app/api/worker/process-report
-    const secret = process.env.TASK_SECRET || 'dev-secret';
+    const secret = process.env.TASK_SECRET;
 
-    if (!project || !workerUrl) {
-      console.warn("[TASKS] Missing GCP project or worker URL. Skipping task creation.");
+    if (!project || !workerUrl || !secret) {
+      console.warn("[TASKS] Missing GCP project, worker URL, or task secret. Skipping task creation.");
       return null;
     }
 
@@ -463,7 +484,7 @@ export async function createExpressApp() {
 
       const authHeader = req.headers.authorization;
       const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
-      const isAdmin = token && activeAdminTokens.has(token);
+      const isAdmin = isValidAdminToken(token);
 
       if (isAdmin) {
         return res.json({
@@ -495,7 +516,6 @@ export async function createExpressApp() {
         status: data.status,
         orderId: data.orderId,
         plan: data.plan,
-        name: data.name,
         email: maskEmail(data.email),
         phone: maskPhone(data.phone),
         deliveryMethod: data.deliveryMethod || 'both',
@@ -510,10 +530,11 @@ export async function createExpressApp() {
 
   // Mount API routes on the router
   apiRouter.get("/razorpay-key", (req, res) => {
-    res.json({ keyId: key_id || 'rzp_test_mockKey123', isTestMode: !key_id || !key_secret || process.env.TEST_MODE === 'true' });
+    if (!key_id || !key_secret) return res.status(503).json({ error: 'Payments are not configured.' });
+    res.json({ keyId: key_id });
   });
 
-  apiRouter.post("/create-order", async (req, res) => {
+  apiRouter.post("/create-order", rateLimiter(10, 60 * 1000), async (req, res) => {
     try {
       await trackRequest();
       const { 
@@ -535,57 +556,64 @@ export async function createExpressApp() {
         partnerTob,
         partnerBirthPlace,
         couponCode,
-        isTestMode
+        planId
       } = req.body;
 
+      const plans: Record<string, { name: string; amount: number }> = {
+        yearly: { name: '2026 Life Forecast', amount: 499 },
+        match: { name: 'Compatibility Analysis', amount: 399 },
+        marriage: { name: 'Relationship & Marriage Blueprint', amount: 299 },
+        career: { name: 'Career & Wealth Blueprint', amount: 199 },
+        basic: { name: 'Discover Yourself', amount: 0 }
+      };
+      const selectedPlan = plans[String(planId || '').toLowerCase()];
+      if (!selectedPlan) return res.status(400).json({ error: 'Invalid report plan.' });
+
       const orderId = "AK-" + crypto.randomBytes(4).toString("hex").toUpperCase();
-      const useTestMode = Boolean(isTestMode) || process.env.TEST_MODE === 'true' || !key_id || !key_secret;
+      let discount = 0;
+      if (couponCode) {
+        const couponSnap = await getDoc(doc(db, 'coupons', String(couponCode).toUpperCase().trim()));
+        if (!couponSnap.exists() || couponSnap.data().used) return res.status(400).json({ error: 'Invalid or already used coupon.' });
+        discount = Math.max(0, Number(couponSnap.data().discount) || 0);
+      }
+      const parsedAmount = Math.max(0, selectedPlan.amount - discount);
 
       let orderDataResult: any;
-
-      if (useTestMode) {
-        console.log(`[CREATE-ORDER] Test Mode active for order: ${orderId}`);
+      const isFreeOrder = parsedAmount === 0;
+      if (isFreeOrder) {
         orderDataResult = {
-          id: "order_test_" + crypto.randomBytes(6).toString("hex"),
+          id: "free_" + crypto.randomBytes(8).toString("hex"),
           entity: "order",
-          amount: Math.round((amount || 0) * 100),
-          currency,
+          amount: 0,
+          currency: 'INR',
           receipt: orderId,
           status: "created",
-          isTestMode: true
+          isFreeOrder: true
         };
       } else {
+        if (!key_id || !key_secret) return res.status(503).json({ error: 'Payments are not configured.' });
         try {
           const razorpay = new Razorpay({ key_id: key_id!, key_secret: key_secret! });
           const razorpayOrder = await razorpay.orders.create({ 
-            amount: Math.round(amount * 100), 
-            currency, 
+            amount: Math.round(parsedAmount * 100),
+            currency: 'INR',
             receipt: orderId,
             notes: { custom_order_id: orderId }
           });
-          orderDataResult = { ...razorpayOrder, isTestMode: false };
+          orderDataResult = { ...razorpayOrder, isFreeOrder: false };
         } catch (rzpErr: any) {
-          console.warn(`[CREATE-ORDER-WARN] Razorpay order creation failed, falling back to Test Mode: ${rzpErr.message}`);
-          orderDataResult = {
-            id: "order_test_" + crypto.randomBytes(6).toString("hex"),
-            entity: "order",
-            amount: Math.round((amount || 0) * 100),
-            currency,
-            receipt: orderId,
-            status: "created",
-            isTestMode: true,
-            warning: "Fell back to Test Mode due to Razorpay configuration"
-          };
+          console.error(`[CREATE-ORDER-ERR] Razorpay order creation failed: ${rzpErr.message}`);
+          return res.status(502).json({ error: 'Unable to create payment order. Please try again.' });
         }
       }
 
       // Pre-save the order with 'failed' status as draft, so checking the correct order ID won't result in 'ID not found'
       const reportRef = doc(db, 'reports', orderId);
-      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
-
       await setDoc(reportRef, {
         orderId,
-        paymentId: null,
+        razorpayOrderId: orderDataResult.id,
+        paymentId: isFreeOrder ? orderDataResult.id : null,
+        paymentVerified: isFreeOrder,
         amount: parsedAmount,
         name: name || 'N/A',
         email: email || 'N/A',
@@ -597,13 +625,14 @@ export async function createExpressApp() {
         tob: tob || '',
         birthPlace: birthPlace || '',
         lang: lang || 'English',
-        plan: plan || 'Premium Report',
+        plan: selectedPlan.name,
+        planId: String(planId).toLowerCase(),
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
         partnerBirthPlace: partnerBirthPlace || null,
         couponCode: couponCode || null,
-        status: 'failed', // Default to failed until payment succeeds and overwrites it in queue-report
+        status: isFreeOrder ? 'pending' : 'payment_pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -615,7 +644,7 @@ export async function createExpressApp() {
     }
   });
 
-  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), (req, res) => {
+  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), async (req, res) => {
     try {
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
       
@@ -623,20 +652,28 @@ export async function createExpressApp() {
         return res.status(400).json({ success: false, error: "Missing Razorpay payment verification parameters" });
       }
 
-      if (!key_secret) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.warn("[VERIFY-PAYMENT] RAZORPAY_KEY_SECRET missing in dev environment. Allowing test fallback.");
-          return res.json({ success: true, isTestMode: true });
-        }
-        return res.status(500).json({ success: false, error: "Razorpay secret key not configured on server" });
-      }
+      if (!key_secret) return res.status(500).json({ success: false, error: "Razorpay secret key not configured on server" });
 
       const hmac = crypto.createHmac("sha256", key_secret);
       hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
       const expectedSignature = hmac.digest("hex");
 
       if (expectedSignature === razorpay_signature) {
-        res.json({ success: true, isTestMode: false });
+        const orderSnap = await getDocs(query(collection(db, 'reports'), where('razorpayOrderId', '==', razorpay_order_id)));
+        if (orderSnap.empty) return res.status(404).json({ success: false, error: 'Order not found.' });
+        const reportRef = orderSnap.docs[0].ref;
+        const report = orderSnap.docs[0].data();
+        if (report.paymentVerified && report.paymentId !== razorpay_payment_id) {
+          return res.status(409).json({ success: false, error: 'This order has already been verified.' });
+        }
+        await updateDoc(reportRef, {
+          paymentId: razorpay_payment_id,
+          paymentVerified: true,
+          paymentVerifiedAt: serverTimestamp(),
+          status: 'pending',
+          updatedAt: serverTimestamp()
+        });
+        res.json({ success: true });
       } else {
         res.status(400).json({ success: false, error: "Invalid payment signature mismatch" });
       }
@@ -810,10 +847,13 @@ Keep the tone warm, positive, respectful, and helpful.`
 
   apiRouter.post("/admin/login", rateLimiter(5, 60 * 1000), (req, res) => {
     const { password } = req.body;
-    const adminPass = process.env.ADMIN_PASSWORD || "admin123";
+    const adminPass = process.env.ADMIN_PASSWORD;
+    if (!adminPass || !adminSessionSecret) {
+      console.error('[ADMIN-LOGIN] Required admin secrets are not configured.');
+      return res.status(503).json({ error: 'Admin service is not configured.' });
+    }
     if (password === adminPass) {
-      const token = "admin_session_" + crypto.randomBytes(16).toString("hex") + "_" + Date.now();
-      activeAdminTokens.add(token);
+      const token = createAdminToken();
       res.json({ success: true, token });
     } else {
       res.status(401).json({ error: "Invalid credentials" });
@@ -2675,59 +2715,31 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
     }
   });
 
-  apiRouter.post("/queue-report", async (req, res) => {
+  apiRouter.post("/queue-report", rateLimiter(10, 60 * 1000), async (req, res) => {
     try {
       console.log(`[QUEUE] Received request for order: ${req.body.orderId}`);
-      const { 
-        orderId, paymentId, amount, name, email, phone, whatsappPhone, countryCode, deliveryMethod, dob, tob, birthPlace, lang, plan, geoData,
-        partnerName, partnerDob, partnerTob, partnerBirthPlace, relationshipStatus, marriageMonthYear, reportIntent, couponCode 
-      } = req.body;
-      if (!orderId || !name || (!email && !phone && !whatsappPhone)) {
-        console.warn("[QUEUE] Validation failed: Missing required fields.");
-        return res.status(400).json({ error: "Missing required fields (orderId, name, and email or phone)." });
-      }
-
-      console.log(`[QUEUE] Saving metadata to Firestore for: ${orderId}`);
+      const { orderId } = req.body;
+      if (!orderId) return res.status(400).json({ error: "Order ID is required." });
       const reportRef = doc(db, 'reports', orderId);
-      
-      // Store amount directly in Rupees
-      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
-
-      const reportData = {
-        orderId, paymentId, amount: parsedAmount, name, email: email || 'N/A', phone: phone || '', whatsappPhone: whatsappPhone || phone || '', countryCode: countryCode || '+91', deliveryMethod: deliveryMethod || 'both', dob, tob, birthPlace, lang, plan, geoData: geoData || null,
-        partnerName: partnerName || null,
-        partnerDob: partnerDob || null,
-        partnerTob: partnerTob || null,
-        partnerBirthPlace: partnerBirthPlace || null,
-        relationshipStatus: relationshipStatus || null,
-        marriageMonthYear: marriageMonthYear || null,
-        reportIntent: reportIntent || null,
-        couponCode: couponCode || null,
-        status: req.body.status || 'pending',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      };
-      
-      try {
-        await setDoc(reportRef, reportData);
-        console.log(`[QUEUE] Firestore save successful for: ${orderId}`);
-      } catch (dbErr: any) {
-        console.error(`[QUEUE-DB-ERROR] Failed to save to Firestore for ${orderId}:`, dbErr);
-        throw new Error(`Database Error: ${dbErr.message}`);
-      }
+      const reportSnap = await getDoc(reportRef);
+      if (!reportSnap.exists()) return res.status(404).json({ error: 'Order not found.' });
+      const reportData = { ...reportSnap.data(), orderId: reportSnap.id } as any;
+      if (!reportData.paymentVerified) return res.status(403).json({ error: 'Payment must be verified before report generation.' });
+      if (['processing', 'completed'].includes(reportData.status)) return res.status(409).json({ error: 'This report is already being processed or completed.' });
+      await updateDoc(reportRef, { status: 'processing', updatedAt: serverTimestamp() });
 
       // Mark the coupon as redeemed if applicable
-      if (couponCode) {
+      if (reportData.couponCode) {
         try {
-          const couponRef = doc(db, 'coupons', couponCode.toUpperCase().trim());
+          const couponRef = doc(db, 'coupons', String(reportData.couponCode).toUpperCase().trim());
           const couponSnap = await getDoc(couponRef);
           if (couponSnap.exists() && !couponSnap.data().used) {
             await updateDoc(couponRef, {
               used: true,
-              usedByEmail: email,
+              usedByEmail: reportData.email,
               usedAt: serverTimestamp()
             });
-            console.log(`[QUEUE] Coupon code ${couponCode} successfully marked as used for ${email}`);
+            console.log(`[QUEUE] Coupon code ${reportData.couponCode} successfully marked as used for ${reportData.email}`);
           }
         } catch (couponErr) {
           console.error("[QUEUE-COUPON-USE-ERR]", couponErr);
@@ -2738,7 +2750,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       res.json({ success: true, message: "Report queued for background generation." });
 
       // Create Cloud Task for reliable processing
-      if (req.body.status !== 'completed') {
+      if (reportData.status !== 'completed') {
         const isTestOrder = orderId.startsWith('TEST-');
         
         try {
@@ -2747,7 +2759,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           if (!isTestOrder) {
             console.log(`[QUEUE] Initiating task creation for: ${orderId}`);
             // Send all birth details to worker
-            taskName = await createCloudTask(orderId, { ...req.body });
+            taskName = await createCloudTask(orderId, reportData);
           } else {
             console.log(`[QUEUE] Test order detected, bypassing Cloud Tasks for: ${orderId}`);
           }
@@ -2755,7 +2767,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           if (!taskName) {
             // Fallback for local dev, test orders, or missing config
             console.log(`[TASKS] No task created, falling back to local background processing for: ${orderId}`);
-            processReportInBackground(orderId, { ...req.body }, true).catch(err => {
+            processReportInBackground(orderId, reportData, true).catch(err => {
               console.error(`[BACKGROUND-FALLBACK] Final failure for ${orderId}:`, err);
             });
           } else {
@@ -2770,7 +2782,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           
           // Fallback
           console.log(`[QUEUE] Falling back to local background processing for: ${orderId}`);
-          processReportInBackground(orderId, { ...req.body }, true).catch(err => {
+          processReportInBackground(orderId, reportData, true).catch(err => {
             console.error(`[BACKGROUND-LOCAL] Final failure for ${orderId}:`, err);
           });
         }
@@ -2787,13 +2799,13 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   apiRouter.post("/worker/process-report", async (req, res) => {
     const { reportId, data } = req.body;
     const taskSecret = req.headers['x-task-secret'];
-    const expectedSecret = process.env.TASK_SECRET || 'dev-secret';
+    const expectedSecret = process.env.TASK_SECRET;
     
     // Cloud Tasks headers for retries
     const retryCount = parseInt(req.headers['x-cloudtasks-taskretrycount'] as string || '0');
     const maxRetries = 3;
 
-    if (taskSecret !== expectedSecret) {
+    if (!expectedSecret || typeof taskSecret !== 'string' || taskSecret.length !== expectedSecret.length || !crypto.timingSafeEqual(Buffer.from(taskSecret), Buffer.from(expectedSecret))) {
       console.warn("[WORKER] Unauthorized task attempt from:", req.ip);
       return res.status(401).json({ error: "Unauthorized" });
     }
@@ -3302,7 +3314,8 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       const authHeader = req.headers.authorization;
       const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
       const workerSecret = req.headers["x-task-secret"] as string;
-      const isAuthorized = (token && activeAdminTokens.has(token)) || (workerSecret && workerSecret === (process.env.TASK_SECRET || 'dev-secret'));
+      const configuredTaskSecret = process.env.TASK_SECRET;
+      const isAuthorized = isValidAdminToken(token) || Boolean(configuredTaskSecret && workerSecret && workerSecret.length === configuredTaskSecret.length && crypto.timingSafeEqual(Buffer.from(workerSecret), Buffer.from(configuredTaskSecret)));
 
       const reportRef = doc(db, 'reports', String(orderId).toUpperCase().trim());
       const snap = await getDoc(reportRef);
@@ -3348,7 +3361,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   apiRouter.get("/config/maps", (req, res) => res.json({ apiKey: process.env.VITE_GOOGLE_PLACES_API_KEY || '' }));
-  apiRouter.post("/contact-support", async (req, res) => {
+  apiRouter.post("/contact-support", rateLimiter(5, 60 * 1000), async (req, res) => {
     try {
       const { name, contact, message, orderId } = req.body;
       
@@ -3623,26 +3636,16 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
 
             orderInfo = {
               orderId: lookupId.toUpperCase(),
-              name: data.name || 'N/A',
-              email: data.email || 'N/A',
               status: data.status || 'pending',
-              createdAt: formattedDate,
-              reportText: data.reportText || ''
+              createdAt: formattedDate
             };
 
             orderContext = `
 [ORDER INFORMATION RETRIEVED FROM DATABASE]
 Order ID: ${lookupId.toUpperCase()}
-Customer Name: ${data.name || 'N/A'}
-Customer Email: ${data.email || 'N/A'}
-Report Language: ${data.lang || 'en'}
-Birth Details: Date: ${data.dob || '(unprovided)'}, Time: ${data.tob || '(unprovided)'}, Place: ${data.birthPlace || '(unprovided)'}
 Order Cost: ₹${data.amount || '2.99'}
 Status of Order: ${data.status || 'pending'}
-Refund Details:
- - Status: ${data.refundStatus || 'Not attempted'}
  - Amount: ₹${data.refundAmount === null || data.refundAmount === undefined ? '0.00' : data.refundAmount}
- - ID: ${data.refundId || 'N/A'}
 Creation Date: ${formattedDate}
 `;
           } else {
@@ -3726,7 +3729,7 @@ Then immediately explain how they can contact our support team using the Contact
 
       const authHeader = req.headers.authorization;
       const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
-      const isAdmin = token && activeAdminTokens.has(token);
+      const isAdmin = isValidAdminToken(token);
 
       if (!isAdmin) {
         if (!verificationKey) {
@@ -3738,7 +3741,7 @@ Then immediately explain how they can contact our support team using the Contact
         const origEmail = String(data.email || '').toLowerCase().trim();
         const inputKeyLower = String(verificationKey).toLowerCase().trim();
 
-        const matchesPhone = cleanKey && (origPhone.endsWith(cleanKey) || cleanKey.endsWith(origPhone) || origWaPhone.endsWith(cleanKey));
+        const matchesPhone = cleanKey.length >= 8 && (cleanKey === origPhone || cleanKey === origWaPhone);
         const matchesEmail = inputKeyLower && origEmail === inputKeyLower;
 
         if (!matchesPhone && !matchesEmail) {
