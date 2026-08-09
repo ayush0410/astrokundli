@@ -16,3 +16,4 @@ export * from './generators/generateCareerReport';
 export * from './generators/generateBasicReport';
 export * from './generators/generateRelationshipReport';
 export * from './generators/generateCompatibilityReport';
+export * from './generators/generateYearlyForecastReport';

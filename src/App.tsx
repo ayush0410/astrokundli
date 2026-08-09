@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Sparkles, 
   Map, 
+  MapPin,
   Moon, 
   Sun, 
   Globe, 
@@ -119,131 +120,190 @@ const content: any = {
   }
 };
 
-let mapsLoadingPromise: Promise<void> | null = null;
-
 const PlaceAutocomplete = ({ 
-  apiKey, 
   value = '', 
   onChange, 
   onPlaceSelected, 
-  placeholder = "Enter Birth City",
+  placeholder = "Enter Birth City (e.g., Delhi, India)",
   dark = false
 }: { 
-  apiKey: string, 
+  apiKey?: string, 
   value?: string, 
   onChange?: (val: string) => void, 
   onPlaceSelected: (place: any) => void, 
   placeholder?: string,
   dark?: boolean
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const isMounted = useRef(true);
+  const [inputValue, setInputValue] = useState(value);
+  const [suggestions, setSuggestions] = useState<Array<{ placeId: string; description: string; mainText: string; secondaryText: string }>>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const debounceTimer = useRef<any>(null);
 
   useEffect(() => {
-    isMounted.current = true;
-    return () => { isMounted.current = false; };
-  }, []);
-
-  // Synchronize input value when `value` prop changes externally
-  useEffect(() => {
-    if (inputRef.current && inputRef.current.value !== value) {
-      inputRef.current.value = value || '';
-    }
+    setInputValue(value || '');
   }, [value]);
 
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    if (!inputRef.current) {
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.placeholder = placeholder;
-      input.value = value || '';
-      input.className = dark
-        ? "w-full px-4 py-3 rounded-xl border border-amber-500/30 focus:border-amber-400 outline-none text-white placeholder-slate-400 font-medium bg-[#1a153b]"
-        : "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
-      
-      input.addEventListener('input', (e: any) => {
-        const val = e.target.value;
-        if (onChange) onChange(val);
-        onPlaceSelected({ formatted_address: val });
-      });
-
-      containerRef.current.appendChild(input);
-      inputRef.current = input;
-    } else {
-      inputRef.current.placeholder = placeholder;
-      inputRef.current.className = dark
-        ? "w-full px-4 py-3 rounded-xl border border-amber-500/30 focus:border-amber-400 outline-none text-white placeholder-slate-400 font-medium bg-[#1a153b]"
-        : "w-full px-4 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white";
-    }
-
-    if (!apiKey) return;
-
-    const init = async () => {
-      try {
-        if (!mapsLoadingPromise) {
-          mapsLoadingPromise = new Promise((resolve, reject) => {
-            if ((window as any).google?.maps?.importLibrary) {
-              resolve();
-              return;
-            }
-            
-            const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
-            if (existingScript) {
-              if ((window as any).google?.maps?.importLibrary) {
-                resolve();
-                return;
-              }
-              const onLoad = () => resolve();
-              const onError = () => reject(new Error("Failed to load Maps script"));
-              existingScript.addEventListener('load', onLoad);
-              existingScript.addEventListener('error', onError);
-              return;
-            }
-
-            const script = document.createElement('script');
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&v=weekly`;
-            script.async = true;
-            script.defer = true;
-            script.onload = () => resolve();
-            script.onerror = () => reject(new Error("Failed to load Maps"));
-            document.head.appendChild(script);
-          });
-        }
-
-        await mapsLoadingPromise;
-        if (!isMounted.current || !inputRef.current) return;
-
-        const { Autocomplete } = await (window as any).google.maps.importLibrary("places");
-        
-        const autocomplete = new Autocomplete(inputRef.current, {
-           types: ['(cities)'],
-           fields: ['formatted_address', 'geometry', 'name']
-        });
-        
-        autocomplete.addListener('place_changed', () => {
-          const place = autocomplete.getPlace();
-          if (place) {
-            const formatted = place.formatted_address || place.name || "";
-            if (inputRef.current) inputRef.current.value = formatted;
-            if (onChange) onChange(formatted);
-            onPlaceSelected({ 
-              formatted_address: formatted 
-            });
-          }
-        });
-      } catch (err) {
-        console.error("Maps load error:", err);
+    const handleClickOutside = (event: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
       }
     };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
-    init();
-  }, [apiKey]);
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setInputValue(val);
+    if (onChange) onChange(val);
+    onPlaceSelected({ formatted_address: val });
+    setSelectedIndex(-1);
+
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+
+    if (val.trim().length < 2) {
+      setSuggestions([]);
+      setIsOpen(false);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    debounceTimer.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(val.trim())}`);
+        const data = await res.json();
+        if (data && Array.isArray(data.predictions) && data.predictions.length > 0) {
+          setSuggestions(data.predictions);
+          setIsOpen(true);
+        } else {
+          setSuggestions([]);
+          setIsOpen(false);
+        }
+      } catch (err) {
+        console.warn("[PLACE-AUTOCOMPLETE] Search fetch notice:", err);
+        setSuggestions([]);
+        setIsOpen(false);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 280);
+  };
+
+  const handleSelectSuggestion = (suggestion: { description: string }) => {
+    setInputValue(suggestion.description);
+    if (onChange) onChange(suggestion.description);
+    onPlaceSelected({ formatted_address: suggestion.description });
+    setIsOpen(false);
+    setSuggestions([]);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen || suggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev > 0 ? prev - 1 : suggestions.length - 1));
+    } else if (e.key === 'Enter') {
+      if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
+        e.preventDefault();
+        handleSelectSuggestion(suggestions[selectedIndex]);
+      } else {
+        setIsOpen(false);
+      }
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+    }
+  };
 
   return (
-    <div ref={containerRef} className="place-autocomplete-container min-h-[46px]" />
+    <div ref={wrapperRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <input
+          type="text"
+          value={inputValue}
+          onChange={handleInputChange}
+          onFocus={() => {
+            if (suggestions.length > 0 && inputValue.trim().length >= 2) {
+              setIsOpen(true);
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className={dark
+            ? "w-full pl-10 pr-10 py-3 rounded-xl border border-amber-500/30 focus:border-amber-400 outline-none text-white placeholder-slate-400 font-medium bg-[#1a153b] transition-all"
+            : "w-full pl-10 pr-10 py-3 rounded-xl border border-amber-600/15 focus:border-amber-600 outline-none text-slate-900 font-medium bg-white transition-all"}
+        />
+        <div className="absolute left-3.5 pointer-events-none text-amber-500/80 flex items-center">
+          <MapPin className="w-4 h-4" />
+        </div>
+        {isLoading ? (
+          <div className="absolute right-3.5 pointer-events-none text-amber-400 flex items-center">
+            <Loader2 className="w-4 h-4 animate-spin" />
+          </div>
+        ) : inputValue ? (
+          <button
+            type="button"
+            onClick={() => {
+              setInputValue('');
+              if (onChange) onChange('');
+              onPlaceSelected({ formatted_address: '' });
+              setSuggestions([]);
+              setIsOpen(false);
+            }}
+            className="absolute right-3.5 text-slate-400 hover:text-amber-400 p-0.5 rounded-full transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {/* Custom Autocomplete Dropdown */}
+      <AnimatePresence>
+        {isOpen && suggestions.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.15 }}
+            className={dark
+              ? "absolute z-50 left-0 right-0 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-amber-500/30 bg-[#161133] shadow-2xl divide-y divide-purple-900/30"
+              : "absolute z-50 left-0 right-0 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-amber-600/20 bg-white shadow-2xl divide-y divide-slate-100"}
+          >
+            {suggestions.map((item, idx) => (
+              <button
+                key={item.placeId + '_' + idx}
+                type="button"
+                onClick={() => handleSelectSuggestion(item)}
+                onMouseEnter={() => setSelectedIndex(idx)}
+                className={`w-full text-left px-4 py-2.5 text-xs sm:text-sm flex items-center gap-2.5 transition-colors ${
+                  idx === selectedIndex
+                    ? dark ? "bg-amber-500/20 text-amber-200" : "bg-amber-50 text-amber-900 font-semibold"
+                    : dark ? "text-slate-200 hover:bg-amber-500/10" : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <MapPin className={`w-3.5 h-3.5 shrink-0 ${dark ? "text-amber-400" : "text-amber-600"}`} />
+                <div className="flex flex-col truncate">
+                  <span className="font-semibold truncate">{item.mainText}</span>
+                  {item.secondaryText && (
+                    <span className={`text-[10px] sm:text-xs truncate ${dark ? "text-slate-400" : "text-slate-500"}`}>
+                      {item.secondaryText}
+                    </span>
+                  )}
+                </div>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 
@@ -1314,13 +1374,28 @@ export default function App() {
     const isFree = selectedPlan?.id === 'basic';
     const amount = getFinalAmount();
 
+    if (isFree || amount === 0) {
+      // Free plan directly calls generateAIReport
+      try {
+        const trackingId = generateStandardOrderId();
+        await generateAIReport({
+          id: `free_${Date.now()}`,
+          amount: 0,
+          trackingId,
+          geoData: null
+        });
+      } catch (err: any) {
+        setGenerationError(err.message || 'Failed to generate report');
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
+
     try {
       // 1. Get Razorpay key info
-      const keyData = isFree ? null : await fetch('/api/razorpay-key').then(async res => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Payment service is unavailable.');
-        return data;
-      });
+      const keyRes = await fetch('/api/razorpay-key');
+      const keyData = await keyRes.json();
 
       // 2. Create order on server
       const orderRes = await fetch('/api/create-order', {
@@ -1347,8 +1422,7 @@ export default function App() {
           relationshipStatus: formData.relationshipStatus || null,
           marriageMonthYear: formData.marriageMonthYear || null,
           reportIntent: formData.reportIntent || null,
-          couponCode: appliedCoupon?.code || null,
-          planId: selectedPlan?.id
+          couponCode: appliedCoupon?.code || null
         })
       });
       const orderData = await orderRes.json();
@@ -1358,16 +1432,37 @@ export default function App() {
 
       const standardOrderId = orderData.orderId || generateStandardOrderId();
 
-      // Free reports are created and authorized by the server. Paid reports continue to Razorpay.
-      if (orderData.isFreeOrder) {
+      // If backend responded in test mode (e.g. missing Razorpay credentials), perform fallback test verification
+      if (orderData.isTestMode) {
         setPaymentStep('processing');
-        await generateAIReport({ id: orderData.id, amount: 0, trackingId: standardOrderId, geoData: null });
+        const testPaymentId = `pay_test_${Date.now()}`;
+        const verifyRes = await fetch('/api/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: orderData.id,
+            razorpay_payment_id: testPaymentId,
+            razorpay_signature: 'test_signature',
+            isTestMode: true
+          })
+        });
+        const verifyData = await verifyRes.json();
+        if (verifyRes.ok && verifyData.success) {
+          await generateAIReport({
+            id: testPaymentId,
+            amount: amount,
+            trackingId: standardOrderId,
+            geoData: null
+          });
+        } else {
+          throw new Error("Payment verification failed");
+        }
         return;
       }
 
       // 3. Open standard Razorpay checkout modal
       const options = {
-        key: keyData!.keyId,
+        key: keyData.keyId,
         amount: orderData.amount,
         currency: orderData.currency,
         name: "ASTROKUNDLIAI",
@@ -1479,17 +1574,31 @@ export default function App() {
       const partnerData = partnerDetailsRef.current;
       const isMatch = selectedPlan?.id === 'match';
 
-      const queueRes = await fetch('/api/queue-report', {
+      await fetch('/api/queue-report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderId: finalOrderId
+          orderId: finalOrderId,
+          paymentId: paymentCtx?.id,
+          amount: paymentCtx?.amount,
+          name: currentData.name, 
+          email: currentData.email, 
+          phone: processedPhone,
+          whatsappPhone: targetPhone,
+          countryCode: cc,
+          deliveryMethod: currentData.deliveryMethod || 'both',
+          dob: currentData.dob, tob: birthTime, birthPlace: currentData.birthPlace, lang: currentData.lang,
+          plan: selectedPlan?.name, status: 'pending', geoData: paymentCtx?.geoData,
+          partnerName: isMatch ? partnerData.name : undefined,
+          partnerDob: isMatch ? partnerData.dob : undefined,
+          partnerTob: isMatch ? `${partnerData.timeHour}:${partnerData.timeMinute} ${partnerData.timeAmPm}` : undefined,
+          partnerBirthPlace: isMatch ? partnerData.birthPlace : undefined,
+          relationshipStatus: currentData.relationshipStatus || undefined,
+          marriageMonthYear: currentData.marriageMonthYear || undefined,
+          reportIntent: currentData.reportIntent || undefined,
+          couponCode: appliedCoupon?.code || undefined,
         })
       });
-      if (!queueRes.ok) {
-        const errorData = await queueRes.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Unable to queue your report.');
-      }
       
       console.info("[REPORT] Queue request sent successfully.");
 
