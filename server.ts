@@ -1294,13 +1294,15 @@ Keep the tone warm, positive, respectful, and helpful.`
 
   // Optimized & Resilient Puppeteer Helper
   async function renderHtmlToPdfBuffer(htmlContent: string, pdfOptions: any = {}): Promise<Buffer> {
-    // 1. Trigger Node GC before launching Chromium if exposed
+    console.log('[PUPPETEER] Starting renderHtmlToPdfBuffer...');
     if (typeof global.gc === 'function') {
       try { global.gc(); } catch (e) {}
     }
 
     const puppeteer = (await import('puppeteer')).default;
+    console.log('[PUPPETEER] Launching Chromium instance...');
     const browser = await puppeteer.launch({
+      headless: true,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
@@ -1308,8 +1310,6 @@ Keep the tone warm, positive, respectful, and helpful.`
         '--disable-gpu',
         '--no-first-run',
         '--no-zygote',
-        '--single-process',
-        '--js-flags=--max-old-space-size=256 --expose-gc',
         '--disable-extensions',
         '--disable-component-extensions-with-background-pages',
         '--disable-default-apps',
@@ -1323,7 +1323,6 @@ Keep the tone warm, positive, respectful, and helpful.`
         '--disable-client-side-phishing-detection',
         '--disable-component-update',
         '--disable-domain-reliability',
-        '--disable-features=AudioServiceOutOfProcess,IsolateOrigins,site-per-process',
         '--disable-hang-monitor',
         '--disable-ipc-flooding-protection',
         '--disable-notifications',
@@ -1339,27 +1338,24 @@ Keep the tone warm, positive, respectful, and helpful.`
     });
 
     try {
+      console.log('[PUPPETEER] Creating new page...');
       const page = await browser.newPage();
       await page.setDefaultNavigationTimeout(35000);
 
-      // 2. Fast setContent with domcontentloaded instead of networkidle2
+      console.log(`[PUPPETEER] Setting HTML content (length: ${htmlContent.length})...`);
       await page.setContent(htmlContent, { waitUntil: 'domcontentloaded', timeout: 35000 });
 
-      // 3. Race fonts loading against a 3.5s timeout to prevent external font stalls
+      console.log('[PUPPETEER] Waiting for fonts/layout ready...');
       await page.evaluate(async () => {
         try {
           await Promise.race([
             document.fonts ? document.fonts.ready : Promise.resolve(),
-            new Promise((resolve) => setTimeout(resolve, 3500))
+            new Promise((resolve) => setTimeout(resolve, 2500))
           ]);
         } catch (e) {}
-
-        // Trigger page-level V8 GC if available
-        if (typeof (window as any).gc === 'function') {
-          try { (window as any).gc(); } catch (e) {}
-        }
       });
 
+      console.log('[PUPPETEER] Rendering page to PDF...');
       const pdfBuffer = await page.pdf({
         format: 'A4',
         printBackground: true,
@@ -1367,8 +1363,13 @@ Keep the tone warm, positive, respectful, and helpful.`
         ...pdfOptions
       });
 
+      console.log(`[PUPPETEER] PDF rendered successfully (${pdfBuffer.length} bytes)!`);
       return Buffer.from(pdfBuffer);
+    } catch (err) {
+      console.error('[PUPPETEER-ERR] Exception during PDF rendering:', err);
+      throw err;
     } finally {
+      console.log('[PUPPETEER] Closing browser instance...');
       await browser.close().catch(() => {});
       if (typeof global.gc === 'function') {
         try { global.gc(); } catch (e) {}
