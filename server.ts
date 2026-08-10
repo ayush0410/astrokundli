@@ -1294,6 +1294,11 @@ Keep the tone warm, positive, respectful, and helpful.`
 
   // Optimized & Resilient Puppeteer Helper
   async function renderHtmlToPdfBuffer(htmlContent: string, pdfOptions: any = {}): Promise<Buffer> {
+    // 1. Trigger Node GC before launching Chromium if exposed
+    if (typeof global.gc === 'function') {
+      try { global.gc(); } catch (e) {}
+    }
+
     const puppeteer = (await import('puppeteer')).default;
     const browser = await puppeteer.launch({
       args: [
@@ -1303,22 +1308,71 @@ Keep the tone warm, positive, respectful, and helpful.`
         '--disable-gpu',
         '--no-first-run',
         '--no-zygote',
-        '--single-process'
+        '--single-process',
+        '--js-flags=--max-old-space-size=256 --expose-gc',
+        '--disable-extensions',
+        '--disable-component-extensions-with-background-pages',
+        '--disable-default-apps',
+        '--mute-audio',
+        '--no-default-browser-check',
+        '--autoplay-policy=user-gesture-required',
+        '--disable-background-networking',
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-breakpad',
+        '--disable-client-side-phishing-detection',
+        '--disable-component-update',
+        '--disable-domain-reliability',
+        '--disable-features=AudioServiceOutOfProcess,IsolateOrigins,site-per-process',
+        '--disable-hang-monitor',
+        '--disable-ipc-flooding-protection',
+        '--disable-notifications',
+        '--disable-popup-blocking',
+        '--disable-print-preview',
+        '--disable-prompt-on-repost',
+        '--disable-renderer-backgrounding',
+        '--disable-speech-api',
+        '--disable-sync',
+        '--hide-scrollbars',
+        '--ignore-certificate-errors'
       ]
     });
+
     try {
       const page = await browser.newPage();
-      await page.setDefaultNavigationTimeout(45000);
-      await page.setContent(htmlContent, { waitUntil: ['domcontentloaded', 'networkidle2'] });
+      await page.setDefaultNavigationTimeout(35000);
+
+      // 2. Fast setContent with domcontentloaded instead of networkidle2
+      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded', timeout: 35000 });
+
+      // 3. Race fonts loading against a 3.5s timeout to prevent external font stalls
+      await page.evaluate(async () => {
+        try {
+          await Promise.race([
+            document.fonts ? document.fonts.ready : Promise.resolve(),
+            new Promise((resolve) => setTimeout(resolve, 3500))
+          ]);
+        } catch (e) {}
+
+        // Trigger page-level V8 GC if available
+        if (typeof (window as any).gc === 'function') {
+          try { (window as any).gc(); } catch (e) {}
+        }
+      });
+
       const pdfBuffer = await page.pdf({
         format: 'A4',
         printBackground: true,
         margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' },
         ...pdfOptions
       });
+
       return Buffer.from(pdfBuffer);
     } finally {
       await browser.close().catch(() => {});
+      if (typeof global.gc === 'function') {
+        try { global.gc(); } catch (e) {}
+      }
     }
   }
 
