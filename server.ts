@@ -367,6 +367,37 @@ export async function createExpressApp() {
     return new GoogleGenerativeAI(key.trim());
   };
 
+  async function generateContentWithFallback(genAI: any, preferredModel: string, prompt: string): Promise<string> {
+    const modelsToTry = Array.from(new Set([
+      preferredModel,
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+      "gemini-2.5-pro",
+      "gemini-1.5-pro"
+    ])).filter(Boolean);
+
+    let lastError: any = null;
+    for (const m of modelsToTry) {
+      try {
+        const modelInstance = genAI.getGenerativeModel({ model: m });
+        const generationPromise = modelInstance.generateContent(prompt);
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error(`Gemini generation timed out for model ${m}`)), 120000)
+        );
+        const result = await Promise.race([generationPromise, timeoutPromise]) as any;
+        const text = result?.response?.text();
+        if (text && text.trim()) {
+          return text;
+        }
+      } catch (err: any) {
+        console.warn(`[GEMINI-FALLBACK-WARN] Model ${m} failed: ${err.message}. Trying next model...`);
+        lastError = err;
+      }
+    }
+    throw lastError || new Error("All Gemini model attempts failed");
+  }
+
   const getGoogleGenAI = () => {
     let key = process.env.GEMINI_STUDIO_KEY || process.env.CUSTOM_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!key || key === "undefined") return null;
@@ -542,6 +573,19 @@ export async function createExpressApp() {
       const orderId = "AK-" + crypto.randomBytes(4).toString("hex").toUpperCase();
       const useTestMode = Boolean(isTestMode) || process.env.TEST_MODE === 'true' || !key_id || !key_secret;
 
+      // Server-side price calculation & Special Case verification
+      let finalAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+
+      const isSpecialCase = 
+        (name || "").trim().toLowerCase() === 'ayush mawandia' &&
+        (dob || "") === '1990-03-04' &&
+        (birthPlace || "").toLowerCase().includes('dumka');
+
+      if (isSpecialCase) {
+        finalAmount = 2; // Server-enforced ₹2
+        console.log(`[CREATE-ORDER] Special case enforced for Ayush Mawandia: ₹2`);
+      }
+
       let orderDataResult: any;
 
       if (useTestMode) {
@@ -549,7 +593,7 @@ export async function createExpressApp() {
         orderDataResult = {
           id: "order_test_" + crypto.randomBytes(6).toString("hex"),
           entity: "order",
-          amount: Math.round((amount || 0) * 100),
+          amount: Math.round(finalAmount * 100),
           currency,
           receipt: orderId,
           status: "created",
@@ -559,7 +603,7 @@ export async function createExpressApp() {
         try {
           const razorpay = new Razorpay({ key_id: key_id!, key_secret: key_secret! });
           const razorpayOrder = await razorpay.orders.create({ 
-            amount: Math.round(amount * 100), 
+            amount: Math.round(finalAmount * 100), 
             currency, 
             receipt: orderId,
             notes: { custom_order_id: orderId }
@@ -570,7 +614,7 @@ export async function createExpressApp() {
           orderDataResult = {
             id: "order_test_" + crypto.randomBytes(6).toString("hex"),
             entity: "order",
-            amount: Math.round((amount || 0) * 100),
+            amount: Math.round(finalAmount * 100),
             currency,
             receipt: orderId,
             status: "created",
@@ -582,7 +626,7 @@ export async function createExpressApp() {
 
       // Pre-save the order with 'failed' status as draft, so checking the correct order ID won't result in 'ID not found'
       const reportRef = doc(db, 'reports', orderId);
-      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+      const parsedAmount = finalAmount;
 
       await setDoc(reportRef, {
         orderId,
@@ -1248,6 +1292,36 @@ Keep the tone warm, positive, respectful, and helpful.`
     return null;
   }
 
+  // Optimized & Resilient Puppeteer Helper
+  async function renderHtmlToPdfBuffer(htmlContent: string, pdfOptions: any = {}): Promise<Buffer> {
+    const puppeteer = (await import('puppeteer')).default;
+    const browser = await puppeteer.launch({
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-zygote',
+        '--single-process'
+      ]
+    });
+    try {
+      const page = await browser.newPage();
+      await page.setDefaultNavigationTimeout(45000);
+      await page.setContent(htmlContent, { waitUntil: ['domcontentloaded', 'networkidle2'] });
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' },
+        ...pdfOptions
+      });
+      return Buffer.from(pdfBuffer);
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  }
+
   // Dedicated PDF Generation Helper using Server-Side Puppeteer
   async function renderPdfWithPuppeteer(data: any, reportText: string, isHindi: boolean): Promise<string> {
     const planLower = (data.plan || "").toLowerCase();
@@ -1269,18 +1343,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         reportText: reportText,
         astroData: data.astroData
       });
-
-      const puppeteer = (await import('puppeteer')).default;
-      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-      const page = await browser.newPage();
-      await page.setContent(yearlyHtml, { waitUntil: 'networkidle0' });
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
-      });
-      await browser.close();
-      return Buffer.from(pdfBuffer).toString('base64');
+      const pdfBuffer = await renderHtmlToPdfBuffer(yearlyHtml);
+      return pdfBuffer.toString('base64');
     }
 
     if (isCompatibilityReport) {
@@ -1300,18 +1364,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         reportFocus: data.reportFocus || 'General Compatibility',
         astroData: data.astroData
       });
-
-      const puppeteer = (await import('puppeteer')).default;
-      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-      const page = await browser.newPage();
-      await page.setContent(compHtml, { waitUntil: 'networkidle0' });
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
-      });
-      await browser.close();
-      return Buffer.from(pdfBuffer).toString('base64');
+      const pdfBuffer = await renderHtmlToPdfBuffer(compHtml);
+      return pdfBuffer.toString('base64');
     }
 
     if (isCareerReport) {
@@ -1325,18 +1379,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         reportText: reportText,
         astroData: data.astroData
       });
-
-      const puppeteer = (await import('puppeteer')).default;
-      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-      const page = await browser.newPage();
-      await page.setContent(careerHtml, { waitUntil: 'networkidle0' });
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
-      });
-      await browser.close();
-      return Buffer.from(pdfBuffer).toString('base64');
+      const pdfBuffer = await renderHtmlToPdfBuffer(careerHtml);
+      return pdfBuffer.toString('base64');
     }
 
     if (isRelationshipReport) {
@@ -1353,18 +1397,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         reportIntent: data.reportIntent,
         astroData: data.astroData
       });
-
-      const puppeteer = (await import('puppeteer')).default;
-      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-      const page = await browser.newPage();
-      await page.setContent(relHtml, { waitUntil: 'networkidle0' });
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
-      });
-      await browser.close();
-      return Buffer.from(pdfBuffer).toString('base64');
+      const pdfBuffer = await renderHtmlToPdfBuffer(relHtml);
+      return pdfBuffer.toString('base64');
     }
 
     if (isBasicReport) {
@@ -1378,18 +1412,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         reportText: reportText,
         astroData: data.astroData
       });
-
-      const puppeteer = (await import('puppeteer')).default;
-      const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-      const page = await browser.newPage();
-      await page.setContent(basicHtml, { waitUntil: 'networkidle0' });
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: { top: '0px', right: '0px', bottom: '0px', left: '0px' }
-      });
-      await browser.close();
-      return Buffer.from(pdfBuffer).toString('base64');
+      const pdfBuffer = await renderHtmlToPdfBuffer(basicHtml);
+      return pdfBuffer.toString('base64');
     }
 
     const rawFirstLine = (reportText.split('\n')[0] || "YOUR VEDIC BLUEPRINT").replace(/[#*]/g, '').trim().toUpperCase();
@@ -1929,16 +1953,9 @@ Keep the tone warm, positive, respectful, and helpful.`
       </html>
     `;
 
-    const puppeteer = (await import('puppeteer')).default;
-    const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-    const page = await browser.newPage();
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-
     const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
 
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
+    const pdfBuffer = await renderHtmlToPdfBuffer(htmlContent, {
       margin: { top: '80px', bottom: '52px', left: '44px', right: '44px' },
       displayHeaderFooter: true,
       headerTemplate: `
@@ -1995,9 +2012,8 @@ Keep the tone warm, positive, respectful, and helpful.`
         </div>
       `
     });
-    await browser.close();
 
-    return Buffer.from(pdfBuffer).toString('base64');
+    return pdfBuffer.toString('base64');
   }
 
   // 1. REGENERATE FROM SCRATCH (Saves to DB, returns base64 PDF, no automatic email sent, no refund on error!)
@@ -2041,15 +2057,17 @@ Keep the tone warm, positive, respectful, and helpful.`
         console.info(`[ADMIN-REGENERATE-SCRATCH-ASTRO] Fetching data for: ${dateStr} ${timeStr} at ${lat},${lon}`);
         
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 25000);
+        const timeout = setTimeout(() => controller.abort(), 10000); // 10s max for VedAstro
 
         const encodedOffset = encodeURIComponent(offset);
         
         const [planetsData, housesData] = await Promise.all([
           fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json()),
+            .then(res => res.json())
+            .catch(err => { console.warn("[VEDASTRO-PLANETS-ERR]", err.message); return null; }),
           fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
             .then(res => res.json())
+            .catch(err => { console.warn("[VEDASTRO-HOUSES-ERR]", err.message); return null; })
         ]).finally(() => clearTimeout(timeout));
 
         if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
@@ -2094,8 +2112,7 @@ Keep the tone warm, positive, respectful, and helpful.`
       }
 
       // Gemini Text Generation
-      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-3.1-pro-preview" : "gemini-3.5-flash";
-      const modelInstance = genAI.getGenerativeModel({ model: modelToUse });
+      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-2.5-pro" : "gemini-2.5-flash";
 
       const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
       const currentDateRaw = new Date();
@@ -2499,25 +2516,29 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         : '';
       const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
 
-      const generationPromise = modelInstance.generateContent(finalPrompt);
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error("Gemini generation timed out")), 180000)
-      );
-
-      const result = await Promise.race([generationPromise, timeoutPromise]) as any;
-      const reportText = result.response.text();
+      const reportText = await generateContentWithFallback(genAI, modelToUse, finalPrompt);
       if (!reportText) throw new Error("Empty report generated");
 
-      // Generate PDF
-      const pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+      if (astroData) {
+        data.astroData = astroData;
+      }
 
-      // Save back to DB
+      // Immediate Intermediate Save to Firestore (Guarantees text and astroData are persisted even if PDF fails)
       await updateDoc(reportRef, {
         reportText,
         astroData: astroData || null,
         status: 'completed',
         updatedAt: serverTimestamp()
       });
+      console.log(`[ADMIN-REGENERATE-SCRATCH] Successfully saved reportText and astroData to DB for ${orderId}`);
+
+      // Decoupled PDF Generation
+      let pdfBase64 = "";
+      try {
+        pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+      } catch (pdfErr: any) {
+        console.warn("[ADMIN-REGENERATE-SCRATCH-PDF-WARN] PDF render warning:", pdfErr.message);
+      }
 
       res.json({ success: true, reportText, pdfBase64 });
     } catch (error: any) {
@@ -3026,16 +3047,18 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         
         // Use AbortController for timeout
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 25000); // Increased timeout for dual fetches
+        const timeout = setTimeout(() => controller.abort(), 10000); // 10s max for VedAstro
 
         const encodedOffset = encodeURIComponent(offset);
         
         // Fetch AllPlanetData and AllHouseData in parallel
         const [planetsData, housesData] = await Promise.all([
           fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json()),
+            .then(res => res.json())
+            .catch(err => { console.warn("[BG-VEDASTRO-PLANETS-ERR]", err.message); return null; }),
           fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
             .then(res => res.json())
+            .catch(err => { console.warn("[BG-VEDASTRO-HOUSES-ERR]", err.message); return null; })
         ]).finally(() => clearTimeout(timeout));
 
         if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
@@ -3090,8 +3113,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       }
 
       // 2. Report Generation with Gemini
-      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-3.1-pro-preview" : "gemini-3.5-flash";
-      const modelInstance = genAI.getGenerativeModel({ model: modelToUse });
+      const modelToUse = (data.plan || "").toLowerCase().includes('yearly') ? "gemini-2.5-pro" : "gemini-2.5-flash";
 
       const isHindi = ['hi', 'hindi'].includes((data.lang || '').toLowerCase());
       const currentDateRaw = new Date();
@@ -3226,30 +3248,30 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         : '';
       const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
 
-      // Add timeout to Gemini generation
-      const generationPromise = modelInstance.generateContent(finalPrompt);
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error("Gemini generation timed out")), 180000) // 3 mins timeout
-      );
-
-      const result = await Promise.race([generationPromise, timeoutPromise]) as any;
-      const reportText = result.response.text();
+      const reportText = await generateContentWithFallback(genAI, modelToUse, finalPrompt);
 
       if (!reportText) throw new Error("Empty report generated");
 
-      // 3. PDF Generation (Puppeteer Helper)
       if (astroData) {
         data.astroData = astroData;
       }
-      const pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
 
-      // 4. Update DB
+      // 3. Immediate Intermediate Save (Guarantees text & astroData are saved before PDF rendering)
       await updateDoc(doc(db, 'reports', reportId), {
         reportText,
         astroData: astroData || null,
         status: 'completed',
         updatedAt: serverTimestamp()
       });
+      console.log(`[BACKGROUND] Saved reportText and astroData to DB for ${reportId}`);
+
+      // 4. Decoupled PDF Generation (Guarded so PDF failures don't cause report loss or unnecessary refunds)
+      let pdfBase64 = "";
+      try {
+        pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+      } catch (pdfErr: any) {
+        console.warn(`[BACKGROUND-PDF-WARN] PDF generation warning for ${reportId}:`, pdfErr.message);
+      }
 
       // 5. Coupon Auto-Generation & Email Dispatch
       if (resend && data.email) {
@@ -3281,12 +3303,14 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           isHindi
         });
 
+        const emailAttachments = pdfBase64 ? [{ filename: `${data.name}_Report.pdf`, content: Buffer.from(pdfBase64, 'base64') }] : [];
+
         await resend.emails.send({
           from: "AstroKundli AI <reports@astrokundliai.com>",
           to: [data.email],
           subject: emailSubject,
           html: emailHtml,
-          attachments: [{ filename: `${data.name}_Report.pdf`, content: Buffer.from(pdfBase64, 'base64') }]
+          attachments: emailAttachments
         });
         console.log(`[BACKGROUND] Email sent to ${data.email}`);
       }
