@@ -1,711 +1,78 @@
+/**
+ * AstroKundli AI — Rebuilt Deterministic Marriage & Relationship Report Generator
+ * Professional, chart-connected, print-safe relationship advisory report.
+ * 
+ * Strict Astrological Integrity Principles:
+ * 1. All astrological facts come exclusively from verified AstrologyFactSheet.
+ * 2. Dasha timing comes directly from the deterministic engine.
+ * 3. Clear separation between Calculated Facts, Astrological Interpretation, and Practical Guidance.
+ * 4. Simple, everyday language with no unnecessary Sanskrit jargon.
+ * 5. No fatalistic, fear-based or guaranteed predictions (no predictions of divorce, cheating, or guaranteed marriage dates).
+ * 6. No arbitrary scores, percentages or fabricated precision.
+ * 7. Interprets chart factors as tendencies, emotional rhythms, and areas of focus.
+ */
+
 import { generateDesignSystemCss } from '../designSystem/styles';
 import { getReportSvgIcon } from '../designSystem/svgComponents';
 import {
   renderCard,
+  renderCallout,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer
+  renderCoverPageContainer,
+  renderReportClosingPage,
+  escapeHtml
 } from '../designSystem/components';
 import {
-  renderNorthIndianKundliSVG,
-  renderYearlyForecastHeatmap
+  renderNorthIndianKundliSVG
 } from '../visualizationSystem';
-import { calculate12MonthRelationshipOpportunityCalendar } from '../engine/opportunityCalendarEngine';
+import {
+  type RelationshipReportInputData,
+  deriveRelationshipProfile,
+  formatRelationshipStatus,
+  cleanMarkdownText
+} from './relationshipProfile';
 
-export interface RelationshipReportInputData {
-  seekerName?: string;
-  name?: string;
-  dob: string;
-  tob?: string;
-  pob?: string;
-  birthPlace?: string;
-  orderId?: string;
-  isHindi?: boolean;
-  lang?: string;
-  reportTitle?: string;
-  reportText?: string;
-  relationshipStatus?: string;
-  marriageMonthYear?: string;
-  reportIntent?: string;
-  astroData?: any;
-}
+export type {
+  RelationshipReportInputData
+};
 
-export interface RelationshipReportAIContent {
-  snapshotOverview?: string;
-  relationshipStyle?: {
-    title?: string;
-    subtitle?: string;
-    cards?: Array<{
-      title?: string;
-      description?: string;
-      icon?: string;
-    }>;
-    deepAnalysis?: string;
-  };
-  deepAnalysis?: {
-    title?: string;
-    subtitle?: string;
-    cards?: Array<{
-      title?: string;
-      description?: string;
-      icon?: string;
-    }>;
-    content?: string;
-  };
-  timeline?: Array<{
-    period?: string;
-    title?: string;
-    description?: string;
-    icon?: string;
-  }>;
-  timelineGuidance?: string;
-  blindSpots?: Array<{
-    title?: string;
-    impact?: string;
-    growth?: string;
-  }>;
-  strengths?: string[];
-  growthAreas?: string[];
-  rules?: Array<{
-    title?: string;
-    description?: string;
-  }>;
-  strengthsGuidance?: string;
-  calendarGuidance?: string;
-  actionPlan?: string[];
-  actionPlanSummary?: string;
-}
-
-export function deriveLifeStage(dob: string) {
-  if (!dob || dob === 'Not Provided') return { stage: 'adult' as const, age: 30, stageNameEn: 'Adult', stageNameHi: 'वयस्क' };
-  let year = 1995, month = 1, day = 1;
-  const cleanDob = dob.trim();
-  if (cleanDob.includes('-')) {
-    const parts = cleanDob.split('-').map(Number);
-    if (parts.length >= 3) {
-      if (parts[0] > 1000) { year = parts[0]; month = parts[1]; day = parts[2]; }
-      else { day = parts[0]; month = parts[1]; year = parts[2]; }
-    }
-  } else if (cleanDob.includes('/')) {
-    const parts = cleanDob.split('/').map(Number);
-    if (parts.length >= 3) {
-      if (parts[2] > 1000) { day = parts[0]; month = parts[1]; year = parts[2]; }
-      else if (parts[0] > 1000) { year = parts[0]; month = parts[1]; day = parts[2]; }
-    }
-  }
-
-  const birthDate = new Date(year, (month || 1) - 1, day || 1);
-  const today = new Date();
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-    age--;
-  }
-  if (isNaN(age) || age <= 0 || age > 120) age = 28;
-
-  if (age >= 13 && age <= 18) {
-    return { stage: 'teen' as const, age, stageNameEn: 'Teen', stageNameHi: 'किशोरावस्था (Teen)' };
-  } else if (age >= 19 && age <= 29) {
-    return { stage: 'young_adult' as const, age, stageNameEn: 'Young Adult', stageNameHi: 'युवा वयस्क (Young Adult)' };
-  } else if (age >= 30 && age <= 45) {
-    return { stage: 'adult' as const, age, stageNameEn: 'Adult', stageNameHi: 'वयस्क (Adult)' };
-  } else {
-    return { stage: 'mature_adult' as const, age, stageNameEn: 'Mature Adult', stageNameHi: 'वरिष्ठ वयस्क (Mature Adult)' };
-  }
-}
-
-function formatRelationshipStatus(status?: string, isHindi?: boolean): string {
-  switch (status) {
-    case 'single':
-      return isHindi ? 'अविवाहित (Single)' : 'Single';
-    case 'in_relationship':
-      return isHindi ? 'रिश्ते में (In a Relationship)' : 'In a Relationship';
-    case 'engaged':
-      return isHindi ? 'सगाई हो चुकी है (Engaged)' : 'Engaged';
-    case 'married':
-      return isHindi ? 'विवाहित (Married)' : 'Married';
-    case 'separated_divorced':
-      return isHindi ? 'अलग / तलाकशुदा (Separated / Divorced)' : 'Separated / Divorced';
-    default:
-      return isHindi ? 'अविवाहित / सामान्य' : 'Single / Not Specified';
-  }
-}
-
-function getSeedHash(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
-
-function stripTrailingSignature(text: string): string {
-  if (!text) return '';
-  return text
-    .replace(/(?:\r?\n|\s)+(?:Peace\s*&\s*Happiness|शांति\s*एवं\s*प्रसन्नता|Warm\s*Regards|Warm\s*regards)\s*,?\s*[\s\S]*$/gi, '')
-    .trim();
-}
-
-function stripAstrologyTerms(text: string): string {
-  if (!text) return '';
-
-  return text
-    .replace(/Kuja\s+Dosha/gi, 'Emotional Alignment Challenge')
-    .replace(/Manglik\s+Dosha/gi, 'Relational Energy Dynamics')
-    .replace(/Manglik/gi, 'Relational Energy')
-    .replace(/Neecha/gi, 'Sensitive Phase')
-    .replace(/Budhaditya\s+Yoga/gi, 'Intellectual Sync')
-    .replace(/Parivartana\s+Yoga/gi, 'Mutual Reciprocity')
-    .replace(/House\s+Lords?/gi, 'Personality Influences')
-    .replace(/Planetary\s+Degrees?/gi, 'Alignment Intensity')
-    .replace(/Planetary\s+positions?/gi, 'Personality Alignment')
-    .replace(/House\s+placements?/gi, 'Life Dynamics')
-    .replace(/Mahadasha/gi, 'Life Phase')
-    .replace(/Antardasha/gi, 'Sub-Phase')
-    .replace(/Vimshottari/gi, 'Life Timeline')
-    .replace(/Dasha/gi, 'Life Phase')
-    .replace(/Yoga/gi, 'Harmonic Combination')
-    .replace(/Dosha/gi, 'Energy Alignment Focus')
-    .replace(/Vedic\s+Nirayana\s+System/gi, 'Birth Profile Analysis')
-    .replace(/Vedic\s+Astrology/gi, 'Personality & Relationship Analysis')
-    .replace(/Vedic\s+Astrologer/gi, 'Relationship Consultant')
-    .replace(/Senior\s+Vedic\s+Astrologer/gi, 'Relationship Consultant')
-    .replace(/(?<!Astro\s*)Horoscope|(?<!Astro\s*)\bKundli\b|Birth\s+Chart|Natal\s+Chart/gi, 'Personal Profile')
-    .replace(/Navamsha|Navamsa|D9\s+chart|D1\s+chart/gi, 'Partnership Alignment')
-    .replace(/Nakshatra/gi, 'Personality Pattern')
-    .replace(/Rashi/gi, 'Zodiac Archetype')
-    .replace(/7th\s+house\s+lord/gi, 'Emotional Harmony Indicator')
-    .replace(/7th\s+house/gi, 'Relationship & Marriage Sector')
-    .replace(/seventh\s+house/gi, 'Relationship Alignment')
-    .replace(/1st\s+house/gi, 'Personal Strengths')
-    .replace(/8th\s+house/gi, 'Transformation & Shared Trust')
-    .replace(/12th\s+house/gi, 'Subconscious Connection')
-    .replace(/5th\s+house/gi, 'Affection & Expression')
-    .replace(/\b\d+(st|nd|rd|th)\s+house\b/gi, 'Life Sector')
-    .replace(/Saptam\s+Bhava/gi, 'Relationship Sector')
-    .replace(/Bhava/gi, 'Life Sector')
-    .replace(/Lagna\s+Lord/gi, 'Personality Core')
-    .replace(/Lagna/gi, 'Personality Profile')
-    .replace(/Ascendant/gi, 'Personality Core')
-    .replace(/Graha/gi, 'Energy Pattern')
-    .replace(/Shukra/gi, 'Venusian Harmony')
-    .replace(/Guru/gi, 'Wisdom Element')
-    .replace(/Mangal/gi, 'Action Energy')
-    .replace(/Rahu/gi, 'Expansion Pattern')
-    .replace(/Ketu/gi, 'Insight Pattern')
-    .replace(/Gun\s+Milan/gi, 'Compatibility Score')
-    .replace(/Astagoota|Ashtakoota/gi, 'Compatibility Matrix')
-    .replace(/Retrograde/gi, 'Internalized')
-    .replace(/Combust|Combustion/gi, 'Intense Focus')
-    .replace(/Exalted|Exaltation/gi, 'High Harmony')
-    .replace(/Debilitated|Debilitation/gi, 'Sensitive Area')
-    .replace(/Transit|Transits/gi, 'Timing Cycle')
-    .replace(/Conjunction/gi, 'Combined Influence')
-    .replace(/Aspects?|Aspecting/gi, 'Influence')
-    .replace(/Kendra|Trikona|Trine|Quadrant/gi, 'Harmonic Zone')
-    .replace(/Malefic/gi, 'Challenging')
-    .replace(/Benefic/gi, 'Supportive')
-    .replace(/\bMars\b/g, 'Expressive Drive')
-    .replace(/\bVenus\b/g, 'Emotional Warmth')
-    .replace(/\bJupiter\b/g, 'Wisdom & Growth')
-    .replace(/\bSaturn\b/g, 'Stability & Patience')
-    .replace(/\bMercury\b/g, 'Communication Flow')
-    .replace(/\bSun\b/g, 'Self-Identity')
-    .replace(/\bMoon\b/g, 'Emotional Core')
-    .replace(/Promotions?/gi, 'Relationship Advancement')
-    .replace(/Salary/gi, 'Shared Security')
-    .replace(/Business\s+Growth/gi, 'Personal Growth')
-    .replace(/High-stakes\s+deals/gi, 'Key Shared Decisions')
-    .replace(/Career\s+Opportunities/gi, 'Life Opportunities')
-    .replace(/Career\s+Opportunity/gi, 'Relationship Opportunity')
-    .replace(/Career/gi, 'Personal Journey')
-    .replace(/Professional\s+visibility/gi, 'Social Connection')
-    .replace(/Professional/gi, 'Personal')
-    .replace(/Networking/gi, 'Social Interaction')
-    .replace(/Business\s+expansion/gi, 'Shared Milestones')
-    .replace(/Business/gi, 'Shared Endeavors')
-    .replace(/Workplace/gi, 'Shared Environment')
-    .replace(/Job\s+change/gi, 'Life Pivot')
-    .replace(/Job/gi, 'Personal Role')
-    .replace(/Work-union/gi, 'Partnership Union')
-    .replace(/Work\s+opportunities/gi, 'Shared Growth Opportunities')
-    .replace(/वैदिक\s+ज्योतिष/g, 'व्यक्तित्व एवं संबंध मार्गदर्शन')
-    .replace(/(?<!एस्ट्रो\s*)\b(कुंडली|जन्मकुंडली|जन्मपत्री)\b/g, 'व्यक्तित्व प्रोफ़ाइल')
-    .replace(/सप्तम\s+भाव/g, 'संबंध एवं विवाह क्षेत्र')
-    .replace(/प्रथम\s+भाव/g, 'व्यक्तित्व केंद्र')
-    .replace(/लग्नेश/g, 'मूल व्यक्तित्व ऊर्जा')
-    .replace(/लग्न/g, 'व्यक्तित्व रूपरेखा')
-    .replace(/महादशा/g, 'मुख्य जीवन चरण')
-    .replace(/अंतर्दशा/g, 'उप-चरण')
-    .replace(/दशा/g, 'जीवन चक्र')
-    .replace(/ग्रह/g, 'सकारात्मक ऊर्जा')
-    .replace(/नक्षत्र/g, 'विशेष गुण धर्म')
-    .replace(/राशि/g, 'राशि वर्ग')
-    .replace(/गोचर/g, 'समय चक्र')
-    .replace(/दोष/g, 'सामंजस्य क्षेत्र')
-    .replace(/युति/g, 'संयुक्त प्रभाव')
-    .replace(/दृष्टि/g, 'सहानुभूतिपूर्ण प्रभाव')
-    .replace(/करियर/g, 'जीवन पथ')
-    .replace(/पदोन्नति/g, 'संबंधों में प्रगति')
-    .replace(/व्यापार|बिज़नेस/g, 'साझा प्रयास')
-    .replace(/नौकरी/g, 'व्यक्तिगत दायित्व');
-}
-
-export function sanitizeRelationshipContent(text: string, status: string = 'single', isHindi: boolean = false): string {
-  if (!text) return '';
-
-  let cleaned = stripAstrologyTerms(text);
-
-  // 1. Career/Business leakage removal (Requirement 4)
-  cleaned = cleaned
-    .replace(/\bpromotions?\b/gi, isHindi ? 'संबंधों में प्रगति' : 'relationship advancement')
-    .replace(/\bcareers?\b/gi, isHindi ? 'जीवन पथ' : 'personal journey')
-    .replace(/\bbusinesses?\b/gi, isHindi ? 'साझा प्रयास' : 'shared endeavors')
-    .replace(/\bprofessionals?\b/gi, isHindi ? 'व्यक्तिगत' : 'personal')
-    .replace(/\bdeals?\b/gi, isHindi ? 'साझा निर्णय' : 'key shared decisions')
-    .replace(/\bclients?\b/gi, isHindi ? 'सकारात्मक संवाद' : 'trusted network')
-    .replace(/\bleaderships?\b/gi, isHindi ? 'मार्गदर्शन' : 'guidance & initiative')
-    .replace(/\bnetworkings?\b/gi, isHindi ? 'सामाजिक संवाद' : 'social connection')
-    .replace(/\bexpansions?\b/gi, isHindi ? 'साझा विकास' : 'shared growth')
-    .replace(/\bvisibility\b/gi, isHindi ? 'सामाजिक उपस्थिति' : 'social harmony')
-    .replace(/\bsalary\b/gi, isHindi ? 'साझा सुरक्षा' : 'shared security')
-    .replace(/\bworkplace\b/gi, isHindi ? 'साझा वातावरण' : 'shared environment')
-    .replace(/\bjobs?\b/gi, isHindi ? 'व्यक्तिगत भूमिका' : 'personal role')
-    .replace(/\bemployment\b/gi, isHindi ? 'प्रतिबद्धता' : 'commitment')
-    .replace(/पदोन्नति/g, 'संबंधों में प्रगति')
-    .replace(/करियर/g, 'जीवन पथ')
-    .replace(/व्यापार|बिज़नेस/g, 'साझा प्रयास')
-    .replace(/नौकरी/g, 'व्यक्तिगत दायित्व')
-    .replace(/व्यावसायिक/g, 'व्यक्तिगत')
-    .replace(/डील्स/g, 'साझा निर्णय')
-    .replace(/क्लाइंट्स/g, 'सकारात्मक संवाद')
-    .replace(/नेटवर्किंग/g, 'सामाजिक संवाद')
-    .replace(/दृश्यता/g, 'सामाजिक उपस्थिति');
-
-  const normalizedStatus = (status || 'single').toLowerCase().trim();
-
-  // 2. Married user rules (Requirement 1, 7)
-  if (normalizedStatus === 'married') {
-    cleaned = cleaned
-      .replace(/\battracting\s+new\s+partners?\b/gi, isHindi ? 'दांपत्य प्रेम सुदृढ़ करना' : 'deepening marital affection')
-      .replace(/\battract\s+new\s+partners?\b/gi, isHindi ? 'दांपत्य प्रेम सुदृढ़ करना' : 'deepening marital affection')
-      .replace(/\battracting\s+partners?\b/gi, isHindi ? 'जीवनसाथी का ध्यान आकर्षित करना' : 'nurturing spousal attraction')
-      .replace(/\battract\s+partners?\b/gi, isHindi ? 'जीवनसाथी का ध्यान आकर्षित करना' : 'nurturing spousal attraction')
-      .replace(/\bfinding\s+love\b/gi, isHindi ? 'वैवाहिक प्रेम में वृद्धि' : 'enriching marital love')
-      .replace(/\bfind\s+love\b/gi, isHindi ? 'वैवाहिक प्रेम में वृद्धि' : 'enriching marital love')
-      .replace(/\bmeeting\s+someone\b/gi, isHindi ? 'जीवनसाथी के साथ समय बिताना' : 'bonding with your spouse')
-      .replace(/\bmeet\s+someone\b/gi, isHindi ? 'जीवनसाथी के साथ समय बिताना' : 'bonding with your spouse')
-      .replace(/\bmeeting\s+new\s+people\b/gi, isHindi ? 'साझा सामाजिक दायरा' : 'shared social connections')
-      .replace(/\bmeet\s+new\s+people\b/gi, isHindi ? 'साझा सामाजिक दायरा' : 'shared social connections')
-      .replace(/\bdating\s+advice\b/gi, isHindi ? 'दांपत्य मार्गदर्शन' : 'marital harmony guidance')
-      .replace(/\bdating\b/gi, isHindi ? 'दांपत्य सौहार्द' : 'marital togetherness')
-      .replace(/\brelationship\s+readiness\b/gi, isHindi ? 'वैवाहिक परिपक्वता' : 'marital depth')
-      .replace(/\bmarriage\s+timing\b/gi, isHindi ? 'वैवाहिक नवीनीकरण का समय' : 'relationship renewal period')
-      .replace(/\bmarriage\s+opportunity\b/gi, isHindi ? 'दांपत्य मजबूती का अवसर' : 'marital growth window')
-      .replace(/\bmarriage\s+opportunities\b/gi, isHindi ? 'दांपत्य मजबूती के अवसर' : 'marital growth windows')
-      .replace(/\bcommitment\s+window\b/gi, isHindi ? 'सहानुभूतिपूर्ण सामंजस्य अवधि' : 'harmonious renewal period')
-      .replace(/\bgetting\s+married\b/gi, isHindi ? 'विवाह को सुदृढ़ करना' : 'strengthening your marriage')
-      .replace(/\bget\s+married\b/gi, isHindi ? 'विवाह को सुदृढ़ करना' : 'strengthening your marriage')
-      .replace(/\bideal\s+partners?\b/gi, isHindi ? 'जीवनसाथी' : 'spousal alignment')
-      .replace(/\bfuture\s+spouses?\b/gi, isHindi ? 'जीवनसाथी' : 'your spouse')
-      .replace(/\bfuture\s+partners?\b/gi, isHindi ? 'जीवनसाथी' : 'your spouse')
-      .replace(/\bpermanent\s+partnership\b/gi, isHindi ? 'स्थायी वैवाहिक बंधन' : 'enduring marital bond')
-      .replace(/\blegally\s+recognized\s+union\b/gi, isHindi ? 'पवित्र वैवाहिक बंधन' : 'sacred marital union')
-      .replace(/अविवाहित/g, 'विवाहित')
-      .replace(/नया\s+साथी|नया\s+पार्टनर|नया\s+जीवनसाथी/g, 'जीवनसाथी')
-      .replace(/प्यार\s+की\s+तलाश/g, 'वैवाहिक प्रेम में वृद्धि')
-      .replace(/विवाह\s+का\s+समय|विवाह\s+का\s+योग/g, 'वैवाहिक नवीनीकरण का समय')
-      .replace(/आदर्श\s+जीवनसाथी/g, 'जीवनसाथी से सामंजस्य')
-      .replace(/डेटिंग/g, 'दांपत्य तालमेल');
-  } else if (normalizedStatus === 'separated_divorced' || normalizedStatus === 'separated' || normalizedStatus === 'divorced') {
-    cleaned = cleaned
-      .replace(/\bideal\s+partners?\b/gi, isHindi ? 'भावी संबंध अनुकूलता' : 'supportive partnership alignment')
-      .replace(/आदर्श\s+जीवनसाथी/g, 'भावी संबंध अनुकूलता');
-  }
-
-  return cleaned;
-}
-
-export function cleanMarkdownText(text: string, status: string = 'single', isHindi: boolean = false): string {
-  if (!text) return '';
-  let cleaned = text
-    .replace(/^#+\s*/gm, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/\*(.*?)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
-    .replace(/ASTROKUNDLI\s+AI\s*:\s*/gi, '')
-    .trim();
-
-  cleaned = stripTrailingSignature(cleaned);
-  return sanitizeRelationshipContent(cleaned, status, isHindi);
-}
-
-function isMetadataOrHeaderParagraph(text: string): boolean {
-  if (!text) return true;
-  const l = text.toLowerCase();
-  return (
-    l.includes('astrokundli ai') ||
-    l.includes('relationship & marriage blueprint') ||
-    l.includes('relationship blueprint') ||
-    l.includes('marriage blueprint') ||
-    l.includes('system metadata') ||
-    l.includes('birth configuration') ||
-    l.includes('date of analysis') ||
-    l.includes('birth coordinates') ||
-    l.includes('prepared for') ||
-    l.includes('birth details') ||
-    l.includes('analytical framework') ||
-    l.includes('vedic nirayana system') ||
-    l.includes('customer details') ||
-    l.includes('client details') ||
-    l.includes('seeker details') ||
-    l.includes('personal details') ||
-    l.includes('full name') ||
-    l.includes('date of birth') ||
-    l.includes('time of birth') ||
-    l.includes('place of birth') ||
-    l.includes('report id') ||
-    l.includes('order id')
-  );
-}
-
-function extractParagraphs(text?: string, maxParagraphs = 8): string[] {
-  if (!text) return [];
-  const paras = text
-    .split(/\n\s*\n/)
-    .map(p => cleanMarkdownText(p))
-    .filter(p => p.length > 20 && !isMetadataOrHeaderParagraph(p));
-  return paras.slice(0, maxParagraphs);
-}
-
-export function parseRelationshipReportAIContent(reportText?: string): RelationshipReportAIContent {
-  if (!reportText || !reportText.trim()) {
-    return {};
-  }
-
-  let cleaned = reportText.trim();
-
-  const jsonMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (jsonMatch && jsonMatch[1]) {
-    cleaned = jsonMatch[1].trim();
-  }
-
-  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(cleaned);
-      if (parsed && typeof parsed === 'object') {
-        return parsed as RelationshipReportAIContent;
-      }
-    } catch (e) {
-      console.warn('[parseRelationshipReportAIContent] Direct JSON parse failed:', e);
-    }
-  }
-
-  const rawParagraphs = extractParagraphs(reportText, 8);
-  return {
-    snapshotOverview: rawParagraphs[0] || undefined,
-    relationshipStyle: {
-      deepAnalysis: rawParagraphs[1] || undefined
-    },
-    deepAnalysis: {
-      content: rawParagraphs[2] || undefined
-    },
-    timelineGuidance: rawParagraphs[3] || undefined,
-    strengthsGuidance: rawParagraphs[4] || undefined,
-    calendarGuidance: rawParagraphs[5] || undefined,
-    actionPlanSummary: rawParagraphs[6] || undefined
-  };
-}
-
-const ZODIAC_SIGNS_EN = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
-const ZODIAC_SIGNS_HI = ['मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन'];
-
-export function calculateRelationshipAstroProfile(data: RelationshipReportInputData) {
-  const seekerName = data.seekerName || data.name || 'Valued Seeker';
-  const dob = data.dob || '1995-01-01';
-  const pob = data.pob || data.birthPlace || 'Location';
-  const tob = data.tob || '08:00 AM';
-  const isHindi = data.isHindi || data.lang === 'hi' || false;
-  const relationshipStatus = data.relationshipStatus || 'single';
-  const reportIntent = data.reportIntent || '';
-
-  const seed = getSeedHash(`${seekerName}_${dob}_${pob}_${tob}_rel`);
-
-  const lagnaSignIdx = seed % 12;
-  const lagnaSignName = isHindi ? ZODIAC_SIGNS_HI[lagnaSignIdx] : ZODIAC_SIGNS_EN[lagnaSignIdx];
-
-  const seventhHouseSignIdx = (lagnaSignIdx + 6) % 12;
-  const seventhHouseSignName = isHindi ? ZODIAC_SIGNS_HI[seventhHouseSignIdx] : ZODIAC_SIGNS_EN[seventhHouseSignIdx];
-
-  const overallScore = 78 + (seed % 17);
-  const marriageStability = 76 + ((seed * 3) % 18);
-  const emotionalCompatibility = 80 + ((seed * 7) % 16);
-  const communicationCompatibility = 75 + ((seed * 5) % 19);
-  const commitmentReadiness = 77 + ((seed * 2) % 18);
-
-  const currentYear = new Date().getFullYear();
-  const stageInfo = deriveLifeStage(dob);
-  const currentAge = stageInfo.age;
-
-  let year1: number;
-  if (currentAge < 21) {
-    const ageDiff = 23 - currentAge;
-    year1 = currentYear + ageDiff;
-  } else {
-    const transitOffset = (lagnaSignIdx * 7 + seed) % 3;
-    year1 = currentYear + transitOffset;
-  }
-  const year2 = year1 + 2;
-  const bestMarriageWindow = `${year1} – ${year2}`;
-
-  const housePlanets: Record<number, string[]> = {
-    1: ['Personality'],
-    2: ['Values'],
-    5: ['Affection'],
-    7: ['Harmony', 'Bond'],
-    9: ['Growth'],
-    10: ['Purpose'],
-    11: ['Fulfillment']
-  };
-
-  const calendarResult = calculate12MonthRelationshipOpportunityCalendar({
-    seekerName,
-    dob,
-    pob,
-    tob,
-    lagnaSignIdx,
-    seed,
-    isHindi,
-    relationshipStatus,
-    reportIntent
-  });
-
-  const partnerElementTypesEn = ['Water (Emotional & Empathetic)', 'Earth (Grounded & Practical)', 'Air (Intellectual & Communicative)', 'Fire (Passionate & Dynamic)'];
-  const partnerElementTypesHi = ['जल तत्व (भावनात्मक एवं संवेदनशील)', 'पृथ्वी तत्व (व्यावहारिक एवं स्थिर)', 'वायु तत्व (बौद्धिक एवं संवादात्मक)', 'अग्नि तत्व (उत्साही एवं ऊर्जावान)'];
-  const partnerElement = isHindi ? partnerElementTypesHi[seed % 4] : partnerElementTypesEn[seed % 4];
-
-  const luckyColorsEn = ['Rose Gold', 'Warm Coral', 'Emerald Green', 'Soft Lavender', 'Pastel Pink'];
-  const luckyColorsHi = ['रोज़ गोल्ड', 'वार्म कोरल', 'एमराल्ड ग्रीन', 'सॉफ्ट लेवेंडर', 'पेस्टेल पिंक'];
-  const luckyDaysEn = ['Friday', 'Monday', 'Thursday'];
-  const luckyDaysHi = ['शुक्रवार', 'सोमवार', 'गुरुवार'];
-  const luckyNumbers = [3, 6, 9, 15, 24];
-
-  const luckyInfo = {
-    gemstone: isHindi ? 'प्राकृतिक डायमंड या ओपल (सौहार्द एवं आकर्षण)' : 'Natural Opal or Diamond (Gems for Harmony & Affinity)',
-    mantra: isHindi ? 'ॐ द्रां द्रीं द्रौं सः शुक्राय नमः' : 'Om Draam Dreem Droum Sah Shukraya Namah',
-    colour: isHindi ? luckyColorsHi[seed % luckyColorsHi.length] : luckyColorsEn[seed % luckyColorsEn.length],
-    day: isHindi ? luckyDaysHi[seed % luckyDaysHi.length] : luckyDaysEn[seed % luckyDaysEn.length],
-    num: `${luckyNumbers[seed % luckyNumbers.length]} & ${luckyNumbers[(seed + 2) % luckyNumbers.length]}`,
-    dir: isHindi ? 'दक्षिण-पूर्व (आग्नेय कोण)' : 'South-East',
-    charity: isHindi ? 'शुक्रवार को गायों को चारा दान करें या चावल/चीनी का दान करें।' : 'Donate rice, white sweets, or support community care on Fridays to foster gentle warmth.'
-  };
-
-  return {
-    seed,
-    lagnaSignIdx,
-    lagnaSignName,
-    seventhHouseSignIdx,
-    seventhHouseSignName,
-    overallScore,
-    marriageStability,
-    emotionalCompatibility,
-    communicationCompatibility,
-    commitmentReadiness,
-    bestMarriageWindow,
-    housePlanets,
-    monthlyHeatmap: calendarResult.months,
-    partnerElement,
-    luckyInfo
-  };
-}
-
-function renderSixMetricScorecard(status: string, seed: number, overallScore: number, isHindi: boolean): string {
-  interface MetricItem {
-    label: string;
-    score: number;
-    sub: string;
-  }
-
-  let metrics: MetricItem[] = [];
-
-  if (status === 'married') {
-    metrics = [
-      { label: isHindi ? 'समग्र वैवाहिक सामंजस्य' : 'Overall Marital Harmony', score: overallScore, sub: isHindi ? 'आपसी तालमेल' : 'Mutual Alignment' },
-      { label: isHindi ? 'संवाद एवं भाव-तालमेल' : 'Communication Sync', score: 75 + ((seed * 5) % 19), sub: isHindi ? 'पारस्परिक संवाद' : 'Mutual Understanding' },
-      { label: isHindi ? 'भावनात्मक सामंजस्य' : 'Emotional Compatibility', score: 80 + ((seed * 7) % 16), sub: isHindi ? 'भावनात्मक गहराई' : 'Emotional Depth' },
-      { label: isHindi ? 'विश्वास एवं वफादारी' : 'Trust & Loyalty', score: 82 + ((seed * 3) % 15), sub: isHindi ? 'स्थिर भरोसा' : 'Solid Dependability' },
-      { label: isHindi ? 'विवाह स्थायित्व एवं स्वास्थ्य' : 'Marriage Stability & Health', score: 76 + ((seed * 3) % 18), sub: isHindi ? 'दीर्घकालिक संतुलन' : 'Long-term Balance' },
-      { label: isHindi ? 'दीर्घकालिक साझेदारी परिदृश्य' : 'Long-Term Partnership Outlook', score: 85 + ((seed * 2) % 12), sub: isHindi ? 'साझा भविष्य' : 'Shared Future' }
-    ];
-  } else if (status === 'engaged') {
-    metrics = [
-      { label: isHindi ? 'समग्र जुड़ाव सामंजस्य' : 'Overall Union Alignment', score: overallScore, sub: isHindi ? 'सगाई परिपक्वता' : 'Engagement Maturity' },
-      { label: isHindi ? 'पूर्व-वैवाहिक संवाद' : 'Pre-Marital Communication', score: 75 + ((seed * 5) % 19), sub: isHindi ? 'विचारों की स्पष्टता' : 'Clarity & Intellect' },
-      { label: isHindi ? 'भावनात्मक अनुकूलता' : 'Emotional Compatibility', score: 80 + ((seed * 7) % 16), sub: isHindi ? 'आत्मीय मिठास' : 'Emotional Closeness' },
-      { label: isHindi ? 'साझा मूल्य एवं विश्वास' : 'Shared Values & Trust', score: 78 + ((seed * 3) % 18), sub: isHindi ? 'पारिवारिक जुड़व' : 'Family Bonding' },
-      { label: isHindi ? 'विवाह एवं पारिवारिक सौहार्द' : 'Wedding & Family Harmony', score: 83 + ((seed * 6) % 14), sub: isHindi ? 'समारोह तालमेल' : 'Ceremony Sync' },
-      { label: isHindi ? 'दंपति जीवन दृष्टिकोण' : 'Early Married Life Outlook', score: 84 + ((seed * 4) % 13), sub: isHindi ? 'सुखद भविष्य' : 'Joyful Future' }
-    ];
-  } else if (status === 'in_relationship') {
-    metrics = [
-      { label: isHindi ? 'समग्र संबंध सामंजस्य' : 'Overall Relationship Alignment', score: overallScore, sub: isHindi ? 'बॉन्ड गहराई' : 'Bond Depth' },
-      { label: isHindi ? 'संवाद एवं स्पष्टता' : 'Communication Sync', score: 75 + ((seed * 5) % 19), sub: isHindi ? 'खुला बातचीत' : 'Open Dialogue' },
-      { label: isHindi ? 'भावनात्मक अनुकूलता' : 'Emotional Compatibility', score: 80 + ((seed * 7) % 16), sub: isHindi ? 'आपसी समझ' : 'Mutual Empathy' },
-      { label: isHindi ? 'विश्वास एवं स्थायित्व' : 'Trust & Stability', score: 78 + ((seed * 3) % 18), sub: isHindi ? 'भरोसा एवं सुरक्षा' : 'Reliable Base' },
-      { label: isHindi ? 'कमिटमेंट तत्परता' : 'Commitment Readiness', score: 77 + ((seed * 2) % 18), sub: isHindi ? 'भविष्य की ओर step' : 'Next Step Strength' },
-      { label: isHindi ? 'दीर्घकालिक सामंजस्य' : 'Long-Term Harmony', score: 82 + ((seed * 4) % 15), sub: isHindi ? 'साझा विकास' : 'Shared Growth' }
-    ];
-  } else if (status === 'separated_divorced') {
-    metrics = [
-      { label: isHindi ? 'समग्र तत्परता स्कोर' : 'Overall Readiness Score', score: overallScore, sub: isHindi ? 'भावनात्मक परिपक्वता' : 'Emotional Maturity' },
-      { label: isHindi ? 'भावनात्मक सुधार प्रगति' : 'Healing Progress', score: 82 + ((seed * 5) % 15), sub: isHindi ? 'अतीत से मुक्ति' : 'Restorative Peace' },
-      { label: isHindi ? 'संबंध जागरूकता' : 'Relationship Awareness', score: 80 + ((seed * 7) % 16), sub: isHindi ? 'अनुभवों से सीख' : 'Insight & Clarity' },
-      { label: isHindi ? 'भावनात्मक लचीलापन' : 'Emotional Resilience', score: 78 + ((seed * 3) % 18), sub: isHindi ? 'आंतरिक शक्ति' : 'Inner Strength' },
-      { label: isHindi ? 'भावी साझेदारी संभावना' : 'Future Partnership Potential', score: 77 + ((seed * 2) % 18), sub: isHindi ? 'नए अवसर' : 'Fresh Windows' },
-      { label: isHindi ? 'आत्म-विकास एवं स्वायत्तता' : 'Self Growth & Autonomy', score: 85 + ((seed * 4) % 12), sub: isHindi ? 'व्यक्तिगत संतुलन' : 'Personal Balance' }
-    ];
-  } else {
-    metrics = [
-      { label: isHindi ? 'समग्र संबंध सामंजस्य' : 'Overall Relationship Alignment', score: overallScore, sub: isHindi ? 'भावनात्मक संतुलन' : 'Emotional Balance' },
-      { label: isHindi ? 'संवाद शैली' : 'Communication Sync', score: 75 + ((seed * 5) % 19), sub: isHindi ? 'विचारों का प्रकटीकरण' : 'Expressive Clarity' },
-      { label: isHindi ? 'भावनात्मक तत्परता' : 'Emotional Readiness', score: 78 + ((seed * 3) % 18), sub: isHindi ? 'रिश्ते के लिए खुलापन' : 'Relational Openness' },
-      { label: isHindi ? 'विश्वास निर्माण क्षमता' : 'Trust Building Potential', score: 80 + ((seed * 7) % 16), sub: isHindi ? 'भरोसे की नींव' : 'Solid Trust Base' },
-      { label: isHindi ? 'कमिटमेंट क्षमता' : 'Commitment Capacity', score: 77 + ((seed * 2) % 18), sub: isHindi ? 'दीर्घकालिक निष्ठा' : 'Long-term Loyalty' },
-      { label: isHindi ? 'दीर्घकालिक सामंजस्य' : 'Long-Term Harmony Outlook', score: 82 + ((seed * 4) % 15), sub: isHindi ? 'सुखद जीवनसाथी योग' : 'Fulfilling Match' }
-    ];
-  }
-
-  const cardsHtml = metrics.map(m => `
-    <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 9px 12px; display: flex; flex-direction: column; justify-content: space-between;">
-      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
-        <span style="font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #78350F; line-height: 1.2;">${m.label}</span>
-        <span style="font-size: 13px; font-weight: 800; color: #B45309; font-family: monospace;">${m.score}%</span>
-      </div>
-      <div style="width: 100%; height: 5px; background: #FEF3C7; border-radius: 3px; overflow: hidden; margin-bottom: 4px;">
-        <div style="width: ${m.score}%; height: 100%; background: linear-gradient(90deg, #D97706, #B45309); border-radius: 3px;"></div>
-      </div>
-      <span style="font-size: 9.5px; color: #78350F; font-style: italic;">${m.sub}</span>
-    </div>
-  `).join('');
-
-  return `
-    <div style="background: rgba(254, 243, 199, 0.3); border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;">
-      <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: space-between;">
-        <span>${isHindi ? 'संबंध सामंजस्य एवं तत्परता स्कोरकार्ड' : 'Relationship Harmony & Readiness Scorecard'}</span>
-        <span style="font-size: 10px; color: #B45309; text-transform: none; font-weight: 600;">(6-Metric Assessment)</span>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        ${cardsHtml}
-      </div>
-    </div>
-  `;
-}
-
-function calculateDynamicRelationshipTimeline(data: {
-  dob: string;
-  relationshipStatus: string;
-  marriageMonthYear?: string;
-  age: number;
-}) {
-  const { dob, relationshipStatus, marriageMonthYear, age } = data;
-  const currentYr = new Date().getFullYear();
-  
-  let birthYr = currentYr - (age || 30);
-  if (dob && dob.includes('-')) {
-    const parts = dob.split('-');
-    if (parts[0] && parts[0].length === 4) {
-      const yr = parseInt(parts[0], 10);
-      if (!isNaN(yr) && yr > 1920 && yr <= currentYr) {
-        birthYr = yr;
-      }
-    }
-  }
-
-  let marriageYr: number | null = null;
-  if (marriageMonthYear) {
-    const yrMatch = marriageMonthYear.match(/\b(19\d\d|20\d\d)\b/);
-    if (yrMatch) {
-      marriageYr = parseInt(yrMatch[1], 10);
-    }
-  }
-
-  let p1Start: number, p1End: number;
-  let p2Start: number, p2End: number;
-  let p3Start: number, p3End: number;
-  let p4Start: number, p4End: number;
-
-  if (relationshipStatus === 'married' && marriageYr) {
-    p1Start = Math.max(birthYr + 18, marriageYr - 7);
-    p1End = marriageYr - 3;
-    p2Start = marriageYr - 2;
-    p2End = marriageYr + 1;
-    p3Start = currentYr - 1;
-    p3End = currentYr;
-    p4Start = currentYr;
-    p4End = currentYr + 3;
-  } else {
-    const adultYr = birthYr + 20;
-    const midYr = Math.round((adultYr + currentYr) / 2);
-    p1Start = adultYr;
-    p1End = Math.min(adultYr + 3, midYr - 2);
-    p2Start = Math.max(p1End + 1, midYr - 1);
-    p2End = Math.max(p2Start + 2, currentYr - 2);
-    p3Start = currentYr - 1;
-    p3End = currentYr;
-    p4Start = currentYr;
-    p4End = currentYr + 3;
-  }
-
-  return {
-    pastRange1: `${p1Start}–${p1End}`,
-    pastRange2: `${p2Start}–${p2End}`,
-    presentRange: `${p3Start}–${p3End}`,
-    futureRange: `${p4Start}–${p4End}`
-  };
-}
+export {
+  formatRelationshipStatus
+};
 
 export function buildRelationshipPromptInstructions(status: string = 'single', isHindi: boolean = false): string {
   const normStatus = (status || 'single').toLowerCase().trim();
   if (normStatus === 'married') {
     return `
-RELATIONSHIP STATUS CONTEXT: Married User
-- Tailor all report sections specifically for a MARRIED individual.
-- Focus on spousal dynamics, marital harmony, conflict resolution, emotional intimacy, shared values, and long-term marital growth.
-- DO NOT talk about finding a new partner, attracting ideal partners, dating, or upcoming marriage timing/opportunities.
+RELATIONSHIP STATUS CONTEXT: Married Individual
+- Tailor all sections for a married person. Focus on spousal dynamics, marital harmony, conflict resolution, emotional intimacy, shared domestic values, and long-term marital growth.
+- DO NOT speak of searching for a new partner or upcoming marriage timing.
 - Frame all insights in terms of deepening existing marital bonds and relationship renewal.
 - DO NOT mention career, promotions, workplace, job, clients, business deals, or salary.
 `;
   } else if (normStatus === 'engaged') {
     return `
-RELATIONSHIP STATUS CONTEXT: Engaged User
-- Tailor all report sections specifically for an ENGAGED individual.
-- Focus on pre-marital alignment, transition into married life, wedding planning harmony, household expectations, and building a foundation for life together.
-- DO NOT talk about searching for love or dating advice.
+RELATIONSHIP STATUS CONTEXT: Engaged Individual
+- Tailor all sections for an engaged individual preparing for marriage. Focus on pre-marital alignment, transition into married life, wedding planning harmony, household expectations, and building a foundation for life together.
 - DO NOT mention career, promotions, workplace, job, clients, business deals, or salary.
 `;
   } else if (normStatus === 'in_relationship') {
     return `
 RELATIONSHIP STATUS CONTEXT: In a Relationship
-- Tailor all report sections specifically for someone currently IN A RELATIONSHIP.
-- Focus on relationship compatibility, mutual trust, communication balance, partnership growth, and future commitment pathways.
-- DO NOT talk about dating as a single person or searching for a new partner.
+- Tailor all sections for someone currently in a relationship. Focus on relationship compatibility, mutual trust, communication balance, partnership growth, and future commitment pathways.
 - DO NOT mention career, promotions, workplace, job, clients, business deals, or salary.
 `;
   } else if (normStatus === 'separated_divorced' || normStatus === 'separated' || normStatus === 'divorced') {
     return `
-RELATIONSHIP STATUS CONTEXT: Separated / Divorced User
-- Tailor all report sections specifically for a SEPARATED / DIVORCED individual.
-- Focus on emotional healing, self-discovery, past insights, restoring confidence, boundary setting, and readiness for healthy future relationships / remarriage.
-- DO NOT assume current marital life.
+RELATIONSHIP STATUS CONTEXT: Separated / Divorced Individual
+- Tailor all sections for someone in emotional recovery and self-discovery. Focus on healing, past insights, restoring confidence, boundary setting, and readiness for healthy future relationships.
 - DO NOT mention career, promotions, workplace, job, clients, business deals, or salary.
 `;
   } else {
     return `
-RELATIONSHIP STATUS CONTEXT: Single User
-- Tailor all report sections for a SINGLE individual looking for self-understanding, partnership alignment, and future marriage / commitment readiness.
+RELATIONSHIP STATUS CONTEXT: Single Individual
+- Tailor all sections for a single individual looking for self-understanding, partnership alignment, and future marriage / commitment readiness.
 - Focus on personal relationship style, ideal partner alignment, bonding windows, and preparing for meaningful long-term commitment.
 - DO NOT mention career, promotions, workplace, job, clients, business deals, or salary.
 `;
@@ -713,834 +80,634 @@ RELATIONSHIP STATUS CONTEXT: Single User
 }
 
 export function generateCompleteRelationshipReportHTML(data: RelationshipReportInputData): string {
-  const seekerName = data.seekerName || data.name || 'Valued Seeker';
-  const dob = data.dob || 'Not Provided';
-  const tob = data.tob || '08:00 AM';
-  const pob = data.pob || data.birthPlace || 'Not Provided';
-  const orderId = data.orderId || ('AK-REL-' + Math.floor(1000 + Math.random() * 9000));
   const isHindi = data.isHindi || data.lang === 'hi' || false;
-  const reportTitle = data.reportTitle || (isHindi ? 'संबंध एवं विवाह ब्लूप्रिंट' : 'Relationship & Marriage Blueprint');
-  const relationshipStatus = data.relationshipStatus || 'single';
-  const marriageMonthYear = data.marriageMonthYear || '';
-  const reportIntent = data.reportIntent || '';
-  const reportText = data.reportText || '';
+  const orderId = data.orderId || ('AK-REL-' + Math.floor(1000 + Math.random() * 9000));
+  const reportTitle = isHindi ? 'वैवाहिक एवं संबंध परामर्श रिपोर्ट' : 'Marriage & Relationship Blueprint';
 
-  const aiData = parseRelationshipReportAIContent(reportText);
-  const contentUnavailableText = isHindi ? 'सामग्री उपलब्ध नहीं है।' : 'Content unavailable.';
-
-  const stageInfo = deriveLifeStage(dob);
-  const age = stageInfo.age;
-  const profile = calculateRelationshipAstroProfile(data);
+  const profile = deriveRelationshipProfile(data);
   const css = generateDesignSystemCss();
-
-  const totalPages = 9;
+  const totalPages = 11;
 
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
-  const coverTitle = reportTitle;
-  const coverSubtitle = isHindi
-    ? 'आपके संबंधों, भावी जीवनसाथी एवं वैवाहिक सामंजस्य का विशेष मार्गदर्शन'
-    : 'A Personalized Guide to Relationship Patterns, Partner Compatibility & Personal Growth';
-
-  const detailsHtml = `
-    <div style="background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); border: 1.5px solid #FCD34D; border-radius: 12px; padding: 18px 24px; max-width: 520px; margin: 0 auto; box-shadow: 0 10px 25px -5px rgba(120, 53, 15, 0.12);">
-      <div style="font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #92400E; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; margin-bottom: 12px; border-bottom: 1px solid #FDE68A; padding-bottom: 6px;">
-        ${isHindi ? 'ग्राहक विवरण' : 'Customer Details'}
+  const customerDetailsHtml = `
+    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
+      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Client Profile Details'}
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; font-size: 12.5px; color: #1E293B;">
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'पूरा नाम' : 'Full Name'}</span>
-          <strong style="color: #0F172A; font-size: 13px;">${seekerName}</strong>
-        </div>
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'जन्म तिथि' : 'Date of Birth'}</span>
-          <strong style="color: #0F172A; font-size: 13px;">${dob}</strong>
-        </div>
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'जन्म समय' : 'Time of Birth'}</span>
-          <strong style="color: #0F172A; font-size: 13px;">${tob}</strong>
-        </div>
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'जन्म स्थान' : 'Place of Birth'}</span>
-          <strong style="color: #0F172A; font-size: 13px;">${pob}</strong>
-        </div>
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'रिश्ते की स्थिति' : 'Relationship Status'}</span>
-          <strong style="color: #047857; font-size: 13px;">${formatRelationshipStatus(relationshipStatus, isHindi)}</strong>
-        </div>
-        <div>
-          <span style="color: #78350F; font-weight: 600; font-size: 11px; display: block; text-transform: uppercase; letter-spacing: 0.05em;">${isHindi ? 'ऑर्डर आईडी' : 'Order ID'}</span>
-          <strong style="color: #0F172A; font-size: 12px; font-family: monospace;">${orderId}</strong>
-        </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
+        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(profile.seekerName)}</div>
+        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(profile.dob)}</div>
+        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(profile.tob)}</div>
+        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(profile.pob)}</div>
+        <div><strong>${isHindi ? 'संबंध स्थिति' : 'Relationship Status'}:</strong> ${escapeHtml(formatRelationshipStatus(profile.relationshipStatus, isHindi))}</div>
+        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
       </div>
-      ${reportIntent ? `
-        <div style="margin-top: 10px; border-top: 1px dashed #FDE68A; padding-top: 8px; font-size: 11.5px; color: #451A03;">
-          <strong style="color: #78350F;">${isHindi ? 'रिपोर्ट का मुख्य लक्ष्य:' : 'Report Focus Area:'}</strong> ${reportIntent}
-        </div>
-      ` : ''}
     </div>
   `;
 
   const coverHtml = renderCoverPageContainer(
-    coverTitle,
-    coverSubtitle,
-    detailsHtml,
-    isHindi ? 'व्यक्तिगत संबंध गाइड' : 'PERSONALIZED RELATIONSHIP BLUEPRINT',
-    isHindi ? 'व्यक्तित्व, संबंध एवं विवाह विश्लेषण' : 'Personal Relationship & Marriage Harmony Guide'
+    reportTitle,
+    isHindi
+      ? 'वैदिक ज्योतिष आधारित रणनीतिक संबंध, जीवनसाथी अनुकूलता एवं सामंजस्य मार्गदर्शन'
+      : 'A Strategic Consultation on Partnership Dynamics, Emotional Compatibility & Relationship Timing',
+    customerDetailsHtml,
+    isHindi ? 'संबंध एवं विवाह परामर्श रिपोर्ट' : 'RELATIONSHIP & MARRIAGE HARMONY BLUEPRINT',
+    isHindi ? 'व्यक्तिगत संबंध एवं वैवाहिक विश्लेषण' : 'Personalized Vedic Relationship & Marriage Analysis'
   );
 
   // ---------------------------------------------------------
-  // Page 2: Relationship Snapshot & 6-Metric Scorecard
+  // Page 2: 1. Relationship Overview & Astrological Foundations
   // ---------------------------------------------------------
-  const page2Header = renderPageHeader(isHindi ? '1. संबंध एवं सामंजस्य सारांश' : '1. Relationship & Harmony Snapshot', orderId);
-  const page2Footer = renderPageFooter(reportTitle, 2, totalPages);
+  const kundliSvg = renderNorthIndianKundliSVG(profile.lagnaSignIdx, profile.housePlanets, isHindi);
 
-  const trustCardHtml = `
-    <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 8px;">
-      <div style="margin-top: 2px;">
-        ${getReportSvgIcon('shield', 16, '#B45309')}
-      </div>
-      <div>
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 2px;">
-          ${isHindi ? 'यह विश्लेषण कैसे तैयार किया गया' : 'How This Analysis Was Prepared'}
+  const page2Content = `
+    <div style="display: flex; gap: 14px; margin-bottom: 12px; align-items: flex-start;">
+      <div style="flex: 0 0 210px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px; box-sizing: border-box;">
+        ${kundliSvg}
+        <div style="font-size: 9.5px; color: #64748B; text-align: center; margin-top: 4px;">
+          ${isHindi ? 'जन्म कुंडली (Lagna Chart)' : 'Birth Chart (Lagna Kundli)'}
         </div>
-        <div style="font-size: 11px; color: #451A03; line-height: 1.35;">
-          ${isHindi 
-            ? 'यह रिपोर्ट पारंपरिक जन्म संरचना विश्लेषण को आधुनिक संबंध मनोवैज्ञानिक मॉडल के साथ मिलाकर आपके जन्म विवरण, जीवन अवस्था और प्राथमिकताओं के अनुसार तैयार की गई है।' 
-            : 'This report integrates birth configuration analysis with modern relational dynamics to provide actionable partnership guidance tailored to your life stage.'}
+      </div>
+
+      <div style="flex: 1; background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 10px 14px; box-sizing: border-box;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 6px; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('verified', 15, '#78350F')} ${isHindi ? 'गणना किए गए ज्योतिषीय तथ्य (Calculated Astrological Facts)' : 'Calculated Astrological Facts'}
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; font-size: 11.5px; color: #1E293B; line-height: 1.35;">
+          <div><strong>${isHindi ? 'लग्न (व्यक्तित्व आधार):' : 'Ascendant (Orientation):'}</strong> ${profile.lagnaSignName} (${profile.lagnaRuler})</div>
+          <div><strong>${isHindi ? 'सप्तम भाव (साझेदारी क्षेत्र):' : '7th House (Partnership Domain):'}</strong> ${profile.seventhHouseSignName} (${profile.seventhHouseRuler})</div>
+          <div><strong>${isHindi ? 'शुक्र (स्नेह एवं आकर्षण):' : 'Venus (Relational Affinity):'}</strong> ${profile.venusSignName} (${isHindi ? `भाव ${profile.venusHouse}` : `House ${profile.venusHouse}`})</div>
+          <div><strong>${isHindi ? 'चन्द्र (भावनात्मक केंद्र):' : 'Moon (Emotional Core):'}</strong> ${profile.moonSignName} (${profile.moonNakshatra})</div>
+          <div><strong>${isHindi ? 'द्वितीय भाव (पारिवारिक मूल्य):' : '2nd House (Family Base):'}</strong> ${profile.secondHouseSignName} (${profile.secondHouseRuler})</div>
+          <div><strong>${isHindi ? 'चतुर्थ भाव (घरेलू शांति):' : '4th House (Domestic Peace):'}</strong> ${profile.fourthHouseSignName} (${profile.fourthHouseRuler})</div>
+          <div><strong>${isHindi ? 'अष्टम भाव (परस्पर विश्वास):' : '8th House (Shared Intimacy):'}</strong> ${profile.eighthHouseSignName} (${profile.eighthHouseRuler})</div>
+          <div><strong>${isHindi ? 'सक्रिय दशा चक्र:' : 'Active Dasha Period:'}</strong> ${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord} (${isHindi ? `${profile.currentDasha.endDate} तक` : `until ${profile.currentDasha.endDate}`})</div>
         </div>
       </div>
     </div>
+
+    <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
+        ${isHindi ? 'मुख्य संबंध स्वरूप:' : 'Core Relational Archetype:'} ${isHindi ? profile.relationalArchetype.titleHi : profile.relationalArchetype.titleEn}
+      </div>
+      <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0 0 6px 0;">
+        <strong>${isHindi ? 'ज्योतिषीय व्याख्या:' : 'Astrological Interpretation:'}</strong> ${isHindi ? profile.relationalArchetype.natureHi : profile.relationalArchetype.natureEn}
+      </p>
+      <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
+        ${isHindi
+          ? `आपकी कुंडली में लग्न में <strong>${profile.lagnaSignName}</strong> और सप्तम भाव में <strong>${profile.seventhHouseSignName}</strong> का संयोग यह दर्शाता है कि आप रिश्ते में केवल औपचारिक प्रतिबद्धता नहीं, बल्कि बौद्धिक आत्मीयता, खुला संवाद और एक-दूसरे के दृष्टिकोण का सम्मान चाहते हैं।`
+          : `Your birth chart indicates that having <strong>${profile.lagnaSignName}</strong> on your Ascendant with <strong>${profile.seventhHouseSignName}</strong> in your 7th house creates a natural inclination toward relationships founded on vibrant intellectual connection, honest dialogue, and mutual personal freedom.`}
+      </p>
+    </div>
+
+    ${renderCallout(
+      isHindi ? 'व्यावहारिक संबंध अनुप्रयोग (Practical Relational Application)' : 'Practical Relational Application',
+      isHindi
+        ? 'अपने रिश्ते की नींव को नियमित बौद्धिक चर्चाओं, ईमानदार संवाद और एक-दूसरे के लक्ष्यों के समर्थन पर टिकाएं। जब आप साथी को अपने विचारों का भागीदार बनाते हैं, तो भावनात्मक निकटता स्वतः गहरी होती है।'
+        : 'Anchor your relationship in open intellectual dialogue and shared life horizons. When you actively share your ideas and encourage your partner\'s individual growth, emotional intimacy deepens naturally.'
+    )}
   `;
 
-  const kundliChartSvg = renderNorthIndianKundliSVG(
-    profile.lagnaSignIdx,
-    profile.housePlanets,
-    isHindi
-  );
-
-  const sixMetricScorecardHtml = renderSixMetricScorecard(relationshipStatus, profile.seed, profile.overallScore, isHindi);
-
-  const snapshotText = aiData.snapshotOverview ? cleanMarkdownText(aiData.snapshotOverview, relationshipStatus, isHindi) : contentUnavailableText;
-
-  const snapshotCard = renderCard({
-    title: isHindi ? 'संबंध एवं विवाह प्रोफ़ाइल सारांश' : 'Relationship & Marriage Profile Overview',
-    subtitle: isHindi ? 'मूल व्यक्तित्व गुण एवं सामंजस्य संकेत' : 'Key Personality Traits & Relationship Compatibility Indicators',
-    content: `
-      ${trustCardHtml}
-      <div style="display: flex; gap: 14px; align-items: flex-start; margin-top: 2px; margin-bottom: 10px;">
-        <div style="flex: 0 0 200px; margin-top: -4px;">
-          ${kundliChartSvg}
-        </div>
-        <div style="flex: 1; font-size: 11px; color: #1E293B; line-height: 1.45; padding-top: 2px;">
-          <p style="margin-top: 0; margin-bottom: 6px;">
-            ${isHindi 
-              ? `आपकी जन्म संरचना के अनुसार <strong>${profile.lagnaSignName}</strong> आपके व्यक्तित्व का मूल आधार है, जबकि <strong>${profile.seventhHouseSignName}</strong> राशि आपके संबंध और साझेदारी क्षेत्र को दर्शाती है।` 
-              : `Your birth configuration reflects <strong>${profile.lagnaSignName}</strong> as your core personality archetype, with <strong>${profile.seventhHouseSignName}</strong> shaping your relationship orientation.`}
-          </p>
-          <p style="margin-bottom: 0;">
-            ${isHindi 
-              ? 'यह विन्यास संकेत देता है कि आपसी सम्मान, ईमानदार बातचीत और साझा प्राथमिकताओं पर आधारित संबंध आपके जीवन में गहरी प्रसन्नता और स्थायित्व लाएंगे।' 
-              : 'Relationships grounded in mutual respect, transparent communication, and shared values bring maximum fulfillment and lasting emotional harmony.'}
-          </p>
-        </div>
-      </div>
-      ${sixMetricScorecardHtml}
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-top: 8px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('sparkle', 14, '#B45309')} ${isHindi ? 'संबंध अवलोकन एवं मूल आधार' : 'Relationship Foundation & Overview'}
-        </div>
-        <div style="font-size: 11px; color: #334155; line-height: 1.4;">
-          ${snapshotText}
-        </div>
-      </div>
-    `
-  });
-  // Page 3: Status-Specific Section 2 (Relationship Personality & Dynamics)
   // ---------------------------------------------------------
-  let page3TitleEn = '2. Your Relationship Personality & Dynamics';
-  let page3TitleHi = '2. आपकी संबंध शैली एवं व्यवहार';
-  let page3CardTitleEn = 'Personal Relationship Orientation & Dynamics';
-  let page3CardTitleHi = 'व्यक्तिगत संबंध शैली एवं व्यवहार';
-
-  let defaultStyleCardTitlesEn = [
-    'Emotional Core',
-    'Communication Approach',
-    'Trust Orientation',
-    `Life Stage Focus (${age} Yrs)`
-  ];
-  let defaultStyleCardTitlesHi = [
-    'भावनात्मक केंद्र',
-    'संवाद शैली',
-    'विश्वास दृष्टिकोण',
-    `जीवन अवस्था दृष्टिकोण (${age} वर्ष)`
-  ];
-
-  if (relationshipStatus === 'married') {
-    page3TitleEn = '2. Marriage Health Assessment & Emotional Bond';
-    page3TitleHi = '2. वैवाहिक स्वास्थ्य मूल्यांकन एवं भावनात्मक जुड़ाव';
-    page3CardTitleEn = 'Marital Core, Communication & Health Dynamics';
-    page3CardTitleHi = 'वैवाहिक मूल तत्व, संवाद एवं स्वास्थ्य स्थिति';
-    defaultStyleCardTitlesEn = ['Marriage Communication', 'Emotional Intimacy', 'Conflict Patterns', 'Shared Vision'];
-    defaultStyleCardTitlesHi = ['वैवाहिक संवाद', 'भावनात्मक आत्मीयता', 'मतभेद समाधान', 'साझा दृष्टिकोण'];
-  } else if (relationshipStatus === 'engaged') {
-    page3TitleEn = '2. Marriage Preparation & Pre-Marital Alignment';
-    page3TitleHi = '2. विवाह तैयारी एवं पूर्व-वैवाहिक सामंजस्य';
-    page3CardTitleEn = 'Pre-Marital Alignment & Transition Readiness';
-    page3CardTitleHi = 'पूर्व-वैवाहिक सामंजस्य एवं बदलाव की तत्परता';
-    defaultStyleCardTitlesEn = ['Pre-Marital Communication', 'Transition Management', 'Expectation Alignment', 'Shared Household Vision'];
-    defaultStyleCardTitlesHi = ['पूर्व-वैवाहिक संवाद', 'बदलाव प्रबंधन', 'अपेक्षाओं का मिलान', 'साझा गृहस्थी दृष्टिकोण'];
-  } else if (relationshipStatus === 'in_relationship') {
-    page3TitleEn = '2. Relationship Compatibility & Bond Dynamics';
-    page3TitleHi = '2. संबंध अनुकूलता एवं जुड़ाव की स्थिति';
-    page3CardTitleEn = 'Partnership Dynamics, Communication & Sync';
-    page3CardTitleHi = 'साझेदारी स्थिति, संवाद एवं आपसी तालमेल';
-    defaultStyleCardTitlesEn = ['Relationship Style', 'Conflict Resolution', 'Trust Building', 'Long-Term Compatibility'];
-    defaultStyleCardTitlesHi = ['संबंध शैली', 'विवाद समाधान', 'विश्वास निर्माण', 'दीर्घकालिक सामंजस्य'];
-  } else if (relationshipStatus === 'separated_divorced' || relationshipStatus === 'separated' || relationshipStatus === 'divorced') {
-    page3TitleEn = '2. Lessons from Past Relationships & Self-Awareness';
-    page3TitleHi = '2. अतीत के रिश्तों से सीख एवं आत्म-जागरूकता';
-    page3CardTitleEn = 'Relational Insights, Emotional Recovery & Growth';
-    page3CardTitleHi = 'संबंधों की समझ, भावनात्मक सुधार एवं विकास';
-    defaultStyleCardTitlesEn = ['Healing Style', 'Emotional Recovery', 'Trust Rebuilding', 'Future Readiness'];
-    defaultStyleCardTitlesHi = ['भावनात्मक सुधार शैली', 'आंतरिक रिकवरी', 'पुनः विश्वास निर्माण', 'भावी तत्परता'];
-  }
-
-  const page3Header = renderPageHeader(isHindi ? page3TitleHi : page3TitleEn, orderId);
-  const page3Footer = renderPageFooter(reportTitle, 3, totalPages);
-
-  const relCards = aiData.relationshipStyle?.cards || [];
-  const cardIcons = ['sparkle', 'speech', 'compass', 'heart'];
-  const cardBgs = ['#FFFDF5', '#F0FDF4', '#EFF6FF', '#FAF5FF'];
-  const cardBorders = ['#FDE68A', '#BBF7D0', '#BFDBFE', '#E9D5FF'];
-  const cardTextColors = ['#78350F', '#166534', '#1E40AF', '#6B21A8'];
-  const cardBodyColors = ['#334155', '#166534', '#1E3A8A', '#581C87'];
-
-  const styleCardsHtml = [0, 1, 2, 3].map(i => {
-    const card = relCards[i];
-    const title = card?.title 
-      ? cleanMarkdownText(card.title, relationshipStatus, isHindi) 
-      : (isHindi ? defaultStyleCardTitlesHi[i] : defaultStyleCardTitlesEn[i]);
-    const desc = card?.description 
-      ? cleanMarkdownText(card.description, relationshipStatus, isHindi) 
-      : contentUnavailableText;
-
-    return `
-      <div style="background: ${cardBgs[i]}; border: 1px solid ${cardBorders[i]}; border-radius: 8px; padding: 11px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: ${cardTextColors[i]}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon(cardIcons[i], 14, cardTextColors[i])} ${title}
+  // Page 3: 2. Emotional Temperament & Communication Style
+  // ---------------------------------------------------------
+  const page3Content = `
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E3A8A; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('heart', 15, '#1E3A8A')} ${isHindi ? 'भावनात्मक स्वभाव (Emotional Core)' : 'Emotional Temperament'}
         </div>
-        <div style="font-size: 11.5px; color: ${cardBodyColors[i]}; line-height: 1.45;">
-          ${desc}
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  const p1Text = aiData.relationshipStyle?.deepAnalysis ? cleanMarkdownText(aiData.relationshipStyle.deepAnalysis, relationshipStatus, isHindi) : contentUnavailableText;
-
-  const page3Content = renderCard({
-    title: isHindi ? page3CardTitleHi : page3CardTitleEn,
-    subtitle: isHindi ? 'आपकी वर्तमान स्थिति, स्वभाव एवं संवाद के तरीके' : 'Understanding Your Core Style, Expression, and Life Stage Orientation',
-    content: `
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;" class="avoid-break">
-        ${styleCardsHtml}
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0 0 6px 0;">
+          <strong>${isHindi ? 'चन्द्र स्थिति:' : 'Moon Placement:'}</strong> ${profile.moonSignName} (${profile.moonNakshatra}) ${isHindi ? `भाव ${profile.moonHouse}` : `in House ${profile.moonHouse}`}.
+        </p>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+          ${isHindi ? profile.relationalArchetype.emotionalStyleHi : profile.relationalArchetype.emotionalStyleEn}
+        </p>
       </div>
 
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('user', 14, '#B45309')} ${isHindi ? 'संवाद एवं व्यक्तिगत जुड़ाव का गहरा विश्लेषण' : 'Personal Dynamics & Trust Analysis'}
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('speech', 15, '#166534')} ${isHindi ? 'संवाद शैली (Communication Style)' : 'Communication Flow'}
         </div>
-        <div style="font-size: 11.5px; color: #334155; line-height: 1.45;">
-          ${p1Text}
-        </div>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0 0 6px 0;">
+          <strong>${isHindi ? 'बुध स्थिति:' : 'Mercury Placement:'}</strong> ${profile.mercurySignName} ${isHindi ? `भाव ${profile.mercuryHouse}` : `in House ${profile.mercuryHouse}`}.
+        </p>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+          ${isHindi ? profile.relationalArchetype.communicationStyleHi : profile.relationalArchetype.communicationStyleEn}
+        </p>
       </div>
-    `
-  });
+    </div>
+
+    <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px;">
+        ${isHindi ? 'भावनात्मक आवश्यकताएं एवं अभिव्यक्ति का संतुलन' : 'Balancing Emotional Needs with Expressive Clarity'}
+      </div>
+      <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0 0 8px 0;">
+        ${isHindi
+          ? `आपकी कुंडली में चन्द्रमा का प्रभाव आपको आंतरिक भावनात्मक स्थिरता और विश्वसनीय प्रेम की ओर प्रेरित करता है, जबकि लग्न का प्रभाव तार्किक और सीधा संवाद पसंद करता है। तनावपूर्ण क्षणों में यह आवश्यक है कि आप साथी की भावनाओं को केवल तार्किक दृष्टिकोण से देखने के बजाय उनके भावनात्मक अनुभव को भी मान्यता दें।`
+          : `While your Moon configuration fosters a deep need for steady emotional reliability and domestic tranquility, your Ascendant and Mercury favor direct, rational problem solving. During emotional moments, recognizing your partner\'s feelings before offering immediate intellectual solutions creates deep mutual safety.`}
+      </p>
+    </div>
+
+    ${renderCallout(
+      isHindi ? 'सहानुभूतिपूर्ण श्रवण अभ्यास (Empathetic Listening Habit)' : 'Empathetic Listening Protocol',
+      isHindi
+        ? 'जब साथी अपनी चिंता या भावनात्मक थकान साझा करे, तो पहले 2 मिनट केवल ध्यानपूर्वक सुनें और कहें: "मैं समझता/समझती हूँ कि यह स्थिति कठिन है।" सीधे समाधान देने से पहले भावनात्मक जुड़ाव स्थापित करें।'
+        : 'When your partner shares a vulnerability or stress, spend the first 2 minutes purely acknowledging their emotional reality before offering practical advice. Validating emotions builds more trust than rapid troubleshooting.'
+    )}
+  `;
 
   // ---------------------------------------------------------
-  // Page 4: Status-Specific Section 3 (Ideal Partner / Compatibility Framework)
+  // Page 4: 3. What You Seek & Need in a Partner
   // ---------------------------------------------------------
-  let page4HeaderTitleEn = '3. Ideal Partner Blueprint & Compatibility Framework';
-  let page4HeaderTitleHi = '3. आदर्श जीवनसाथी का प्रोफ़ाइल एवं सामंजस्य';
-  let page4TitleEn = 'Ideal Partner Profile & Compatibility Framework';
-  let page4TitleHi = 'आदर्श जीवनसाथी का प्रोफ़ाइल';
-  let page4SubEn = 'Key Personality Traits, Values, Lifestyle & Financial Mindset';
-  let page4SubHi = 'व्यक्तित्व, बौद्धिक स्तर एवं जीवन शैली का तालमेल';
+  const partnerNeedsList = profile.relationalArchetype.partnerNeedsEn.map((item, idx) => `
+    <li style="margin-bottom: 6px;">${isHindi ? profile.relationalArchetype.partnerNeedsHi[idx] : item}</li>
+  `).join('');
 
-  let defaultPartnerTitlesEn = [
-    'Core Personality & Temperament',
-    'Intellect & Mindset Alignment',
-    'Shared Values & Life Purpose',
-    'Bond Quality & Intimacy'
-  ];
-  let defaultPartnerTitlesHi = [
-    'मूल व्यक्तित्व एवं स्वभाव',
-    'बौद्धिक एवं दृष्टिकोण तालमेल',
-    'साझा मूल्य एवं जीवन उद्देश्य',
-    'संबंध सामंजस्य गुणवत्ता'
-  ];
-
-  if (relationshipStatus === 'married') {
-    page4HeaderTitleEn = '3. Communication & Emotional Harmony';
-    page4HeaderTitleHi = '3. संवाद एवं भावनात्मक सामंजस्य';
-    page4TitleEn = 'Spousal Dynamics & Marital Harmony';
-    page4TitleHi = 'दांपत्य सामंजस्य एवं वैवाहिक सौहार्द';
-    page4SubEn = 'Communication Balance, Emotional Partnership & Shared Values';
-    page4SubHi = 'संवाद संतुलन, भावनात्मक साझेदारी एवं साझा मूल्य';
-    defaultPartnerTitlesEn = ['Spousal Dynamics', 'Communication Balance', 'Emotional Partnership', 'Shared Values & Relationship Renewal'];
-    defaultPartnerTitlesHi = ['दांपत्य स्वभाव', 'संवाद संतुलन', 'भावनात्मक साझेदारी', 'संबंध नवीनीकरण एवं साझा मूल्य'];
-  } else if (relationshipStatus === 'in_relationship') {
-    page4HeaderTitleEn = '3. Relationship Growth Areas & Commitment Readiness';
-    page4HeaderTitleHi = '3. संबंध विकास क्षेत्र एवं कमिटमेंट की तैयारी';
-    page4TitleEn = 'Relationship Compatibility & Growth';
-    page4TitleHi = 'संबंध अनुकूलता एवं विकास';
-    page4SubEn = 'Building Mutual Trust, Alignment on Values & Shared Future';
-    page4SubHi = 'आपसी विश्वास, मूल्यों में समानता एवं साझा भविष्य';
-    defaultPartnerTitlesEn = ['Relationship Compatibility', 'Shared Goals Alignment', 'Communication Balance', 'Partnership Depth'];
-    defaultPartnerTitlesHi = ['संबंध अनुकूलता', 'साझा लक्ष्य तालमेल', 'संवाद संतुलन', 'साझेदारी गहराई'];
-  } else if (relationshipStatus === 'engaged') {
-    page4HeaderTitleEn = '3. Communication & Expectations Management';
-    page4HeaderTitleHi = '3. संवाद एवं अपेक्षाओं का प्रबंधन';
-    page4TitleEn = 'Preparing for Married Life';
-    page4TitleHi = 'वैवाहिक जीवन की तैयारी';
-    page4SubEn = 'Wedding Planning Harmony, Household Goals & Family Integration';
-    page4SubHi = 'विवाह तैयारी, घरेलू लक्ष्य एवं पारिवारिक तालमेल';
-    defaultPartnerTitlesEn = ['Wedding & Family Alignment', 'Household Harmony', 'Pre-Marital Communication', 'Commitment Transition'];
-    defaultPartnerTitlesHi = ['विवाह एवं पारिवारिक सामंजस्य', 'गृहस्थी सौहार्द', 'पूर्व-वैवाहिक बातचीत', 'प्रतिबद्धता में बदलाव'];
-  } else if (relationshipStatus === 'separated_divorced' || relationshipStatus === 'separated' || relationshipStatus === 'divorced') {
-    page4HeaderTitleEn = '3. Healing & Emotional Recovery';
-    page4HeaderTitleHi = '3. भावनात्मक सुधार एवं मानसिक शांति';
-    page4TitleEn = 'Healing & Relationship Readiness';
-    page4TitleHi = 'भावी संबंध तत्परता एवं सुधार';
-    page4SubEn = 'Healthy Relationship Patterns, Boundary Setting & Remarriage Outlook';
-    page4SubHi = 'स्वस्थ संबंध पैटर्न, सीमा निर्धारण एवं पुनर्विवाह दृष्टिकोण';
-    defaultPartnerTitlesEn = ['Healing & Self-Discovery', 'Future Relationship Readiness', 'Healthy Relationship Patterns', 'Red Flags & Remarriage Outlook'];
-    defaultPartnerTitlesHi = ['भावनात्मक सुधार एवं आत्म-खोज', 'भावी संबंध तत्परता', 'स्वस्थ संबंध पैटर्न', 'सतर्कता बिंदु एवं पुनर्विवाह दृष्टिकोण'];
-  }
-
-  const page4Header = renderPageHeader(isHindi ? page4HeaderTitleHi : page4HeaderTitleEn, orderId);
-  const page4Footer = renderPageFooter(reportTitle, 4, totalPages);
-
-  const partnerCards = aiData.deepAnalysis?.cards || [];
-
-  const partnerCardsHtml = [0, 1, 2, 3].map(i => {
-    const card = partnerCards[i];
-    const title = card?.title 
-      ? cleanMarkdownText(card.title, relationshipStatus, isHindi) 
-      : (isHindi ? defaultPartnerTitlesHi[i] : defaultPartnerTitlesEn[i]);
-    const desc = card?.description 
-      ? cleanMarkdownText(card.description, relationshipStatus, isHindi) 
-      : contentUnavailableText;
-
-    return `
-      <div style="background: ${cardBgs[i]}; border: 1px solid ${cardBorders[i]}; border-radius: 8px; padding: 11px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: ${cardTextColors[i]}; margin-bottom: 4px;">
-          ${i + 1}. ${title}
-        </div>
-        <div style="font-size: 11.5px; color: ${cardBodyColors[i]}; line-height: 1.45;">
-          ${desc}
-        </div>
+  const page4Content = `
+    <div style="background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px;">
+        ${isHindi ? 'सप्तम भाव एवं शुक्र द्वारा इंगित साझेदारी आवश्यकताएं' : '7th House & Venusian Partnership Orientation'}
       </div>
-    `;
-  }).join('');
+      <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0 0 8px 0;">
+        ${isHindi
+          ? `सप्तम भाव में <strong>${profile.seventhHouseSignName}</strong> और शुक्र की स्थिति <strong>${profile.venusSignName}</strong> में होने से यह स्पष्ट होता है कि आप एक ऐसे जीवनसाथी के साथ सर्वाधिक सुखी महसूस करते हैं जो मानसिक रूप से सजग हो, व्यावहारिक जिम्मेदारियों में सक्षम हो और रिश्ते में सच्चा सम्मान देता हो।`
+          : `With <strong>${profile.seventhHouseSignName}</strong> in your 7th house and Venus situated in <strong>${profile.venusSignName}</strong>, your relational happiness flourishes with a partner who combines lively mental curiosity with dependable, loyal commitment and grounded daily habits.`}
+      </p>
+    </div>
 
-  const p2Text = aiData.deepAnalysis?.content ? cleanMarkdownText(aiData.deepAnalysis.content, relationshipStatus, isHindi) : contentUnavailableText;
+    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 6px;">
+        ${isHindi ? 'मुख्य अनुकूलता स्तंभ (Core Compatibility Pillars):' : 'Core Compatibility Pillars:'}
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #334155; line-height: 1.5;">
+        ${partnerNeedsList}
+      </ul>
+    </div>
 
-  const page4Content = renderCard({
-    title: isHindi ? page4TitleHi : page4TitleEn,
-    subtitle: isHindi ? page4SubHi : page4SubEn,
-    content: `
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-        ${partnerCardsHtml}
-      </div>
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('heart', 14, '#B45309')} ${isHindi ? 'मूल्यांकन एवं रणनीतिक मार्गदर्शन' : 'Detailed Relational Assessment'}
-        </div>
-        <div style="font-size: 11.5px; color: #334155; line-height: 1.45;">
-          ${p2Text}
-        </div>
-      </div>
-    `
-  });
+    ${renderCallout(
+      isHindi ? 'साथी चयन एवं सामंजस्य चिंतन' : 'Relational Alignment Checkpoint',
+      isHindi
+        ? 'रिश्ते में दिखावटी या क्षणिक आकर्षण के बजाय यह देखें कि क्या आप दोनों मिलकर सहजता से बातचीत कर सकते हैं और क्या आपके दीर्घकालिक पारिवारिक और आर्थिक मूल्य एक-दूसरे से मेल खाते हैं।'
+        : 'Prioritize substantive conversational ease, shared ethical values, and mutual emotional respect over superficial romantic gestures. Enduring partnerships are built on friendship and reciprocal appreciation.'
+    )}
+  `;
 
   // ---------------------------------------------------------
-  // Page 5: Section 4 - Life & Relationship Timeline
+  // Page 5: 4. Strengths in Long-Term Partnerships
   // ---------------------------------------------------------
-  const page5Header = renderPageHeader(isHindi ? '4. जीवन एवं संबंध टाइमलाइन' : '4. Life & Relationship Timeline', orderId);
-  const page5Footer = renderPageFooter(reportTitle, 5, totalPages);
+  const strengthsList = profile.relationalArchetype.strengthsEn.map((item, idx) => `
+    <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;">
+      <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 2px;">
+        ✓ ${isHindi ? profile.relationalArchetype.strengthsHi[idx] : item}
+      </div>
+    </div>
+  `).join('');
 
-  const timelineRanges = calculateDynamicRelationshipTimeline({
-    dob,
-    relationshipStatus,
-    marriageMonthYear,
-    age
-  });
+  const page5Content = `
+    <div style="margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #166534; margin-bottom: 8px;">
+        ${isHindi ? 'आपकी स्वाभाविक संबंध क्षमताएं (Core Relational Assets)' : 'Your Natural Relationship Strengths'}
+      </div>
+      ${strengthsList}
+    </div>
 
-  let defaultTimelineTitlesEn = [
-    'Personal Orientation & Core Values',
-    'Dating & Compatibility Exploration',
-    'Emotional Readiness & Social Connection',
-    'Prime Marriage & Commitment Opportunity Window'
-  ];
-  let defaultTimelineTitlesHi = [
-    'व्यक्तिगत अभिविन्यास एवं मूल मूल्य',
-    'डेटिंग एवं अनुकूलता खोज',
-    'भावनात्मक तत्परता एवं जुड़ाव',
-    'विवाह एवं प्रतिबद्धता का मुख्य अवसर समय'
-  ];
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
+        ${isHindi ? 'दीर्घकालिक आत्मीयता एवं वफादारी का पोषण' : 'Nurturing Long-Term Intimacy & Devotion'}
+      </div>
+      <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+        ${isHindi
+          ? 'आपकी निष्ठा और उदारता आपके साथी को भावनात्मक सुरक्षा प्रदान करती है। जब आप अपने साथी की छोटी-छोटी सफलताओं की सराहना करते हैं और साझा लक्ष्यों की ओर मिलकर बढ़ते हैं, तो रिश्ता समय के साथ और अधिक मजबूत होता है।'
+          : 'Your intrinsic generosity and loyal temperament provide deep emotional grounding for your partner. Consistently celebrating each other\'s achievements and cultivating shared creative or intellectual pursuits strengthens mutual devotion.'}
+      </p>
+    </div>
 
-  if (relationshipStatus === 'married') {
-    defaultTimelineTitlesEn = [
-      'Marriage Validation & Early Foundation',
-      'Relationship Renewal & Communication Growth',
-      'Present Marital Harmony & Family Synergy',
-      'Long-Term Marital Stability & Shared Milestones'
-    ];
-    defaultTimelineTitlesHi = [
-      'वैवाहिक काल मिलान एवं नींव',
-      'संबंध नवीनीकरण एवं संवाद विकास',
-      'वर्तमान दांपत्य सौहार्द एवं पारिवारिक तालमेल',
-      'दीर्घकालिक वैवाहिक स्थिरता एवं साझा पड़ाव'
-    ];
-  } else if (relationshipStatus === 'engaged') {
-    defaultTimelineTitlesEn = [
-      'Relationship Foundations',
-      'Engagement Transition & Pre-Marital Alignment',
-      'Wedding Preparation & Ceremony Harmony',
-      'Early Marital Growth & Lifetime Stability'
-    ];
-    defaultTimelineTitlesHi = [
-      'संबंध की नींव',
-      'सगाई बदलाव एवं पूर्व-वैवाहिक सामंजस्य',
-      'विवाह तैयारी एवं पवित्र बंधन',
-      'प्रारंभिक वैवाहिक विकास एवं जीवनभर की स्थिरता'
-    ];
-  } else if (relationshipStatus === 'in_relationship') {
-    defaultTimelineTitlesEn = [
-      'Initial Bond & Shared Spark',
-      'Deepening Trust & Values Alignment',
-      'Partnership Consolidation & Open Dialogue',
-      'Future Commitment Steps & Marriage Window'
-    ];
-    defaultTimelineTitlesHi = [
-      'प्रारंभिक जुड़ाव एवं आकर्षण',
-      'गहराता विश्वास एवं मूल्यों का मिलान',
-      'साझेदारी सुदृढ़ीकरण एवं खुला संवाद',
-      'भावी कमिटमेंट कदम एवं विवाह का अवसर'
-    ];
-  } else if (relationshipStatus === 'separated_divorced' || relationshipStatus === 'separated' || relationshipStatus === 'divorced') {
-    defaultTimelineTitlesEn = [
-      'Past Insights & Reflection Phase',
-      'Emotional Recovery & Self-Discovery',
-      'Trust Rebuilding & Personal Independence',
-      'Fresh Relationship Opportunities & Remarriage Window'
-    ];
-    defaultTimelineTitlesHi = [
-      'अतीत की समझ एवं चिंतन चरण',
-      'भावनात्मक सुधार एवं आत्म-खोज',
-      'पुनः विश्वास निर्माण एवं व्यक्तिगत स्वतंत्रता',
-      'नए संबंध अवसर एवं पुनर्विवाह समय'
-    ];
-  }
+    ${renderCallout(
+      isHindi ? 'संबंध संपदा नियम (Partnership Asset Rule)' : 'Partnership Asset Rule',
+      isHindi
+        ? 'सप्ताह में एक बार साथी के किसी विशिष्ट सहयोग या प्रयास के लिए स्पष्ट रूप से धन्यवाद दें। आभार की यह छोटी सी आदत रिश्ते के भावनात्मक बैंक को सदैव समृद्ध रखती है।'
+        : 'Express explicit gratitude at least once a week for a specific way your partner supports you. Small, consistent acknowledgments build immense long-term emotional goodwill.'
+    )}
+  `;
 
-  let marriageValidationText = '';
-  if (relationshipStatus === 'married' && marriageMonthYear) {
-    marriageValidationText = isHindi
-      ? `<div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; font-size: 11px; color: #166534; line-height: 1.4;">
-          <strong>✓ वैवाहिक काल मिलान सत्यापन:</strong> आपकी जन्म संरचना दर्शाती है कि <strong>${marriageMonthYear}</strong> में आपका विवाह एक अत्यधिक अनुकूल संबंध अवधि के दौरान हुआ। यह समय सीमा आपके जीवन में प्रतिबद्धता और स्थिरता की एक मजबूत नींव स्थापित करने में सहायक रही है।
-        </div>`
-      : `<div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; font-size: 11px; color: #166534; line-height: 1.4;">
-          <strong>✓ Marriage Timeline Validation:</strong> Analysis confirms that your marriage in <strong>${marriageMonthYear}</strong> coincided with a highly supportive relationship period, establishing a solid foundation for long-term stability.
-        </div>`;
-  }
+  // ---------------------------------------------------------
+  // Page 6: 5. Potential Relationship Challenges & Growth Areas
+  // ---------------------------------------------------------
+  const challengesList = profile.relationalArchetype.challengesEn.map((item, idx) => `
+    <div style="background: #FFF7ED; border: 1px solid #FFEDD5; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;">
+      <div style="font-size: 12px; font-weight: 700; color: #9A3412; margin-bottom: 2px;">
+        • ${isHindi ? profile.relationalArchetype.challengesHi[idx] : item}
+      </div>
+    </div>
+  `).join('');
 
-  const rangesList = [
-    timelineRanges.pastRange1,
-    timelineRanges.pastRange2,
-    timelineRanges.presentRange,
-    timelineRanges.futureRange
-  ];
+  const page6Content = `
+    <div style="margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #9A3412; margin-bottom: 8px;">
+        ${isHindi ? 'संभावित संवेदनशील बिंदु एवं सुधार के अवसर' : 'Potential Relational Friction Points & Growth Areas'}
+      </div>
+      ${challengesList}
+    </div>
 
-  const aiTimeline = aiData.timeline || [];
+    <div style="background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 4px;">
+        ${isHindi ? 'अष्टम भाव एवं भावनात्मक संवेदनशीलता का प्रबंधन' : 'Managing Vulnerability & Sensitive Triggers'}
+      </div>
+      <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+        ${isHindi
+          ? `अष्टम भाव में <strong>${profile.eighthHouseSignName}</strong> का प्रभाव गहरी भावनात्मक आत्मीयता के साथ-साथ कभी-कभी मन में अनकही असुरक्षा भी ला सकता है। अपनी भावनाओं को दबाने या अचानक तार्किक रूप से कठोर होने के बजाय शांत मन से अपनी बात साझा करना लाभकारी होता है।`
+          : `With <strong>${profile.eighthHouseSignName}</strong> governing your 8th house sector, deep emotional vulnerability is balanced with protective instincts. Sharing your unvarnished feelings early with calm clarity prevents quiet misgivings from turning into defensive reactions.`}
+      </p>
+    </div>
 
-  const timelineCardsHtml = [0, 1, 2, 3].map(i => {
-    const item = aiTimeline[i];
-    const period = item?.period ? cleanMarkdownText(item.period, relationshipStatus, isHindi) : rangesList[i];
-    const title = item?.title ? cleanMarkdownText(item.title, relationshipStatus, isHindi) : (isHindi ? defaultTimelineTitlesHi[i] : defaultTimelineTitlesEn[i]);
-    const desc = item?.description ? cleanMarkdownText(item.description, relationshipStatus, isHindi) : contentUnavailableText;
+    ${renderCallout(
+      isHindi ? 'सुरक्षित संवाद प्रोटोकॉल (Safe Dialogue Protocol)' : 'Emotional Safety Boundary Protocol',
+      isHindi
+        ? 'जब कोई विषय तनावपूर्ण हो, तो तुरंत बहस करने के बजाय 15 मिनट का ब्रेक लें। कहें: "मैं इस पर शांत होकर बात करना चाहता/चाहती हूँ।" इससे अनावश्यक कटुता से बचाव होता है।'
+        : 'If a discussion feels emotionally charged, suggest a brief 15-minute pause to reflect. Re-engaging with calm composure preserves relationship dignity and fosters constructive alignment.'
+    )}
+  `;
 
-    return `
-      <div style="background: ${cardBgs[i]}; border: 1px solid ${cardBorders[i]}; border-radius: 8px; padding: 10px 12px; display: flex; gap: 12px; align-items: flex-start;">
-        <div style="background: ${cardBgs[i]}; border: 1px solid ${cardBorders[i]}; border-radius: 6px; padding: 4px 8px; font-family: monospace; font-weight: 800; font-size: 11.5px; color: ${cardTextColors[i]}; white-space: nowrap;">
-          ${period}
+  // ---------------------------------------------------------
+  // Page 7: 6. Conflict Resolution & Communication Patterns
+  // ---------------------------------------------------------
+  const page7Content = `
+    <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
+        ${isHindi ? 'स्वाभाविक विवाद समाधान शैली:' : 'Natural Conflict Resolution Style:'}
+      </div>
+      <p style="font-size: 12px; color: #451A03; line-height: 1.45; margin: 0;">
+        ${isHindi ? profile.relationalArchetype.conflictStyleHi : profile.relationalArchetype.conflictStyleEn}
+      </p>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 6px;">
+        ${isHindi ? 'शांतिपूर्ण संवाद के 3 मार्गदर्शक सिद्धांत:' : '3 Principles for Constructive Dialogue:'}
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #334155; line-height: 1.45;">
+        <div>
+          <strong>1. ${isHindi ? 'व्यक्ति पर नहीं, मुद्दे पर ध्यान दें:' : 'Focus on the Issue, Not Character:'}</strong>
+          ${isHindi ? ' साथी की नीयत पर सवाल उठाने के बजाय वर्तमान समस्या के समाधान पर बात करें।' : ' Address the specific situation rather than critiquing your partner\'s intrinsic personality.'}
         </div>
         <div>
-          <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: ${cardTextColors[i]}; margin-bottom: 2px;">
-            ${title}
-          </div>
-          <div style="font-size: 11px; color: ${cardBodyColors[i]}; line-height: 1.4;">
-            ${desc}
-          </div>
+          <strong>2. ${isHindi ? 'समाधान से पहले भावना को समझें:' : 'Validate Before Problem-Solving:'}</strong>
+          ${isHindi ? ' तार्किक उत्तर देने से पहले यह सुनिश्चित करें कि साथी ने अपनी बात पूरी कह ली है।' : ' Ensure your partner feels genuinely heard and understood before introducing logical remedies.'}
         </div>
-      </div>
-    `;
-  }).join('');
-
-  const p3Text = aiData.timelineGuidance ? cleanMarkdownText(aiData.timelineGuidance, relationshipStatus, isHindi) : contentUnavailableText;
-
-  const page5Content = renderCard({
-    title: isHindi ? 'जीवन एवं संबंध टाइमलाइन' : 'Life & Relationship Timeline',
-    subtitle: isHindi ? 'प्रमुख कालखंड, विकास के चरण एवं संबंध अवसरों की समय सीमा' : 'Key Lifespan Phases, Bonding Windows & Partnership Progression',
-    content: `
-      ${marriageValidationText}
-      <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
-        ${timelineCardsHtml}
-      </div>
-
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('compass', 14, '#B45309')} ${isHindi ? 'टाइमलाइन एवं अवसर समय का विश्लेषण' : 'Timeline & Opportunity Windows Guidance'}
+        <div>
+          <strong>3. ${isHindi ? 'सकारात्मक शब्दों का चयन:' : 'Clarity with Gentleness:'}</strong>
+          ${isHindi ? ' कठोर शब्दों के बजाय सौम्य और स्पष्ट भाषा का प्रयोग करें।' : ' Deliver necessary boundaries with calm dignity and respectful phrasing.'}
         </div>
-        <div style="font-size: 11.5px; color: #334155; line-height: 1.45;">
-          ${p3Text}
-        </div>
-      </div>
-    `
-  });
-
-  // ---------------------------------------------------------
-  // Page 6: Section 5 - Strengths, Growth Areas, Blind Spots, Rules
-  // ---------------------------------------------------------
-  const page6Header = renderPageHeader(isHindi ? '5. सामंजस्य क्षमताएं एवं विकास क्षेत्र' : '5. Relationship Strengths & Personal Growth Focus', orderId);
-  const page6Footer = renderPageFooter(reportTitle, 6, totalPages);
-
-  const aiStrengths = aiData.strengths || [];
-  const strengthsListHtml = aiStrengths.length > 0
-    ? aiStrengths.map(s => `<li style="margin-bottom: 2px;">${cleanMarkdownText(s)}</li>`).join('')
-    : `<li>${contentUnavailableText}</li>`;
-
-  const aiGrowth = aiData.growthAreas || [];
-  const growthListHtml = aiGrowth.length > 0
-    ? aiGrowth.map(g => `<li style="margin-bottom: 2px;">${cleanMarkdownText(g)}</li>`).join('')
-    : `<li>${contentUnavailableText}</li>`;
-
-  const aiBlindSpots = aiData.blindSpots || [];
-  const blindSpotsItemsHtml = aiBlindSpots.length > 0
-    ? aiBlindSpots.map((item, idx) => `
-        <div style="background: #FEF3C7; border-left: 3px solid #D97706; padding: 5px 9px; border-radius: 4px;">
-          <strong style="color: #92400E;">${idx + 1}. ${item.title ? cleanMarkdownText(item.title) : (isHindi ? 'अंध बिंदु' : 'Blind Spot')}:</strong><br/>
-          ${item.impact ? `<strong style="color: #78350F;">${isHindi ? 'प्रभाव' : 'Impact'}:</strong> ${cleanMarkdownText(item.impact)}<br/>` : ''}
-          ${item.growth ? `<strong style="color: #047857;">${isHindi ? 'सुझाव' : 'Growth Suggestion'}:</strong> ${cleanMarkdownText(item.growth)}` : ''}
-        </div>
-      `).join('')
-    : `<div style="padding: 6px; color: #78350F;">${contentUnavailableText}</div>`;
-
-  const blindSpotsHtml = `
-    <div style="background: #FFFDF5; border: 1.5px solid #FCD34D; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('compass', 14, '#B45309')} ${isHindi ? 'संबंधों में 3 मुख्य अंध बिंदु (Relationship Blind Spots)' : '3 Key Relationship Blind Spots & Growth Path'}
-      </div>
-      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 10.5px; line-height: 1.38; color: #334155;">
-        ${blindSpotsItemsHtml}
       </div>
     </div>
+
+    ${renderCallout(
+      isHindi ? 'विराम एवं चिंतन नियम (Pause & Reflect Protocol)' : 'Pause & Reflect Rule',
+      isHindi
+        ? 'गुस्से या उत्तेजना में कोई बड़ा निर्णय या तीखी टिप्पणी न करें। रात को सोते समय मतभेदों को भुलाकर शांतिपूर्वक बातचीत का संकल्प लें।'
+        : 'Never make permanent decisions during momentary irritation. Committing to respectful dialogue before sleeping protects the sacred emotional haven of the home.'
+    )}
   `;
 
-  const aiRules = aiData.rules || [];
-  const rulesTextHtml = aiRules.length > 0
-    ? aiRules.map((r, idx) => `• <strong>Rule ${idx + 1}${r.title ? `: ${cleanMarkdownText(r.title)}` : ''}:</strong> ${cleanMarkdownText(r.description || '')}`).join('<br/>')
-    : contentUnavailableText;
-
-  const p4Text = aiData.strengthsGuidance ? cleanMarkdownText(aiData.strengthsGuidance) : contentUnavailableText;
-
-  const page6Content = renderCard({
-    title: isHindi ? 'मुख्य ताकत एवं व्यक्तिगत सुधार के क्षेत्र' : 'Relationship Strengths & Personal Growth Focus',
-    subtitle: isHindi ? 'सकारात्मक पहलू और ऐसे क्षेत्र जिन पर ध्यान देने से संबंध बेहतर होंगे' : 'Key Positive Qualities & Actionable Strategies for Long-term Harmony',
-    content: `
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
-        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-            ${getReportSvgIcon('verified', 14, '#166534')} ${isHindi ? 'आपकी विशेष ताकत' : 'Core Strengths'}
-          </div>
-          <ul style="margin: 0; padding-left: 14px; font-size: 10.5px; color: #166534; line-height: 1.4;">
-            ${strengthsListHtml}
-          </ul>
-        </div>
-
-        <div style="background: #FFF7ED; border: 1px solid #FFEDD5; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #9A3412; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-            ${getReportSvgIcon('target', 14, '#9A3412')} ${isHindi ? 'ध्यान देने योग्य सुधार क्षेत्र' : 'Growth Focus Areas'}
-          </div>
-          <ul style="margin: 0; padding-left: 14px; font-size: 10.5px; color: #9A3412; line-height: 1.4;">
-            ${growthListHtml}
-          </ul>
-        </div>
-      </div>
-
-      ${blindSpotsHtml}
-
-      <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 8px 11px; margin-bottom: 8px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #1E40AF; margin-bottom: 3px;">
-          ${isHindi ? 'संबंध में सामंजस्य के नियम' : 'Practical Rules for Relationship Harmony'}
-        </div>
-        <div style="font-size: 10.5px; color: #1E3A8A; line-height: 1.35;">
-          ${rulesTextHtml}
-        </div>
-      </div>
-
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 11px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('verified', 14, '#B45309')} ${isHindi ? 'ताकत एवं सुधार क्षेत्रों का विश्लेषण' : 'Strengths & Growth Focus Guidance'}
-        </div>
-        <div style="font-size: 10.5px; color: #334155; line-height: 1.38;">
-          ${p4Text}
-        </div>
-      </div>
-    `
-  });
-
   // ---------------------------------------------------------
-  // Page 7: Section 6 - 12-Month Relationship Opportunity Calendar
+  // Page 8: 7. Commitment, Marriage & Partnership Tendencies
   // ---------------------------------------------------------
-  const page7Header = renderPageHeader(isHindi ? '6. 12-महीने का संबंध अवसर कैलेंडर' : '6. 12-Month Relationship Opportunity Calendar', orderId);
-  const page7Footer = renderPageFooter(reportTitle, 7, totalPages);
-
-  const heatmapItems = profile.monthlyHeatmap.map(m => ({
-    month: m.monthName,
-    score: m.score,
-    rawScore: m.rawScore,
-    stars: m.stars,
-    focus: m.theme,
-    label: m.label,
-    isBest: m.isBest,
-    isCaution: m.isCaution,
-    bestReason: m.bestReason,
-    cautionReason: m.cautionReason
-  }));
-
-  const heatmapHtml = renderYearlyForecastHeatmap(heatmapItems, isHindi, '');
-
-  const p5Text = aiData.calendarGuidance ? cleanMarkdownText(aiData.calendarGuidance, relationshipStatus, isHindi) : contentUnavailableText;
-
-  const page7Content = renderCard({
-    title: isHindi ? 'मासिक सामंजस्य एवं अवसर विंडोज' : 'Monthly Harmony & Opportunity Windows',
-    subtitle: isHindi ? 'मासिक सामंजस्य स्कोर, जुड़ाव के अवसर एवं रणनीतिक सिफारिशें' : 'Monthly Harmony Scores, Bonding Windows & Strategic Recommendations',
-    content: `
-      ${heatmapHtml}
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 9px 12px; margin-top: 10px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('compass', 14, '#B45309')} ${isHindi ? 'मासिक योजना एवं रणनीतिक मार्गदर्शन' : 'Monthly Planning & Bonding Insights'}
-        </div>
-        <div style="font-size: 11px; color: #334155; line-height: 1.4;">
-          ${p5Text}
-        </div>
+  const page8Content = `
+    <div style="background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
+        ${isHindi ? 'दीर्घकालिक प्रतिबद्धता एवं वैवाहिक दर्शन' : 'Long-Term Commitment & Marriage Philosophy'}
       </div>
-    `
-  });
-
-  // ---------------------------------------------------------
-  // Page 8: Section 7 - Personal Action Plan & Harmonization Guidance
-  // ---------------------------------------------------------
-  const page8Header = renderPageHeader(isHindi ? '7. व्यक्तिगत संबंध कार्य योजना एवं उपाय' : '7. Personal Action Plan & Harmonization Guidance', orderId);
-  const page8Footer = renderPageFooter(reportTitle, 8, totalPages);
-
-  const aiActionPlan = aiData.actionPlan || [];
-  const actionPlanStepsHtml = aiActionPlan.length > 0
-    ? aiActionPlan.map((step, idx) => `
-        <p style="margin-bottom: 4px;">
-          <strong>Step ${idx + 1}:</strong> ${cleanMarkdownText(step)}
-        </p>
-      `).join('')
-    : `<p style="margin-bottom: 0;">${contentUnavailableText}</p>`;
-
-  const p6Text = aiData.actionPlanSummary ? cleanMarkdownText(aiData.actionPlanSummary) : contentUnavailableText;
-
-  const remediesPageHtml = renderCard({
-    title: isHindi ? 'संबंध संतुलन एवं कार्य योजना' : 'Relationship Harmonization & Action Plan',
-    subtitle: isHindi ? 'रिश्तों में मधुरता, मानसिक शांति एवं संवादात्मक स्पष्टता हेतु व्यावहारिक कदम' : 'Practical, Positive & Empowering Actions for Emotional Warmth & Peace',
-    content: `
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 10px;">
-        <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #78350F; margin-bottom: 3px;">
-            1. ${isHindi ? 'रत्न सिफारिश' : 'Gemstone Alignment'}
-          </div>
-          <div style="font-size: 10.5px; color: #451A03; line-height: 1.35;">
-            <strong>${profile.luckyInfo.gemstone}</strong>
-          </div>
-        </div>
-
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #1E40AF; margin-bottom: 3px;">
-            2. ${isHindi ? 'सकारात्मक मंत्र साधना' : 'Affirmations & Mantras'}
-          </div>
-          <div style="font-size: 10.5px; color: #1E3A8A; line-height: 1.35; margin-bottom: 3px;">
-            <strong>"${profile.luckyInfo.mantra}"</strong>
-          </div>
-          <div style="font-size: 10px; color: #2563EB; line-height: 1.3;">
-            ${isHindi ? 'प्रतिदिन सुबह 108 बार जाप करें या सकारात्मकता का ध्यान करें।' : 'Reflect upon daily for emotional warmth and peace.'}
-          </div>
-        </div>
-
-        <div style="background: #FAF5FF; border: 1px solid #E9D5FF; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #6B21A8; margin-bottom: 3px;">
-            3. ${isHindi ? 'शुभ ध्यान तत्व' : 'Harmonic Focus Elements'}
-          </div>
-          <div style="font-size: 10.5px; color: #581C87; line-height: 1.4;">
-            • <strong>${isHindi ? 'रंग:' : 'Colors:'}</strong> ${profile.luckyInfo.colour}<br/>
-            • <strong>${isHindi ? 'दिन:' : 'Days:'}</strong> ${profile.luckyInfo.day}<br/>
-            • <strong>${isHindi ? 'दिशा:' : 'Direction:'}</strong> ${profile.luckyInfo.dir}
-          </div>
-        </div>
-
-        <div style="background: #FFF7ED; border: 1px solid #FFEDD5; border-radius: 8px; padding: 10px;">
-          <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #9A3412; margin-bottom: 3px;">
-            4. ${isHindi ? 'परोपकार एवं सेवा उपाय' : 'Altruistic Practice'}
-          </div>
-          <div style="font-size: 10.5px; color: #9A3412; line-height: 1.35;">
-            ${profile.luckyInfo.charity}
-          </div>
-        </div>
-      </div>
-
-      <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 11px 13px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 5px; display: flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.05em;">
-          ${getReportSvgIcon('target', 15, '#78350F')} ${isHindi ? 'व्यक्तिगत संबंध कार्य योजना' : 'Personalized Action Plan'}
-        </div>
-        <div style="font-size: 11px; color: #334155; line-height: 1.45;">
-          ${actionPlanStepsHtml}
-        </div>
-      </div>
-
-      <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 9px 12px; margin-top: 10px;" class="avoid-break">
-        <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('sparkle', 14, '#B45309')} ${isHindi ? 'कार्य योजना एवं मार्गदर्शन सारांश' : 'Action Plan Summary & Final Guidance'}
-        </div>
-        <div style="font-size: 11px; color: #334155; line-height: 1.4;">
-          ${p6Text}
-        </div>
-      </div>
-    `
-  });
-
-  // ---------------------------------------------------------
-  // Page 9: Standalone Closing Page
-  // ---------------------------------------------------------
-  const page9Header = renderPageHeader(isHindi ? 'निष्कर्ष एवं शुभकामनाएं' : 'Closing & Best Wishes', orderId);
-  const page9Footer = renderPageFooter(reportTitle, 9, totalPages);
-
-  const closingHtml = `
-    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 20px; min-height: 520px;">
-      <div style="margin-bottom: 12px;">
-        ${getReportSvgIcon('sparkle', 28, '#B45309')}
-      </div>
-      <div style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 600; color: #78350F; margin-bottom: 4px;">
-        ${isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,'}
-      </div>
-      <div style="font-family: 'Cinzel', serif; font-size: 24px; font-weight: 700; color: #92400E; margin-bottom: 14px;">
-        Team AstroKundli
-      </div>
-      <div style="width: 40px; height: 2px; background-color: #B45309; margin: 0 auto 16px; border-radius: 1px;"></div>
-
-      <p style="font-size: 13.5px; color: #1E293B; max-width: 520px; line-height: 1.5; margin-bottom: 14px;">
-        Thank you for trusting AstroKundliAI.
+      <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
+        ${isHindi ? profile.relationalArchetype.commitmentPhilosophyHi : profile.relationalArchetype.commitmentPhilosophyEn}
       </p>
+    </div>
 
-      <p style="font-size: 13px; color: #334155; max-width: 540px; line-height: 1.5; margin-bottom: 18px;">
-        ${isHindi ? 'हम ईमानदारी से आशा करते हैं कि यह व्यक्तिगत ब्लूप्रिंट आपको अपने संबंधों में बुद्धिमानी भरे निर्णय लेने और गहरा वैवाहिक सामंजस्य स्थापित करने में मदद करेगा।' : 'We sincerely hope this personalized report helps you build a deeply fulfilling, loving, and harmonious relationship.'}
-      </p>
-
-      <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 16px 24px; max-width: 520px; margin-bottom: 22px;">
-        <p style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 600; color: #78350F; margin: 0; line-height: 1.5; font-style: italic;">
-          "True partnership is built on mutual respect, empathy, and shared growth."
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 11px 13px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #1E293B; margin-bottom: 4px;">
+          ${isHindi ? 'पारिवारिक एवं वित्तीय सामंजस्य' : 'Domestic & Financial Alignment'}
+        </div>
+        <p style="font-size: 11.5px; color: #334155; line-height: 1.4; margin: 0;">
+          ${isHindi
+            ? `द्वितीय भाव में <strong>${profile.secondHouseSignName}</strong> होने से आप पारिवारिक संसाधनों में अनुशासन और दीर्घकालिक सुरक्षा को प्राथमिकता देते हैं।`
+            : `With <strong>${profile.secondHouseSignName}</strong> in your 2nd house, you place high value on disciplined household budgeting and stable financial stewardship.`}
         </p>
       </div>
 
-      <p style="font-size: 13px; color: #1E293B; max-width: 540px; line-height: 1.5; margin-bottom: 24px;">
-        We wish you continued love, happiness and fulfillment in every step of your journey.
-      </p>
-
-      <div style="border-top: 1px solid #E2E8F0; padding-top: 16px; font-size: 12px; color: #64748B; line-height: 1.45;">
-        Visit us again for personalized guidance on Career, Marriage, Compatibility & Yearly Forecasts<br/>
-        <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; font-size: 13px; text-decoration: none; font-weight: 700;">https://astrokundliai.com</a>
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 11px 13px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #1E293B; margin-bottom: 4px;">
+          ${isHindi ? 'घरेलू शांति एवं सुखद वातावरण' : 'Domestic Peace & Emotional Haven'}
+        </div>
+        <p style="font-size: 11.5px; color: #334155; line-height: 1.4; margin: 0;">
+          ${isHindi
+            ? `चतुर्थ भाव में <strong>${profile.fourthHouseSignName}</strong> होने से घर आपके लिए मानसिक शांति और आध्यात्मिक विश्राम का स्थान है।`
+            : `With <strong>${profile.fourthHouseSignName}</strong> in your 4th house, your residence functions as a peaceful sanctuary for renewal and quiet reflection.`}
+        </p>
       </div>
     </div>
+
+    ${renderCallout(
+      isHindi ? 'साझा जीवन मील का पत्थर (Shared Milestone Rule)' : 'Shared Milestone Alignment',
+      isHindi
+        ? 'हर वर्ष की शुरुआत में साथी के साथ बैठकर पारिवारिक, वित्तीय और व्यक्तिगत यात्रा के 3 प्रमुख साझा लक्ष्यों की योजना बनाएं।'
+        : 'Set aside time annually to agree on 3 shared goals covering domestic comfort, joint financial savings, and meaningful travel experiences together.'
+    )}
   `;
 
-  const finalHtml = `
+  // ---------------------------------------------------------
+  // Page 9: 8. Relationship Timing Themes & 9. Current & Upcoming Dasha Sequence
+  // ---------------------------------------------------------
+  const upcomingTableRows = profile.upcomingAntardashas.map(a => `
+    <tr style="border-bottom: 1px solid #E2E8F0;">
+      <td style="padding: 7px 10px; font-weight: 700; color: #78350F; font-size: 12px; font-family: monospace; white-space: nowrap;">
+        ${a.mahadasha}–${a.antardasha}
+      </td>
+      <td style="padding: 7px 10px; font-size: 11.5px; color: #475569; font-family: monospace; white-space: nowrap;">
+        ${a.startDate} → ${a.endDate}
+      </td>
+      <td style="padding: 7px 10px; font-size: 11.5px; color: #1E293B; line-height: 1.35;">
+        ${isHindi ? a.themeHi : a.themeEn}
+      </td>
+    </tr>
+  `).join('');
+
+  const page9Content = `
+    <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('compass', 16, '#78350F')}
+        ${isHindi ? 'वर्तमान सक्रिय संबंध चरण:' : 'Currently Active Relationship Phase:'} ${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}
+      </div>
+      <div style="font-size: 11.5px; color: #B45309; font-family: monospace; font-weight: 700; margin-bottom: 6px;">
+        ${profile.currentDasha.startDate} → ${profile.currentDasha.endDate}
+      </div>
+      <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0 0 6px 0;">
+        <strong>${isHindi ? 'सामंजस्य एवं संवाद फोकस:' : 'Relational & Communication Focus:'}</strong> ${isHindi ? profile.currentDasha.themeHi : profile.currentDasha.themeEn}
+      </p>
+      <p style="font-size: 12px; color: #334155; line-height: 1.4; margin: 0;">
+        ${isHindi
+          ? `इस वर्तमान अवधि (${profile.currentDasha.endDate} तक) का उपयोग आपसी समझ को सुदृढ़ करने, स्पष्ट संवाद स्थापित करने और भविष्य की योजनाओं में तालमेल बिठाने के लिए करें।`
+          : `Utilize this active window (running until ${profile.currentDasha.endDate}) to deepen intellectual rapport, clarify mutual expectations, and align on long-term domestic plans.`}
+      </p>
+    </div>
+
+    <div style="margin-bottom: 12px;">
+      <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 6px;">
+        ${isHindi ? 'आगामी संबंध समय चक्र (Deterministic Astrological Sequence):' : 'Upcoming Relationship Timing Sequence (Verified Astrological Engine):'}
+      </div>
+      <table style="width: 100%; border-collapse: collapse; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; overflow: hidden;">
+        <thead>
+          <tr style="background: #F8FAFC; border-bottom: 1.5px solid #CBD5E1; text-align: left;">
+            <th style="padding: 8px 10px; font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">${isHindi ? 'दशा चरण' : 'Cycle'}</th>
+            <th style="padding: 8px 10px; font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">${isHindi ? 'समय सीमा' : 'Timeline'}</th>
+            <th style="padding: 8px 10px; font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">${isHindi ? 'संबंध फोकस एवं यथार्थवादी विषय' : 'Relational Focus & Themes'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${upcomingTableRows}
+        </tbody>
+      </table>
+    </div>
+
+    ${renderCallout(
+      isHindi ? 'समय चक्रों की समझ (Understanding Timing Cycles)' : 'Understanding Relationship Timing Cycles',
+      isHindi
+        ? 'दशा चक्र मानसिक तत्परता, प्राथमिकताओं और वातावरण में बदलाव का संकेत देते हैं। किसी भी समय में आपका आपसी प्यार, धैर्य और सचेत प्रयास ही रिश्ते की वास्तविक शक्ति बनते हैं।'
+        : 'Dasha timing cycles indicate shifts in relational priorities and emotional receptivity. Conscious empathy, honest communication, and mutual commitment remain essential in every phase.'
+    )}
+  `;
+
+  // ---------------------------------------------------------
+  // Page 10: 10. Practical Relationship Action Plan (30 / 90 / 365 Days)
+  // ---------------------------------------------------------
+  const page10Content = `
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 11px 14px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+          <span>1. ${isHindi ? 'आगामी 30 दिन: संवाद एवं जुड़ाव की नींव' : 'Next 30 Days: Immediate Connection Priorities'}</span>
+          <span style="font-size: 10.5px; background: #DCFCE7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: 700;">Foundation</span>
+        </div>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+          ${isHindi
+            ? 'सप्ताह में एक बार बिना किसी स्क्रीन या व्यवधान के 30 मिनट शांत बातचीत का समय निकालें। एक-दूसरे की वर्तमान भावनाओं और प्राथमिकताओं को समझें।'
+            : 'Establish a weekly 30-minute distraction-free conversation to check in on each other\'s feelings, recent stresses, and upcoming weekly priorities.'}
+        </p>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 11px 14px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E40AF; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+          <span>2. ${isHindi ? 'आगामी 90 दिन: भावनात्मक स्थिरता एवं साझा रुचियां' : 'Next 90 Days: Emotional Grounding Habits'}</span>
+          <span style="font-size: 10.5px; background: #DBEAFE; color: #1E40AF; padding: 2px 6px; border-radius: 4px; font-weight: 700;">Connection</span>
+        </div>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+          ${isHindi
+            ? 'किसी नई साझा गतिविधि या यात्रा की योजना बनाएं जो दोनों को आनंद दे। मतभेदों के समय शांत रहकर समस्या-समाधान का अभ्यास करें।'
+            : 'Plan a meaningful joint excursion or creative activity that revitalizes shared joy. Practice pausing during disagreements to validate emotions first.'}
+        </p>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 11px 14px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+          <span>3. ${isHindi ? 'आगामी 1 वर्ष: दीर्घकालिक स्थायित्व एवं साझा लक्ष्य' : 'Next 12 Months: Long-Term Partnership Vision'}</span>
+          <span style="font-size: 10.5px; background: #FEF3C7; color: #78350F; padding: 2px 6px; border-radius: 4px; font-weight: 700;">Consolidation</span>
+        </div>
+        <p style="font-size: 12px; color: #334155; line-height: 1.45; margin: 0;">
+          ${isHindi
+            ? 'पारिवारिक और वित्तीय प्राथमिकताओं को स्पष्ट रूप से संरेखित करें। एक-दूसरे के व्यक्तिगत विकास का समर्थन करते हुए अटूट निष्ठा का निर्माण करें।'
+            : 'Align on long-term household and financial priorities, celebrate relationship milestones, and support each other\'s personal aspirations.'}
+        </p>
+      </div>
+    </div>
+
+    ${renderCallout(
+      isHindi ? 'साप्ताहिक 15-मिनट जुड़ाव अनुष्ठान (Weekly Connection Ritual)' : 'Weekly 15-Minute Connection Ritual',
+      isHindi
+        ? 'प्रत्येक रविवार शाम 15 मिनट का समय निकालें और एक-दूसरे से पूछें: "इस सप्ताह मैं आपका किस प्रकार बेहतर सहयोग कर सकता/सकती हूँ?"'
+        : 'Dedicate 15 minutes every Sunday evening to connect without distractions and ask: "What is one way I can support you more effectively this week?"'
+    )}
+  `;
+
+  // ---------------------------------------------------------
+  // Page 11: 11. Closing Guidance & Consultative Summary
+  // ---------------------------------------------------------
+  const closingHtml = renderReportClosingPage({
+    seekerName: profile.seekerName,
+    orderId,
+    reportTitle,
+    greeting: isHindi ? 'हार्दिक शुभकामनाओं सहित,' : 'With Sincere Wishes for Your Relational Fulfillment,',
+    signoffTeam: 'Team AstroKundli AI',
+    thankYouMessage: isHindi
+      ? `प्रिय ${escapeHtml(profile.seekerName)}, AstroKundli AI पर विश्वास करने के लिए धन्यवाद।`
+      : `Dear ${escapeHtml(profile.seekerName)}, thank you for placing your trust in AstroKundli AI.`,
+    valueMessage: isHindi
+      ? 'हमें विश्वास है कि यह प्रामाणिक संबंध एवं वैवाहिक परामर्श आपको अपने स्वाभाविक स्वभाव को समझने, साथी के साथ गहरा सामंजस्य स्थापित करने और आने वाले समय चक्रों में सुखद निर्णय लेने में मार्गदर्शन प्रदान करेगा।'
+      : 'We trust that this verified relationship blueprint provides you with practical clarity to nurture your emotional strengths, build deep mutual understanding, and navigate upcoming timing cycles with confidence.',
+    quoteText: isHindi
+      ? '"आपकी जन्म कुंडली आपके स्वाभाविक गुणों, भावनात्मक तालमेल और समय चक्रों को दर्शाती है।<br/>आपका सचेत प्रेम, सम्मान और निरंतर प्रयास ही आपके रिश्तों को सुखद और स्थायी बनाता है।"'
+      : '"Your birth chart reveals natural tendencies, emotional rhythms, and timing cycles.<br/>Your conscious empathy, communication, and mutual commitment shape the true depth of your relationships."',
+    wishesMessage: isHindi
+      ? 'हम आपके जीवन में निरंतर प्रेम, सुख, मानसिक शांति और वैवाहिक सामंजस्य की कामना करते हैं।'
+      : 'We wish you sustained love, emotional peace, and fulfilling harmony in every step of your relationship journey.',
+    crossReportText: isHindi
+      ? 'करियर, संबंध, कुंडली मिलान एवं वार्षिक भविष्यफल मार्गदर्शन के लिए पुनः पधारें'
+      : 'Visit us again for personalized guidance on Career, Marriage, Compatibility, and Yearly Forecasts',
+    websiteUrl: 'https://astrokundliai.com',
+    isHindi
+  });
+
+  // ---------------------------------------------------------
+  // Assemble 11 Pages cleanly
+  // ---------------------------------------------------------
+  const pages = [
+    // Page 1: Cover Page
+    coverHtml,
+
+    // Page 2: 1. Relationship Overview & Foundations
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '1. संबंध अवलोकन एवं ज्योतिषीय आधार' : '1. Relationship Overview & Astrological Foundations', orderId)}
+        ${renderCard({
+          title: isHindi ? 'संबंध अवलोकन एवं मूल ज्योतिषीय विन्यास' : 'Relationship Foundations & Chart Configuration',
+          subtitle: isHindi ? 'प्रामाणिक जन्म कुंडली, लग्न एवं सप्तम भाव का विश्लेषण' : 'Chart-Verified Partnership Archetype, Ascendant & 7th House Dynamics',
+          content: page2Content
+        })}
+        ${renderPageFooter(reportTitle, 2, totalPages)}
+      </div>
+    `,
+
+    // Page 3: 2. Emotional Temperament & Communication Style
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '2. भावनात्मक स्वभाव एवं संवाद शैली' : '2. Emotional Temperament & Communication Style', orderId)}
+        ${renderCard({
+          title: isHindi ? 'भावनात्मक स्वभाव एवं अभिव्यक्ति का तरीका' : 'Emotional Core & Expressive Dynamics',
+          subtitle: isHindi ? 'चन्द्रमा एवं बुध स्थिति द्वारा संचालित भावनात्मक एवं संवादात्मक तालमेल' : 'Moon & Mercury Orientation Shaping Inner Needs & Daily Dialogue',
+          content: page3Content
+        })}
+        ${renderPageFooter(reportTitle, 3, totalPages)}
+      </div>
+    `,
+
+    // Page 4: 3. What You Seek & Need in a Partner
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '3. जीवनसाथी में अपेक्षित गुण एवं अनुकूलता' : '3. What You Seek & Need in a Partner', orderId)}
+        ${renderCard({
+          title: isHindi ? 'आदर्श जीवनसाथी प्रोफ़ाइल एवं सामंजस्य आवश्यकताएं' : 'Ideal Partner Alignment & Compatibility Pillars',
+          subtitle: isHindi ? 'सप्तम भाव एवं शुक्र के आधार पर अनुकूल साथी के लक्षण' : 'Key Relational Requirements & Value Alignment Guided by 7th House & Venus',
+          content: page4Content
+        })}
+        ${renderPageFooter(reportTitle, 4, totalPages)}
+      </div>
+    `,
+
+    // Page 5: 4. Strengths in Long-Term Partnerships
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '4. दीर्घकालिक संबंधों में आपकी स्वाभाविक ताकत' : '4. Strengths in Long-Term Partnerships', orderId)}
+        ${renderCard({
+          title: isHindi ? 'प्राकृतिक संबंध संपदा एवं समर्पण' : 'Core Relational Assets & Sustained Dedication',
+          subtitle: isHindi ? 'रिश्ते को सुदृढ़, स्थिर और सुखद बनाए रखने वाले आपके मुख्य गुण' : 'Key Strengths Enhancing Emotional Safety, Devotion & Mutual Growth',
+          content: page5Content
+        })}
+        ${renderPageFooter(reportTitle, 5, totalPages)}
+      </div>
+    `,
+
+    // Page 6: 5. Potential Relationship Challenges & Growth Areas
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '5. संबंध चुनौतियां एवं सुधार के क्षेत्र' : '5. Potential Relationship Challenges & Growth Areas', orderId)}
+        ${renderCard({
+          title: isHindi ? 'संवेदनशील बिंदु, अंध बिंदु एवं संतुलन रणनीतियां' : 'Relational Blind Spots & Constructive Reframing',
+          subtitle: isHindi ? 'मतभेदों से बचने और भावनात्मक परिपक्वता विकसित करने के व्यावहारिक उपाय' : 'Identifying Friction Patterns, Managing Sensitivity & Enhancing Harmony',
+          content: page6Content
+        })}
+        ${renderPageFooter(reportTitle, 6, totalPages)}
+      </div>
+    `,
+
+    // Page 7: 6. Conflict Resolution & Communication Patterns
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '6. विवाद समाधान एवं शांतिपूर्ण संवाद' : '6. Conflict Resolution & Communication Patterns', orderId)}
+        ${renderCard({
+          title: isHindi ? 'मतभेद समाधान एवं रचनात्मक बातचीत के नियम' : 'Constructive De-escalation & Peaceful Dialogue Protocols',
+          subtitle: isHindi ? 'तनावपूर्ण परिस्थितियों में गरिमा और आपसी समझ बनाए रखने के सिद्धांत' : 'Navigating Differences with Empathy, Clarity & Emotional Maturity',
+          content: page7Content
+        })}
+        ${renderPageFooter(reportTitle, 7, totalPages)}
+      </div>
+    `,
+
+    // Page 8: 7. Commitment, Marriage & Partnership Tendencies
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '7. वैवाहिक प्रतिबद्धता एवं पारिवारिक दृष्टिकोण' : '7. Commitment, Marriage & Partnership Tendencies', orderId)}
+        ${renderCard({
+          title: isHindi ? 'स्थायी प्रतिबद्धता, पारिवारिक मूल्य एवं घरेलू शांति' : 'Long-Term Commitment, Family Values & Domestic Haven',
+          subtitle: isHindi ? 'द्वितीय एवं चतुर्थ भाव के संयोजन से घरेलू सौहार्द का निर्माण' : 'Synthesizing Domestic Stability, Shared Financial Security & Lasting Trust',
+          content: page8Content
+        })}
+        ${renderPageFooter(reportTitle, 8, totalPages)}
+      </div>
+    `,
+
+    // Page 9: 8. Relationship Timing Themes & 9. Current & Upcoming Dasha Sequence
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '8. संबंध समय चक्र एवं 9. आगामी दशा अनुक्रम' : '8. Relationship Timing Themes & 9. Dasha Sequence', orderId)}
+        ${renderCard({
+          title: isHindi ? 'सक्रिय दशा चरण एवं आगामी संबंध समय चक्र' : 'Deterministic Timing Cycles & Upcoming Phases',
+          subtitle: isHindi ? 'विमशोत्तरी दशा प्रणाली आधारित प्रामाणिक समय विश्लेषण' : 'Astrologically Verified Mahadasha & Antardasha Relationship Transitions',
+          content: page9Content
+        })}
+        ${renderPageFooter(reportTitle, 9, totalPages)}
+      </div>
+    `,
+
+    // Page 10: 10. Practical Relationship Action Plan (30 / 90 / 365 Days)
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '10. व्यावहारिक संबंध कार्य योजना (30 / 90 / 365 दिन)' : '10. Practical Relationship Action Plan (30 / 90 / 365 Days)', orderId)}
+        ${renderCard({
+          title: isHindi ? 'चरणबद्ध संबंध कार्य योजना' : 'Structured Action Plan (30 / 90 / 365 Days)',
+          subtitle: isHindi ? 'दैनिक एवं मासिक जीवन में सामंजस्य बढ़ाने के व्यावहारिक कदम' : 'High-Impact Relational Habits, Connection Rituals & Shared Milestones',
+          content: page10Content
+        })}
+        ${renderPageFooter(reportTitle, 10, totalPages)}
+      </div>
+    `,
+
+    // Page 11: 11. Closing Guidance & Consultative Summary
+    `
+      <div class="report-paper avoid-break">
+        ${renderPageHeader(isHindi ? '11. निष्कर्ष एवं शुभकामनाएं' : '11. Closing Guidance & Best Wishes', orderId)}
+        ${renderCard({
+          title: isHindi ? 'परामर्श सारांश एवं अंतिम मार्गदर्शन' : 'Consultative Summary & Relational Agency',
+          subtitle: isHindi ? 'व्यक्तिगत जिम्मेदारी एवं प्रेमपूर्ण यात्रा की शुभकामनाएं' : 'Empowering Reflections on Love, Mutual Respect & Lifelong Harmony',
+          content: closingHtml
+        })}
+        ${renderPageFooter(reportTitle, 11, totalPages)}
+      </div>
+    `
+  ];
+
+  return `
     <!DOCTYPE html>
     <html lang="${isHindi ? 'hi' : 'en'}">
     <head>
       <meta charset="UTF-8"/>
-      <title>${seekerName} — ${reportTitle}</title>
+      <title>${profile.seekerName} — ${reportTitle}</title>
       <style>
         ${css}
       </style>
     </head>
     <body class="report-body">
-      <!-- Page 1: Cover -->
-      ${coverHtml}
-
-      <!-- Page 2: Relationship Snapshot -->
-      <div class="report-paper avoid-break">
-        ${page2Header}
-        ${snapshotCard}
-        ${page2Footer}
-      </div>
-
-      <!-- Page 3: Status-Specific Section 2 -->
-      <div class="report-paper avoid-break">
-        ${page3Header}
-        ${page3Content}
-        ${page3Footer}
-      </div>
-
-      <!-- Page 4: Status-Specific Section 3 -->
-      <div class="report-paper avoid-break">
-        ${page4Header}
-        ${page4Content}
-        ${page4Footer}
-      </div>
-
-      <!-- Page 5: Section 4 - Life & Relationship Timeline -->
-      <div class="report-paper avoid-break">
-        ${page5Header}
-        ${page5Content}
-        ${page5Footer}
-      </div>
-
-      <!-- Page 6: Section 5 - Strengths & Growth Focus -->
-      <div class="report-paper avoid-break">
-        ${page6Header}
-        ${page6Content}
-        ${page6Footer}
-      </div>
-
-      <!-- Page 7: Section 6 - 12-Month Calendar -->
-      <div class="report-paper avoid-break">
-        ${page7Header}
-        ${page7Content}
-        ${page7Footer}
-      </div>
-
-      <!-- Page 8: Section 7 - Personal Action Plan & Harmonization -->
-      <div class="report-paper avoid-break">
-        ${page8Header}
-        ${remediesPageHtml}
-        ${page8Footer}
-      </div>
-
-      <!-- Page 9: Standalone Closing Page -->
-      <div class="report-paper avoid-break">
-        ${page9Header}
-        ${closingHtml}
-        ${page9Footer}
-      </div>
+      ${pages.join('\n')}
     </body>
     </html>
   `;
-
-  return sanitizeRelationshipContent(finalHtml, relationshipStatus, isHindi);
 }

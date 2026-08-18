@@ -38,15 +38,16 @@ import { jsPDF } from 'jspdf';
 import * as Astronomy from 'astronomy-engine';
 import Admin from './Admin';
 import FreeZodiacCenter from './components/FreeZodiacCenter';
+import FreeToolsSection from './components/FreeToolsSection';
 import FeatureCarousel from './components/FeatureCarousel';
 import TestimonialCarousel from './components/TestimonialCarousel';
 import PricingCarousel from './components/PricingCarousel';
+import PricingGrid from './components/PricingGrid';
 import StickyMobileCta from './components/StickyMobileCta';
 import LiveSocialProofToast from './components/LiveSocialProofToast';
 import BeforeAfterComparison from './components/BeforeAfterComparison';
 import EnhancedFaq from './components/EnhancedFaq';
-import { sampleReports } from './data/sampleReports';
-import { PremiumCompatibilityReport } from './components/PremiumCompatibilityReport';
+import { SampleReportModal } from './components/SampleReportModal';
 import { calculateKundliMatch, calculateCompatibility } from './lib/zodiacCompatibility';
 import vedicHeroBg from './assets/images/vedic_hero_bg_1783680263334.jpg';
 
@@ -176,7 +177,18 @@ const PlaceAutocomplete = ({
     debounceTimer.current = setTimeout(async () => {
       try {
         const res = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(val.trim())}`);
-        const data = await res.json();
+        if (!res.ok) {
+          setSuggestions([]);
+          setIsOpen(false);
+          return;
+        }
+        const text = await res.text();
+        let data: any = null;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = null;
+        }
         if (data && Array.isArray(data.predictions) && data.predictions.length > 0) {
           setSuggestions(data.predictions);
           setIsOpen(true);
@@ -185,7 +197,6 @@ const PlaceAutocomplete = ({
           setIsOpen(false);
         }
       } catch (err) {
-        console.warn("[PLACE-AUTOCOMPLETE] Search fetch notice:", err);
         setSuggestions([]);
         setIsOpen(false);
       } finally {
@@ -625,7 +636,11 @@ export default function App() {
         setFeedbackOrderId(cleanId);
         if (!nameParam) {
           fetch(`/api/report-status/${cleanId}`)
-            .then(res => res.json())
+            .then(async res => {
+              if (!res.ok) return null;
+              const text = await res.text();
+              try { return JSON.parse(text); } catch { return null; }
+            })
             .then(data => {
               if (data && data.name) {
                 setFeedbackName(data.name);
@@ -979,7 +994,7 @@ export default function App() {
     }
   }, [showTrackModal]);
 
-  const [mapsApiKey, setMapsApiKey] = useState<string | null>(null);
+  const [mapsApiKey, setMapsApiKey] = useState<string | null>((import.meta.env.VITE_GOOGLE_PLACES_API_KEY as string) || null);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [waitMsgIndex, setWaitMsgIndex] = useState(0);
   const [astroData, setAstroData] = useState<any[] | null>(null);
@@ -1097,13 +1112,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/config/maps').then(res => res.json()).then(data => {
-      if (data.apiKey) {
-        console.log("[MAPS] API Key received");
-        setMapsApiKey(data.apiKey);
-      }
-    }).catch(err => console.error("[MAPS] Config error:", err));
-  }, []);
+    if (mapsApiKey) return;
+    const envKey = (import.meta.env.VITE_GOOGLE_PLACES_API_KEY as string) || '';
+    if (envKey) {
+      setMapsApiKey(envKey);
+      return;
+    }
+
+    fetch('/api/config/maps')
+      .then(async res => {
+        if (!res.ok) return null;
+        const text = await res.text();
+        try {
+          return JSON.parse(text);
+        } catch {
+          return null;
+        }
+      })
+      .then(data => {
+        if (data && data.apiKey) {
+          setMapsApiKey(data.apiKey);
+        }
+      })
+      .catch(() => {
+        // Fallback gracefully without console error noise
+      });
+  }, [mapsApiKey]);
 
   useEffect(() => {
     setFormData(prev => ({ ...prev, lang: lang === 'en' ? 'English' : 'Hindi' }));
@@ -1881,7 +1915,7 @@ export default function App() {
                     >
                       <div className="h-[1px] w-8 bg-amber-500/50"></div>
                       <p className="text-amber-400 font-bold uppercase tracking-[0.4em] text-[10px] drop-shadow-md">
-                        {lang === 'en' ? 'Discover Yourself' : 'स्वयं को खोजें'}
+                        {lang === 'en' ? 'PERSONALIZED VEDIC ASTROLOGY' : 'व्यक्तिगत वैदिक ज्योतिष'}
                       </p>
                     </motion.div>
                     
@@ -1889,70 +1923,64 @@ export default function App() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.1 }}
-                      className="text-[35px] font-serif font-bold mb-3 text-white leading-[1.25] tracking-normal drop-shadow-lg"
+                      className="text-[36px] sm:text-[46px] lg:text-[52px] font-serif font-bold mb-4 text-white leading-[1.18] tracking-normal drop-shadow-lg"
                     >
                       {lang === 'en' ? (
                         <>
-                          Understand your stars,<br />
-                          <span className="text-amber-400">relationships & destiny.</span>
+                          Understand Yourself.<br />
+                          <span className="text-amber-400">Plan What&apos;s Next.</span>
                         </>
                       ) : (
                         <>
-                          अपने सितारों, रिश्तों<br />
-                          <span className="text-amber-400">और भाग्य को समझें।</span>
+                          स्वयं को समझें।<br />
+                          <span className="text-amber-400">आगे की योजना बनाएं।</span>
                         </>
                       )}
                     </motion.h1>
-                    
-                    {/* Micro-Trust verified badge right under H1 */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.15 }}
-                      className="mb-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold shadow-sm"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                        <span>{lang === 'en' ? "Over 10,000+ Verified Kundlis Generated" : "10,000+ से अधिक सत्यापित कुंडलियां बनाई गईं"}</span>
-                      </div>
-                    </motion.div>
                     
                     <motion.div 
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.2 }}
-                      className="mb-3 text-slate-300 max-w-xl text-left w-full"
+                      className="mb-8 text-slate-300 max-w-xl text-left w-full"
                     >
-                      <p className="text-[14px] md:text-[15px] leading-relaxed font-sans tracking-wide text-slate-300">
+                      <p className="text-[15px] md:text-[16px] leading-relaxed font-sans tracking-wide text-slate-300">
                         {lang === 'en' 
-                          ? "Generate your Vedic Kundli, compare zodiac compatibility, or discover your ideal zodiac partner—all in under a minute."
-                          : "अपनी वैदिक कुंडली बनाएं, राशि अनुकूलता की तुलना करें, या अपने आदर्श साथी की खोज करें—सब कुछ एक मिनट से भी कम समय में।"
+                          ? "Get personalized insights about your relationships, compatibility, career and the year ahead — based on your birth details."
+                          : "अपने जन्म विवरण के आधार पर अपने संबंधों, अनुकूलता, करियर और आने वाले वर्ष के बारे में व्यक्तिगत अंतर्दृष्टि प्राप्त करें।"
                         }
                       </p>
                     </motion.div>
-                    
-                    <FeatureCarousel
-                      lang={lang}
-                      onFreeKundliClick={handleFreeReportClick}
-                      onCompareZodiacsClick={() => {
-                        setFreeZodiacTab('comp');
-                        setTimeout(() => {
-                          document.getElementById('free-features')?.scrollIntoView({ behavior: 'smooth' });
-                        }, 100);
-                      }}
-                      onFindPartnerClick={() => {
-                        setFreeZodiacTab('match');
-                        setTimeout(() => {
-                          document.getElementById('free-features')?.scrollIntoView({ behavior: 'smooth' });
-                        }, 100);
-                      }}
-                      onDiscoverMoreClick={() => {
-                        document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                    />
 
-                    {/* Highly requested trust badges aligning exactly with the layout */}
-                    <div className="mt-[21px] pt-[16px] border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-6 w-full">
+                    {/* Single Primary Action */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.25 }}
+                      className="flex flex-col items-start gap-3 w-full sm:w-auto mb-6"
+                    >
+                      <button 
+                        onClick={handleFreeReportClick}
+                        className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-4.5 rounded-full font-extrabold uppercase tracking-widest text-xs sm:text-sm hover:from-amber-600 hover:to-orange-600 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer border border-amber-400/30 w-full sm:w-auto"
+                      >
+                        <span>{lang === 'en' ? "Get My Free Kundli →" : "मुफ़्त कुंडली प्राप्त करें →"}</span>
+                        <Sparkles className="w-4 h-4 text-amber-200" />
+                      </button>
+
+                      {/* Small Trust Line under CTA */}
+                      <p className="text-xs text-slate-400 flex items-center gap-2 pt-1 font-sans">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0 inline-block" />
+                        <span>
+                          {lang === 'en' 
+                            ? "10,000+ Kundlis generated • Private & secure • Takes less than 1 minute" 
+                            : "10,000+ कुंडलियां बनाई गईं • निजी एवं सुरक्षित • 1 मिनट से भी कम समय"
+                          }
+                        </span>
+                      </p>
+                    </motion.div>
+
+                    {/* Trust badges */}
+                    <div className="mt-4 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-6 w-full">
                       <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2">
                         <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
                           <ShieldCheck className="w-4 h-4 text-amber-400" />
@@ -2044,6 +2072,24 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {/* Static Free Tools Section (Start Free) */}
+            <FreeToolsSection 
+              lang={lang}
+              onFreeKundliClick={handleFreeReportClick}
+              onCompareZodiacsClick={() => {
+                setFreeZodiacTab('comp');
+                setTimeout(() => {
+                  document.getElementById('free-features')?.scrollIntoView({ behavior: 'smooth' });
+                }, 100);
+              }}
+              onFindPartnerClick={() => {
+                setFreeZodiacTab('match');
+                setTimeout(() => {
+                  document.getElementById('free-features')?.scrollIntoView({ behavior: 'smooth' });
+                }, 100);
+              }}
+            />
 
             {/* Free Zodiac Compatibility & Find My Partner Section */}
             <FreeZodiacCenter 
@@ -2199,11 +2245,11 @@ export default function App() {
               </div>
             </section>
 
-            {/* Choose Kundli / Pricing Carousel Section */}
+            {/* Choose Kundli / Static Reports Section (Go Deeper) */}
             <section id="pricing" className="py-24 px-6 bg-[#03010a] relative overflow-hidden border-t border-white/10 scroll-mt-20">
               <div className="max-w-7xl mx-auto text-center mb-6 relative z-10">
                 <span className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-3 block">
-                  {lang === 'en' ? "Celestial Reports & Blueprints" : "अपनी वैदिक कुंडली चुनें"}
+                  {lang === 'en' ? "Go Deeper" : "गहराई से समझें"}
                 </span>
                 <h2 className="text-3xl md:text-5xl font-serif font-black text-white mb-4">
                   {t.pricing.title}
@@ -2213,7 +2259,7 @@ export default function App() {
                 </p>
               </div>
 
-              <PricingCarousel
+              <PricingGrid
                 lang={lang}
                 plans={t.pricing.plans}
                 selectedPlan={selectedPlan}
@@ -2286,7 +2332,7 @@ export default function App() {
                         className="text-xs font-bold text-amber-400 hover:text-amber-300 underline decoration-amber-500 decoration-dotted underline-offset-4 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                        <span>{lang === 'en' ? "Explore Premium Kundlis" : "प्रीमियम कुंडलियां देखें"} →</span>
+                        <span>{lang === 'en' ? "Get Deeper Insights" : "गहरी अंतर्दृष्टि प्राप्त करें"} →</span>
                       </button>
                     )}
                   </div>
@@ -4090,174 +4136,17 @@ export default function App() {
 
       {/* Sample Report Modal */}
       <AnimatePresence>
-        {showSampleModal && (() => {
-          const activeSample = sampleReports[samplePlanId] || sampleReports['career'];
-          
-          const userSignLocal = getZodiacFromDateLocal(formData.dob);
-          const partnerSignLocal = getZodiacFromDateLocal(partnerDetails.dob);
-          const hasCustomMatchDetails = !!(formData.dob && partnerDetails.dob);
-          
-          const compatibilityData = (samplePlanId === 'match')
-            ? (hasCustomMatchDetails ? calculateKundliMatch(userSignLocal, partnerSignLocal) : activeSample.compatibility)
-            : null;
-            
-          const isCustomMatch = samplePlanId === 'match' && hasCustomMatchDetails;
-
-          return (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[150] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-              <div className="bg-[#0b0826] p-4 md:p-12 rounded-3xl max-w-4xl w-full relative max-h-[95vh] overflow-hidden flex flex-col shadow-2xl border border-amber-500/20">
-                <button className="absolute top-6 right-6 z-10 text-slate-400 hover:text-white transition-colors cursor-pointer" onClick={() => setShowSampleModal(false)}><X /></button>
-                
-                <div className="flex flex-col md:flex-row justify-between items-center mb-4 gap-4 px-4 pt-4 shrink-0">
-                  <div className="text-center md:text-left">
-                    <h2 className="text-2xl font-serif font-bold text-white tracking-wide">{sampleLang === 'en' ? "Sample Vedic Blueprints" : "वैदिक सैंपल ब्लूप्रिंट"}</h2>
-                    <p className="text-xs uppercase tracking-widest font-bold text-amber-500/80 mt-1">
-                      {sampleLang === 'en' ? "Preview premium astrology reports" : "प्रीमियम ज्योतिषीय रिपोर्ट का पूर्वावलोकन"}
-                    </p>
-                  </div>
-                  <div className="flex bg-slate-950/60 p-1 rounded-full border border-white/10 shadow-inner shrink-0">
-                    <button 
-                      onClick={() => setSampleLang('en')} 
-                      className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-all cursor-pointer ${
-                        sampleLang === 'en' 
-                          ? 'bg-amber-600 text-white shadow-md shadow-amber-900/20 font-black' 
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      English
-                    </button>
-                    <button 
-                      onClick={() => setSampleLang('hi')} 
-                      className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-all cursor-pointer ${
-                        sampleLang === 'hi' 
-                          ? 'bg-amber-600 text-white shadow-md shadow-amber-900/20 font-black' 
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      हिन्दी
-                    </button>
-                  </div>
-                </div>
-
-                {/* Plan Selection Tabs */}
-                <div className="flex overflow-x-auto gap-2 pb-3 mb-6 scrollbar-thin px-4 border-b border-white/10 shrink-0">
-                  {t.pricing.plans.map((p: any) => {
-                    const isActive = samplePlanId === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        onClick={() => setSamplePlanId(p.id)}
-                        className={`px-4 py-2 rounded-full text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer border ${
-                          isActive
-                            ? 'bg-gradient-to-r from-amber-500 to-amber-700 text-slate-950 border-transparent shadow-lg shadow-amber-500/10 scale-105 font-black'
-                            : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-                
-                <div className="flex-1 overflow-y-auto px-2 md:px-4 pb-8">
-                  <style>{`
-                    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght=0,300;0,400;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght=0,400;0,500;0,700;1,400&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap');
-                    .serif-eb { font-family: 'EB Garamond', 'Tiro Devanagari Hindi', 'Times New Roman', serif; }
-                    .serif-cormorant { font-family: 'Cormorant Garamond', 'Tiro Devanagari Hindi', serif; }
-                    
-                    .sample-report-paper {
-                      background-color: #ffffff !important;
-                      background-image: none !important;
-                      color: #1a0f00 !important;
-                      border: 2px solid #b45309 !important;
-                      border-radius: 16px !important;
-                      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25) !important;
-                      backdrop-filter: none !important;
-                    }
-                    
-                    .sample-report-paper * {
-                      text-shadow: none !important;
-                    }
-                    
-                    .sample-report-paper .bg-\[\#fffbf2\] {
-                      background-color: #fffaf0 !important;
-                      background-image: none !important;
-                      border: 1px solid rgba(217, 119, 6, 0.25) !important;
-                    }
-                    
-                    .sample-report-paper .bg-\[\#fffdf9\] {
-                      background-color: #fffdf9 !important;
-                      background-image: none !important;
-                      border: 1px solid rgba(180, 83, 9, 0.15) !important;
-                    }
-                    
-                    .sample-report-paper .bg-white\/85 {
-                      background-color: #ffffff !important;
-                      background-image: none !important;
-                      border: 1px solid rgba(180, 83, 9, 0.12) !important;
-                    }
-                    
-                    .sample-report-paper .text-\[\#1a0f00\] {
-                      color: #1a0f00 !important;
-                    }
-                    
-                    .sample-report-paper .text-\[\#92400e\] {
-                      color: #92400e !important;
-                    }
-                    
-                    .sample-report-paper .text-\[\#3b1f00\] {
-                      color: #3b1f00 !important;
-                    }
-                    
-                    .sample-report-paper .text-slate-600 {
-                      color: #334155 !important;
-                    }
-                    
-                    .sample-report-paper .text-slate-500 {
-                      color: #475569 !important;
-                    }
-                    
-                    .sample-report-paper .text-slate-400 {
-                      color: #64748b !important;
-                    }
-
-                    .sample-report-paper circle.text-white\/5 {
-                      stroke: rgba(217, 119, 6, 0.1) !important;
-                    }
-                    
-                    .sample-report-paper .bg-\[\#fef3c7\] {
-                      background-color: #fef3c7 !important;
-                      background-image: none !important;
-                    }
-                    
-                    .sample-report-paper .bg-\[\#d97706\] {
-                      background-color: #d97706 !important;
-                      background-image: none !important;
-                    }
-                  `}</style>
-
-                  <PremiumCompatibilityReport 
-                    lang={sampleLang}
-                    activeSample={activeSample}
-                    compatibilityData={samplePlanId === 'match' ? compatibilityData : null}
-                    formData={formData}
-                    partnerDetails={samplePlanId === 'match' ? partnerDetails : {}}
-                    isCustomMatch={samplePlanId === 'match' ? isCustomMatch : false}
-                  />
-                </div>
-                
-                <div className="mt-4 flex justify-center shrink-0">
-                  <button 
-                    onClick={() => setShowSampleModal(false)} 
-                    className="px-12 py-3 bg-amber-600 text-white rounded-full font-bold uppercase tracking-widest shadow-xl hover:bg-amber-700 transition-all text-xs cursor-pointer"
-                  >
-                    {sampleLang === 'en' ? "Close Sample" : "नमूना बंद करें"}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })()}
+        {showSampleModal && (
+          <SampleReportModal
+            isOpen={showSampleModal}
+            onClose={() => setShowSampleModal(false)}
+            samplePlanId={samplePlanId}
+            onSelectPlanId={(id) => setSamplePlanId(id)}
+            sampleLang={sampleLang}
+            onSelectLang={(l) => setSampleLang(l)}
+            plans={t.pricing.plans}
+          />
+        )}
       </AnimatePresence>
 
       {/* Floating Chat Support Widget */}

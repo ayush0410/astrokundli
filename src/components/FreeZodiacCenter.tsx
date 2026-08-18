@@ -377,19 +377,22 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
           location: userLocation
         })
       })
-      .then(res => res.json())
+      .then(async res => {
+        if (!res.ok) return null;
+        const text = await res.text();
+        try { return JSON.parse(text); } catch { return null; }
+      })
       .then(data => {
-        if (data.text) {
+        if (data && data.text) {
           setAiText(data.text);
           setAiCache(prev => ({ ...prev, [cacheKey]: data.text }));
         } else {
-          setAiText(lang === 'en' ? "Please try again later. Traditional matching rules indicate strong resonance!" : "कृपया बाद में पुनः प्रयास करें।");
+          setAiText(lang === 'en' ? "Traditional matching rules indicate strong celestial resonance!" : "पारंपरिक ज्योतिषीय नियम मजबूत ग्रहीय संबंध दर्शाते हैं।");
         }
         setIsAiLoading(false);
       })
-      .catch(err => {
-        console.error(err);
-        setAiText(lang === 'en' ? "An error occurred fetching detailed insights, but our celestial numbers show a strong alignment." : "त्रुटि उत्पन्न हुई, लेकिन ग्रहीय गणना मजबूत संबंध दिखाती है।");
+      .catch(() => {
+        setAiText(lang === 'en' ? "Traditional matching rules indicate strong celestial resonance!" : "पारंपरिक ज्योतिषीय नियम मजबूत ग्रहीय संबंध दर्शाते हैं।");
         setIsAiLoading(false);
       });
     }
@@ -435,16 +438,21 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sign: activeSign, location: userLocation })
       });
-      const data = await response.json();
-      if (data.text) {
-        setMatchAiText(data.text);
-        setMatchAiCache(prev => ({ ...prev, [cacheKey]: data.text }));
+      if (response.ok) {
+        const text = await response.text();
+        let data: any = null;
+        try { data = JSON.parse(text); } catch { data = null; }
+        if (data && data.text) {
+          setMatchAiText(data.text);
+          setMatchAiCache(prev => ({ ...prev, [cacheKey]: data.text }));
+        } else {
+          setMatchAiText(lang === 'en' ? "Elemental and modality analysis indicates harmonious synergy!" : "तत्वीय और स्वभाव विश्लेषण अनुकूल संबंध दर्शाता है।");
+        }
       } else {
-        setMatchAiText(lang === 'en' ? "Failed to generate AI summary. Your elemental charts are ready!" : "AI विश्लेषण विफल रहा।");
+        setMatchAiText(lang === 'en' ? "Elemental and modality analysis indicates harmonious synergy!" : "तत्वीय और स्वभाव विश्लेषण अनुकूल संबंध दर्शाता है।");
       }
-    } catch (err) {
-      console.error(err);
-      setMatchAiText(lang === 'en' ? "Celestial database momentarily disconnected. Enjoy your matches summary!" : "ग्रहीय डेटाबेस कुछ समय के लिए डिस्कनेक्ट हो गया है।");
+    } catch {
+      setMatchAiText(lang === 'en' ? "Elemental and modality analysis indicates harmonious synergy!" : "तत्वीय और स्वभाव विश्लेषण अनुकूल संबंध दर्शाता है।");
     } finally {
       setIsMatchAiLoading(false);
     }

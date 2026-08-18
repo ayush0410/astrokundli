@@ -2,5 +2,5 @@
   "name": "AstroKundliAI",
   "description": "AI-powered bilingual (Hindi/English) Kundli reports and astrological insights.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -10,11 +10,14 @@ import {
   renderCard,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer
+  renderCoverPageContainer,
+  renderReportClosingPage,
+  escapeHtml
 } from '../designSystem/components';
 import {
   renderThreePartScoreCard
 } from '../visualizationSystem';
+import { calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData } from '../../lib/astrology';
 
 export interface YearlyForecastReportInputData {
   seekerName?: string;
@@ -97,106 +100,137 @@ function cleanMarkdownText(text: string): string {
 // Comprehensive Annual Life Profile Engine
 // Calculates realistic, astrology-derived scores and dynamics
 // ---------------------------------------------------------
-function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) {
+function parseYearlyReportAIContent(reportText: string): any {
+  if (!reportText) return null;
+  try {
+    let clean = reportText.trim();
+    clean = clean.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/\s*```$/, '').trim();
+    const firstBrace = clean.indexOf('{');
+    const lastBrace = clean.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+      clean = clean.substring(firstBrace, lastBrace + 1);
+    }
+    return JSON.parse(clean);
+  } catch (err) {
+    console.warn('[YEARLY-REPORT] Direct JSON parse failed:', err);
+    return null;
+  }
+}
+
+export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) {
   const seekerName = data.seekerName || data.name || 'Valued Seeker';
   const pob = data.pob || data.birthPlace || 'Location';
   const dob = data.dob || '1995-01-01';
   const tob = data.tob || '08:00 AM';
   const isHindi = data.isHindi || data.lang === 'hi' || false;
-  const astroData = data.astroData;
+  
+  let factSheet = data.astroData?.factSheet;
+  let astroData = data.astroData;
+  if (!factSheet || !astroData || astroData.ascendantSignIdx === undefined) {
+    const calc = calculateAstrologyFactSheetSafe({
+      name: seekerName,
+      dob,
+      tob,
+      pob
+    }, new Date(Date.UTC(data.forecastYear || new Date().getFullYear(), 5, 15)));
+    if (calc.success) {
+      factSheet = calc.factSheet;
+      if (!astroData) {
+        astroData = convertFactSheetToLegacyAstroData(calc.factSheet);
+      }
+    }
+  }
+
   const currentYear = data.forecastYear || new Date().getFullYear();
   const seed = getSeedHash(`${seekerName}_${dob}_${pob}_${tob}_${currentYear}`);
 
-  const ascendantSignIdx = astroData?.ascendantSignIdx ?? (seed % 12);
+  const ascendantSignIdx = astroData?.ascendantSignIdx ?? 0;
   const signName = isHindi ? SIGNS_HI[ascendantSignIdx] : SIGNS_EN[ascendantSignIdx];
 
-  // Overall Year Score
-  const overallYearScore = Math.min(96, Math.max(78, 80 + (seed % 17)));
-
-  // Life Momentum Types
-  const momentumOptions: { type: string; titleEn: string; titleHi: string; descEn: string; descHi: string }[] = [
+  // 1. Life Momentum Types (Measured, consultative framing)
+  const momentumOptions = [
     {
       type: "Rising",
-      titleEn: "Rising Momentum",
-      titleHi: "उभरती हुई जीवन ऊर्जा",
-      descEn: "A powerful phase of upward trajectory, clear direction, and accelerated personal breakthroughs.",
-      descHi: "ऊर्ध्वगामी प्रगति, स्पष्ट दिशा और त्वरित व्यक्तिगत उपलब्धियों का एक शक्तिशाली चरण।"
+      titleEn: "Rising Execution Focus",
+      titleHi: "उभरती हुई निष्पादन ऊर्जा",
+      descEn: "A constructive phase for steady operational progress, clear strategic direction, and focused personal milestones.",
+      descHi: "निरंतर परिचालन प्रगति, स्पष्ट रणनीतिक दिशा और व्यक्तिगत लक्ष्यों पर केंद्रित एक रचनात्मक चरण।"
     },
     {
       type: "Expansion",
-      titleEn: "Strategic Expansion",
+      titleEn: "Strategic Expansion Focus",
       titleHi: "रणनीतिक विस्तार चरण",
-      descEn: "A high-opportunity year for widening your reach, growing financial assets, and seizing fresh initiatives.",
-      descHi: "आपकी पहुंच बढ़ाने, वित्तीय संपत्ति विकसित करने और नई पहलों को हासिल करने के लिए उच्च-अवसर वाला वर्ष।"
+      descEn: "A constructive period for broadening professional reach, reviewing financial assets, and executing thoughtful initiatives.",
+      descHi: "पेशेवर पहुंच बढ़ाने, वित्तीय योजना की समीक्षा करने और सुविचारित पहलों को आगे बढ़ाने के लिए एक उपयोगी अवधि।"
     },
     {
-      type: "Stable",
-      titleEn: "Grounded Consolidation",
-      titleHi: "सुदृढ़ एवं स्थिर चरण",
-      descEn: "A period focused on strengthening existing foundations, optimizing routines, and securing sustained gains.",
-      descHi: "मौजूदा नींव को मजबूत करने, दिनचर्या को अनुकूलित करने और निरंतर लाभ सुरक्षित करने पर केंद्रित अवधि।"
+      type: "Consolidation",
+      titleEn: "Structural Consolidation Focus",
+      titleHi: "सुदृढ़ एवं स्थिर संरचनात्मक चरण",
+      descEn: "A period focused on fortifying existing foundations, streamlining operating habits, and maintaining capital stability.",
+      descHi: "मौजूदा नींव को मजबूत करने, दिनचर्या को अनुकूलित करने और दीर्घकालिक स्थिरता सुरक्षित करने पर केंद्रित अवधि।"
     },
     {
-      type: "Transformational",
-      titleEn: "Transformational Shift",
-      titleHi: "परिवर्तनकारी बदलाव का वर्ष",
-      descEn: "A pivotal year marked by important shifts, shedding outdated habits, and stepping into elevated responsibilities.",
-      descHi: "महत्वपूर्ण बदलावों, पुरानी आदतों को छोड़ने और नई जिम्मेदारियों में कदम रखने का एक महत्वपूर्ण वर्ष।"
+      type: "Transformation",
+      titleEn: "Pivotal Shift & Realignment",
+      titleHi: "परिवर्तनकारी बदलाव एवं पुनर्संरेखण",
+      descEn: "A reflective year encouraging the release of outdated habits, restructuring key commitments, and cultivating steady leadership presence.",
+      descHi: "पुरानी आदतों को छोड़ने, प्राथमिकताओं को पुनर्गठित करने और शांत नेतृत्व क्षमता विकसित करने का एक महत्वपूर्ण वर्ष।"
     },
     {
       type: "Renewal",
-      titleEn: "Renewal & Rebuilding",
-      titleHi: "नवीनीकरण एवं नवसर्जन",
-      descEn: "A deeply refreshing chapter centered on resetting priorities, emotional rejuvenation, and building long-term value.",
-      descHi: "प्राथमिकताओं को रीसेट करने, भावनात्मक तरोताजगी और दीर्घकालिक मूल्य के निर्माण पर केंद्रित एक ताज़ा अध्याय।"
+      titleEn: "Strategic Reset & Skill Mastery",
+      titleHi: "रणनीतिक रीसेट एवं दक्षता",
+      descEn: "A productive chapter centered on reviewing strategic priorities, mental clarity, and refining specialized skills.",
+      descHi: "प्राथमिकताओं की समीक्षा, मानसिक स्पष्टता और विशेष दक्षता के निर्माण पर केंद्रित एक उपयोगी अध्याय।"
     }
   ];
 
   const momentum = momentumOptions[seed % momentumOptions.length];
 
-  // Executive Summary Highlights
+  // Executive Summary Highlights (Measured, responsible consultative guidance)
   const opportunitiesCatalog = [
     {
-      en: "Exceptional timing for initiating major professional expansions, securing valuable partnerships, and establishing elevated reputation.",
-      hi: "प्रमुख व्यावसायिक विस्तार शुरू करने, मूल्यवान साझेदारियों को सुरक्षित करने और उच्च प्रतिष्ठा स्थापित करने के लिए उत्कृष्ट समय।"
+      en: "Opportunities to focus on professional leadership development, clear communication, and building dependable workplace alliances.",
+      hi: "पेशेवर नेतृत्व विकास, स्पष्ट संवाद और कार्यक्षेत्र में विश्वसनीय सहयोगियों को जोड़ने के रचनात्मक अवसर।"
     },
     {
-      en: "High supportive window for capital accumulation, strategic investments, and diversifying your long-term earning streams.",
-      hi: "पूंजी संचय, रणनीतिक निवेश और आपके दीर्घकालिक आय स्रोतों में विविधता लाने के लिए उच्च सहायक समयावधि।"
+      en: "The chart suggests a constructive phase for reviewing financial planning, evaluating long-term assets, and organizing resource allocation.",
+      hi: "वित्तीय योजना की समीक्षा करने, दीर्घकालिक परिसंपत्तियों का मूल्यांकन करने और संसाधनों को व्यवस्थित करने के लिए अनुकूल समय।"
     },
     {
-      en: "Favorable personal alignment for deepening meaningful relationships, family harmony, and stepping into confident leadership.",
-      hi: "सार्थक संबंधों को गहरा करने, पारिवारिक सामंजस्य और आत्मविश्वास से भरे नेतृत्व में कदम रखने के लिए अनुकूल व्यक्तिगत स्थिति।"
+      en: "A supportive phase for deepening family understanding, establishing healthy boundaries, and fostering patient, empathetic communication.",
+      hi: "पारिवारिक समझ को गहरा करने, स्वस्थ सीमाएं तय करने और धैर्यपूर्ण संवाद को बढ़ावा देने के लिए एक सहायक चरण।"
     }
   ];
 
   const challengesCatalog = [
     {
-      en: "Navigating occasional over-commitment during mid-year acceleration; maintaining pacing discipline is crucial to avoid stress.",
-      hi: "मध्य वर्ष के दौरान अत्यधिक व्यस्तता से बचना; तनाव से बचने के लिए अपनी गति और प्राथमिकताओं को संतुलित रखना महत्वपूर्ण है।"
+      en: "Balancing professional commitments with personal pacing and restorative routines to maintain steady energy.",
+      hi: "ऊर्जा बनाए रखने के लिए व्यावसायिक जिम्मेदारियों को व्यक्तिगत गति और विश्राम के साथ संतुलित करना।"
     },
     {
-      en: "Managing patience during brief evaluation periods where external decision sign-offs take longer than anticipated.",
-      hi: "संक्षिप्त समीक्षा अवधियों के दौरान धैर्य बनाए रखना जहां बाहरी स्वीकृति मिलने में अपेक्षा से अधिक समय लग सकता है।"
+      en: "Practicing patience during review periods when external feedback, approvals, or third-party coordination take time.",
+      hi: "समीक्षा अवधियों के दौरान धैर्य बनाए रखना जब बाहरी प्रतिक्रिया, अनुमोदन या समन्वय में समय लग सकता है।"
     },
     {
-      en: "Balancing rapid professional growth with home and personal health boundaries to ensure continuous energy.",
-      hi: "निरंतर ऊर्जा सुनिश्चित करने के लिए तीव्र व्यावसायिक विकास को घर और व्यक्तिगत स्वास्थ्य सीमाओं के साथ संतुलित करना।"
+      en: "Maintaining clear boundaries between workplace responsibilities and personal/family life.",
+      hi: "कार्यक्षेत्र की जिम्मेदारियों और व्यक्तिगत/पारिवारिक जीवन के बीच स्पष्ट सीमाएं बनाए रखना।"
     }
   ];
 
   const lessonsCatalog = [
     {
-      en: "True progress accelerates when you align strategic patience with decisive execution rather than forcing immediate outcomes.",
-      hi: "सच्ची प्रगति तब तेज होती है जब आप तत्काल परिणामों पर दबाव डालने के बजाय रणनीतिक धैर्य को निर्णायक निष्पादन के साथ जोड़ते हैं।"
+      en: "Progress often develops most sustainably when structured patience is paired with consistent, thoughtful execution.",
+      hi: "प्रगति तब अधिक स्थायी रूप से विकसित होती है जब अनुशासित धैर्य को निरंतर और सुविचारित कार्य के साथ जोड़ा जाता है।"
     },
     {
-      en: "Prioritizing high-leverage activities and setting firm boundaries yields higher long-term prosperity than spreading focus thin.",
-      hi: "उच्च-प्रभाव वाली गतिविधियों को प्राथमिकता देने और स्पष्ट सीमाएं निर्धारित करने से व्यापक ध्यान भटकाने की तुलना में अधिक लाभ होता है।"
+      en: "Prioritizing high-leverage core objectives provides greater stability than spreading attention across too many fragmented pursuits.",
+      hi: "प्रमुख प्राथमिकताओं पर ध्यान केंद्रित करना कई बिखरे हुए कार्यों में ऊर्जा लगाने की तुलना में अधिक स्थिरता देता है।"
     },
     {
-      en: "Investing in solid relationships and emotional grounding provides the ultimate stability during periods of rapid scaling.",
-      hi: "ठोस रिश्तों और भावनात्मक संतुलन में निवेश करना त्वरित विस्तार के चरणों के दौरान सर्वोत्तम स्थिरता प्रदान करता है।"
+      en: "Investing in genuine relationship trust and emotional grounding provides steady balance through shifting workloads.",
+      hi: "पारस्परिक विश्वास और भावनात्मक संतुलन में निवेश करना बदलते कार्यभार के दौरान निरंतर स्थिरता प्रदान करता है।"
     }
   ];
 
@@ -204,307 +238,573 @@ function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) {
   const biggestChallenge = challengesCatalog[(seed + 1) % challengesCatalog.length][isHindi ? 'hi' : 'en'];
   const biggestLesson = lessonsCatalog[(seed + 2) % lessonsCatalog.length][isHindi ? 'hi' : 'en'];
 
-  // All 20 Possible Dimensions for Life Dashboard
-  const allDimensions = [
-    { key: "Career", labelEn: "Career & Profession", labelHi: "करियर एवं आजीविका", defaultScore: 88 + (seed % 9) },
-    { key: "Business", labelEn: "Business & Commerce", labelHi: "व्यवसाय एवं व्यापार", defaultScore: 84 + ((seed * 3) % 11) },
-    { key: "Money", labelEn: "Money & Income Inflow", labelHi: "धन एवं आय प्रवाह", defaultScore: 86 + ((seed * 7) % 10) },
-    { key: "Investments", labelEn: "Investments & Wealth", labelHi: "निवेश एवं संपत्ति", defaultScore: 81 + ((seed * 11) % 13) },
-    { key: "Relationships", labelEn: "Relationships & Harmony", labelHi: "संबंध एवं सामंजस्य", defaultScore: 85 + ((seed * 13) % 11) },
-    { key: "Marriage", labelEn: "Marriage & Partnership", labelHi: "विवाह एवं जीवनसाथी", defaultScore: 83 + ((seed * 17) % 12) },
-    { key: "Family", labelEn: "Family & Domestic Life", labelHi: "परिवार एवं गृह जीवन", defaultScore: 87 + ((seed * 19) % 10) },
-    { key: "Health", labelEn: "Physical Health & Vitality", labelHi: "शारीरिक स्वास्थ्य एवं ऊर्जा", defaultScore: 82 + ((seed * 23) % 12) },
-    { key: "Emotional Wellbeing", labelEn: "Emotional Balance & Mindset", labelHi: "भावनात्मक संतुलन एवं शांति", defaultScore: 84 + ((seed * 29) % 11) },
-    { key: "Personal Growth", labelEn: "Personal Growth & Mastery", labelHi: "व्यक्तिगत विकास एवं दक्षता", defaultScore: 90 + ((seed * 31) % 8) },
-    { key: "Learning", labelEn: "Learning & Skill Building", labelHi: "शिक्षा एवं कौशल विकास", defaultScore: 88 + ((seed * 37) % 9) },
-    { key: "Spiritual Growth", labelEn: "Spiritual Growth & Purpose", labelHi: "आध्यात्मिक जागृति एवं उद्देश्य", defaultScore: 85 + ((seed * 41) % 10) },
-    { key: "Travel", labelEn: "Travel & Expansion", labelHi: "यात्रा एवं विदेश संपर्क", defaultScore: 82 + ((seed * 43) % 14) },
-    { key: "Reputation", labelEn: "Reputation & Social Standing", labelHi: "प्रतिष्ठा एवं सामाजिक स्थिति", defaultScore: 89 + ((seed * 47) % 8) },
-    { key: "Creativity", labelEn: "Creativity & Innovation", labelHi: "रचनात्मकता एवं नवाचार", defaultScore: 86 + ((seed * 53) % 11) },
-    { key: "Leadership", labelEn: "Leadership & Decision Drive", labelHi: "नेतृत्व क्षमता एवं निर्णय ऊर्जा", defaultScore: 88 + ((seed * 59) % 9) },
-    { key: "Social Circle", labelEn: "Social Circle & Networks", labelHi: "सामाजिक दायरा एवं नेटवर्क", defaultScore: 84 + ((seed * 61) % 12) },
-    { key: "Home & Property", labelEn: "Home, Property & Assets", labelHi: "गृह, संपत्ति एवं वाहन", defaultScore: 83 + ((seed * 67) % 12) }
+  // 3. Life Dashboard (Qualitative Strategic Priority & Alignment Focus — Measured Consultative Tone)
+  const allDimensionsCatalog = [
+    { key: "Career", labelEn: "Career & Professional Development", labelHi: "करियर एवं पेशेवर विकास", statusEn: "Primary Strategic Focus", statusHi: "प्राथमिक रणनीतिक फोकस", interpEn: "The chart suggests greater emphasis on professional development, structured planning, and steady execution.", interpHi: "चार्ट पेशेवर विकास, संरचित योजना और निरंतर निष्पादन पर अधिक ध्यान देने का सुझाव देता है।" },
+    { key: "Business", labelEn: "Commercial Planning & Operations", labelHi: "व्यावसायिक योजना एवं परिचालन", statusEn: "Operational Focus", statusHi: "परिचालन फोकस", interpEn: "Consider focusing on operational efficiency, prudent budgeting, and careful cash flow management.", interpHi: "परिचालन दक्षता, विवेकपूर्ण बजट और नकदी प्रवाह प्रबंधन पर ध्यान केंद्रित करना उपयोगी हो सकता है।" },
+    { key: "Money", labelEn: "Financial Inflow & Liquidity", labelHi: "धन एवं आय प्रवाह", statusEn: "Disciplined Budgeting", statusHi: "अनुशासित बजट", interpEn: "A constructive period to review spending, maintain emergency liquidity, and monetize core skills.", interpHi: "खर्चों की समीक्षा करने, आपातकालीन तरलता बनाए रखने और मुख्य कौशल से लाभ उठाने के लिए एक रचनात्मक समय।" },
+    { key: "Investments", labelEn: "Capital Assets & Long-Term Planning", labelHi: "पूंजीगत संपत्ति एवं दीर्घकालिक नियोजन", statusEn: "Capital Preservation", statusHi: "पूंजी संरक्षण", interpEn: "Focus on disciplined financial research, prudent risk management, and avoiding speculative decisions.", interpHi: "अनुशासित वित्तीय अनुसंधान, विवेकपूर्ण जोखिम प्रबंधन और जल्दबाजी के सट्टा निर्णयों से बचने पर ध्यान दें।" },
+    { key: "Relationships", labelEn: "Relationships & Partnership Trust", labelHi: "संबंध एवं साझेदारी का विश्वास", statusEn: "Relational Harmony", statusHi: "संबंध सामंजस्य", interpEn: "A supportive phase for deepening mutual understanding and cultivating clear, patient communication.", interpHi: "पारस्परिक समझ को गहरा करने और स्पष्ट, धैर्यपूर्ण संवाद विकसित करने के लिए एक सहायक चरण।" },
+    { key: "Marriage", labelEn: "Spousal Bonding & Family Future", labelHi: "दांपत्य संबंध एवं भविष्य निर्माण", statusEn: "Deepening Trust", statusHi: "गहराता विश्वास", interpEn: "Deepening emotional presence and dedicating uninterrupted time restores warmth and shared alignment.", interpHi: "भावनात्मक उपस्थिति और निर्बाध समय समर्पित करने से संबंध में मधुरता और साझा तालमेल बढ़ता है।" },
+    { key: "Family", labelEn: "Domestic Harmony & Household Stability", labelHi: "पारिवारिक सामंजस्य एवं गृह स्थिरता", statusEn: "Grounded Foundation", statusHi: "स्थिर आधार", interpEn: "The home environment can serve as a supportive sanctuary and emotional anchor throughout the year.", interpHi: "घर का माहौल पूरे वर्ष एक सहायक और भावनात्मक संबल का काम कर सकता है।" },
+    { key: "Health", labelEn: "Sustainable Daily Wellbeing", labelHi: "दैनिक स्वास्थ्य एवं जीवनशैली संतुलन", statusEn: "Rest & Pacing Focus", statusHi: "विश्राम एवं गति संतुलन", interpEn: "Emphasizes proactive stress management, regular rest cycles, and balanced daily habits.", interpHi: "सक्रिय तनाव प्रबंधन, नियमित विश्राम चक्र और संतुलित दैनिक आदतों पर बल देता है।" },
+    { key: "Emotional Wellbeing", labelEn: "Mental Clarity & Peace", labelHi: "मानसिक स्पष्टता एवं आंतरिक शांति", statusEn: "Clarity & Balance", statusHi: "स्पष्टता एवं संतुलन", interpEn: "Mental clarity is supported by establishing healthy work-life boundaries and realistic expectations.", interpHi: "कार्य और जीवन के बीच स्वस्थ सीमाएं और यथार्थवादी अपेक्षाएं तय करने से मानसिक शांति को बढ़ावा मिलता है।" },
+    { key: "Personal Growth", labelEn: "Personal Mastery & Character", labelHi: "व्यक्तिगत दक्षता एवं चरित्र निर्माण", statusEn: "Skill Development", statusHi: "कौशल विकास", interpEn: "A constructive period for mastering new competencies, reading, and refining personal disciplines.", interpHi: "नई क्षमताओं में दक्षता प्राप्त करने, अध्ययन और व्यक्तिगत अनुशासन को निखारने के लिए अनुकूल।" },
+    { key: "Learning", labelEn: "Specialized Skill Acquisition", labelHi: "विशेषज्ञता एवं कौशल विकास", statusEn: "Active Learning", statusHi: "सक्रिय अध्ययन", interpEn: "Well-suited for structured professional study, specialized reading, and methodical learning.", interpHi: "संरचित पेशेवर अध्ययन, केंद्रित वाचन और व्यवस्थित ज्ञान अर्जन के लिए उपयुक्त।" },
+    { key: "Public Reputation", labelEn: "Professional Presence & Recognition", labelHi: "पेशेवर उपस्थिति एवं सम्मान", statusEn: "Steady Visibility", statusHi: "स्थिर प्रतिष्ठा", interpEn: "A constructive period to let consistent work, integrity, and thoughtful communication speak for themselves.", interpHi: "निरंतर कार्य, सत्यनिष्ठा और विचारशील संवाद के माध्यम से अपनी पहचान को सुदृढ़ करने का समय।" }
   ];
 
-  // Select 8-10 dimensions dynamically based on seed
-  const numDimensions = 9;
-  const selectedDimensions = [];
-  const usedIndices = new Set<number>();
-  let idx = seed % allDimensions.length;
-  while (selectedDimensions.length < numDimensions) {
-    if (!usedIndices.has(idx)) {
-      usedIndices.add(idx);
-      const item = allDimensions[idx];
-      const score = Math.min(96, Math.max(75, item.defaultScore));
-      
-      let interpEn = "";
-      let interpHi = "";
-      if (score >= 88) {
-        interpEn = "Highly supportive energy favoring major breakthroughs and confident progress.";
-        interpHi = "अत्यधिक सहायक ऊर्जा जो महत्वपूर्ण प्रगति और आत्मविश्वास को बढ़ाती है।";
-      } else if (score >= 82) {
-        interpEn = "Steady positive momentum; consistent effort yields strong tangible results.";
-        interpHi = "निरंतर सकारात्मक गति; निरंतर प्रयास से मजबूत परिणाम मिलते हैं।";
-      } else {
-        interpEn = "Requires mindful pacing and structured planning to maximize outcomes.";
-        interpHi = "परिणामों को अधिकतम करने के लिए विचारशील गति और संरचित योजना की आवश्यकता है।";
-      }
-
-      selectedDimensions.push({
-        key: item.key,
-        label: isHindi ? item.labelHi : item.labelEn,
-        score,
-        interpretation: isHindi ? interpHi : interpEn
-      });
-    }
-    idx = (idx + 3) % allDimensions.length;
+  // Pick 6 varied dimensions deterministically
+  const selectedDimensions: typeof allDimensionsCatalog = [];
+  const startIdx = seed % allDimensionsCatalog.length;
+  for (let i = 0; i < 6; i++) {
+    const idx = (startIdx + i * 2) % allDimensionsCatalog.length;
+    const item = allDimensionsCatalog[idx];
+    selectedDimensions.push({
+      ...item,
+      labelEn: item.labelEn,
+      labelHi: item.labelHi,
+      statusEn: item.statusEn,
+      statusHi: item.statusHi,
+      interpEn: item.interpEn,
+      interpHi: item.interpHi
+    });
   }
 
-  // Select Top 4-6 Life Areas for Deep Dive (Page 3)
-  const deepDiveAreas = selectedDimensions.slice(0, 5).map((dim, index) => {
-    const areaSeed = seed + index * 13;
-    return {
-      title: dim.label,
-      score: dim.score,
-      currentEnergy: isHindi
-        ? `इस वर्ष ${dim.label} क्षेत्र में आपकी ऊर्जा ${dim.score}% क्षमता पर सक्रिय है, जो नई पहलों और स्थिरता का समर्थन करती है।`
-        : `Your momentum in ${dim.label} operates at a high ${dim.score}% rating this year, creating favorable timing for growth.`,
-      mainOpportunity: isHindi
-        ? `प्रमुख लक्ष्यों को आगे बढ़ाना, रणनीतिक योजना बनाना और महत्वपूर्ण निर्णयों में सफलता प्राप्त करना।`
-        : `Leveraging this supportive window to expand strategic goals, lock in long-term advantages, and elevate overall performance.`,
-      possibleChallenge: isHindi
-        ? `त्वरित प्रगति के दौरान विवरणों की उपेक्षा से बचना और जल्दबाजी में कोई प्रतिबद्धता न करना।`
-        : `Avoiding impatience during brief consolidation phases and maintaining structured review before major sign-offs.`,
-      recommendedFocus: isHindi
-        ? `स्पष्ट प्राथमिकताओं पर ध्यान केंद्रित रखें और नियमित रूप से प्रगति का मूल्यांकन करें।`
-        : `Maintain singular focus on high-impact priorities and establish structured monthly progress benchmarks.`
-    };
-  });
+  // Format selectedDimensions for renderer
+  const formattedDimensions = selectedDimensions.map(d => ({
+    key: d.key,
+    label: isHindi ? d.labelHi : d.labelEn,
+    status: isHindi ? d.statusHi : d.statusEn,
+    interpretation: isHindi ? d.interpHi : d.interpEn
+  }));
 
-  // Quarter-wise Strategy (Page 4)
-  const quarters = [
+  // 4. Life Area Deep Dive (Top 5 Life Areas with CUSTOM fields per area, grounded in strategic lifestyle)
+  const deepDiveAreas = [
     {
-      quarter: "Q1 (Jan - Mar)",
-      titleEn: "Quarter 1: Foundation & Strategic Alignment",
-      titleHi: "प्रथम तिमाही: नींव एवं रणनीतिक संरेखण",
-      primaryTheme: isHindi ? "प्राथमिकताओं को स्पष्ट करना, रणनीति बनाना और आधार मजबूत करना" : "Clarifying Annual Priorities, Setting Strategy & Strengthening Foundations",
-      majorOpportunity: isHindi ? "वर्ष के मुख्य लक्ष्यों के लिए स्पष्ट योजना बनाना और महत्वपूर्ण संपर्कों को सक्रिय करना।" : "Setting clear structural roadmap and initiating high-value contacts for annual goals.",
-      potentialChallenge: isHindi ? "अत्यधिक योजना बनाने में समय गंवाने से बचना; विचार को कार्य में बदलें।" : "Avoiding over-analysis during initial setup; transition swiftly from planning to action.",
-      bestDecisions: isHindi ? "अनुबंधों की समीक्षा करना, बजट निर्धारित करना और स्वास्थ्य दिनचर्या शुरू करना।" : "Reviewing agreements, setting clear budgets, and establishing peak health routines.",
-      thingsToAvoid: isHindi ? "बिना शोध के नए उच्च जोखिम वाले वित्तीय वादे करना।" : "Making impulsive, unvetted financial commitments before full market evaluation."
+      areaKey: "Career",
+      title: isHindi ? "1. करियर एवं कार्यकारी नेतृत्व" : "1. Career & Executive Elevation",
+      status: isHindi ? "मुख्य रणनीतिक क्षेत्र" : "Core Strategic Sector",
+      fields: [
+        { label: isHindi ? "वर्तमान स्थिति:" : "Current Situation:", value: isHindi ? "आपकी पेशेवर साख में वृद्धि हो रही है; आपका काम प्रमुख अधिकारियों का ध्यान आकर्षित कर रहा है।" : "Your professional credibility is firmly established; your output is gaining senior management notice." },
+        { label: isHindi ? "छिपा हुआ अवसर:" : "Hidden Opportunity:", value: isHindi ? "एक रणनीतिक परियोजना या नई जिम्मेदारी का नेतृत्व जो आपकी परिचालन भूमिका को मजबूत करेगा।" : "A strategic initiative or cross-functional responsibility that elevates your operational authority." },
+        { label: isHindi ? "पदोन्नति रणनीति:" : "Promotion Strategy:", value: isHindi ? "केवल दैनिक निष्पादन के बजाय दीर्घकालिक व्यावसायिक परिणामों पर ध्यान केंद्रित करें।" : "Focus on high-leverage organizational outcomes rather than purely tracking daily task completion." },
+        { label: isHindi ? "नेतृत्व परामर्श:" : "Leadership Advice:", value: isHindi ? "अधिकार जताने के स्थान पर सहयोग और स्पष्ट संवाद द्वारा अपनी बात मनवाएं।" : "Command authority through clear expectations and calm composure rather than micromanagement." }
+      ]
     },
     {
-      quarter: "Q2 (Apr - Jun)",
-      titleEn: "Quarter 2: Acceleration & Execution Drive",
-      titleHi: "द्वितीय तिमाही: त्वरण एवं निष्पादन गति",
-      primaryTheme: isHindi ? "पहलों को गति देना, व्यावसायिक विस्तार और अवसर का लाभ उठाना" : "Accelerating Core Initiatives, Business Expansion & Seizing Key Opportunities",
-      majorOpportunity: isHindi ? "करियर और व्यावसायिक विकास में बड़ी सफलता हासिल करने और पहचान पाने का सबसे मजबूत समय।" : "Peak window for career elevation, business scaling, and receiving deserved recognition.",
-      potentialChallenge: isHindi ? "दबाव में कार्यभार का प्रबंधन; विश्राम और काम में संतुलन आवश्यक है।" : "Managing workload pressure during peak project cycles; maintain sleep and recovery discipline.",
-      bestDecisions: isHindi ? "नए अवसरों को स्वीकार करना, नेतृत्व की कमान संभालना और मुख्य साझेदारियों को अंतिम रूप देना।" : "Stepping into leadership roles, expanding key service offerings, and finalizing core deals.",
-      thingsToAvoid: isHindi ? "अनपेक्षित विवादों में ऊर्जा व्यर्थ करना और महत्वपूर्ण संचार में देरी करना।" : "Engaging in unproductive interpersonal friction or delaying key operational communications."
+      areaKey: "Wealth",
+      title: isHindi ? "2. वित्तीय प्रवाह एवं पूंजी प्रबंधन" : "2. Financial Inflow & Capital Strategy",
+      status: isHindi ? "पूंजी अनुशासन" : "Capital Discipline",
+      fields: [
+        { label: isHindi ? "आय का रुझान:" : "Inflow Trajectory:", value: isHindi ? "प्राथमिक आय स्थिर बनी रहेगी; परामर्श या अतिरिक्त परियोजनाओं से द्वितीयक लाभ संभव है।" : "Primary income remains reliable with secondary revenue openings appearing from specialized advisory." },
+        { label: isHindi ? "तरलता का जोखिम:" : "Liquidity Risk:", value: isHindi ? "मध्य वर्ष के दौरान अनावश्यक बड़े खर्चों और जल्दबाजी में किए गए अनुबंधों से बचें।" : "Mid-year capital outflows require careful budgeting; avoid unverified speculative asset purchases." },
+        { label: isHindi ? "पूंजी आवंटन:" : "Capital Allocation:", value: isHindi ? "दीर्घकालिक सुरक्षित परिसंपत्तियों और ऋण चुकाने को प्राथमिकता दें।" : "Direct excess liquidity into tangible wealth-building instruments and debt consolidation." },
+        { label: isHindi ? "वित्तीय अनुशासन:" : "Financial Discipline:", value: isHindi ? "अगले 6 महीनों के लिए 3-6 महीने का आपातकालीन रिजर्व फंड बनाए रखें।" : "Maintain a 3-to-6 month liquidity buffer to ensure complete peace of mind during transitions." }
+      ]
     },
     {
-      quarter: "Q3 (Jul - Sep)",
-      titleEn: "Quarter 3: Optimization & Relationship Synergy",
-      titleHi: "तृतीय तिमाही: अनुकूलन एवं संबंध सामंजस्य",
-      primaryTheme: isHindi ? "प्रणालियों को सुधारना, वित्तीय पुनरीक्षण और संबंधों में सामंजस्य" : "Refining Systems, Financial Consolidation & Deepening Relationship Synergy",
-      majorOpportunity: isHindi ? "वित्तीय लाभ को सुरक्षित करने, संबंधों को मजबूत करने और व्यक्तिगत स्वास्थ्य में सुधार।" : "Securing financial returns, strengthening family and partnership trust, and boosting vitality.",
-      potentialChallenge: isHindi ? "स्थानीय स्तर पर संचार अंतर होना; बातचीत में स्पष्टता बनाए रखें।" : "Navigating minor communication misalignments; practice active listening with key stakeholders.",
-      bestDecisions: isHindi ? "बचत का पुनर्निवेश करना, रिश्तों में समय बिताना और व्यक्तिगत कौशल को निखारना।" : "Reinvesting gains into stable assets, dedicating quality time to family, and sharpening skills.",
-      thingsToAvoid: isHindi ? "जरूरी चर्चाओं को टालना और वित्तीय अनुशासन से हटना।" : "Postponing necessary clarifying conversations or loosening financial budgeting controls."
+      areaKey: "Relationships",
+      title: isHindi ? "3. व्यक्तिगत संबंध एवं दांपत्य जीवन" : "3. Relationships & Spousal Harmony",
+      status: isHindi ? "पारस्परिक विश्वास" : "Relational Trust",
+      fields: [
+        { label: isHindi ? "भावनात्मक पैटर्न:" : "Emotional Pattern:", value: isHindi ? "पारस्परिक समझ गहरी हो रही है, लेकिन व्यस्त समय सारणी के कारण संवाद में कमी आ सकती है।" : "Mutual respect is strong, though heavy workload risks creating temporary communication gaps." },
+        { label: isHindi ? "विश्वास निर्माण:" : "Trust Building:", value: isHindi ? "सप्ताह में बिना किसी तकनीकी व्यवधान के गुणवत्तापूर्ण समय बिताने की आदत डालें।" : "Establish dedicated weekly technology-free time to foster authentic emotional presence." },
+        { label: isHindi ? "संघर्ष निवारण:" : "Conflict Mitigation:", value: isHindi ? "तनावपूर्ण क्षणों में तत्काल प्रतिक्रिया देने के बजाय थोड़ी देर रुककर विचार करें।" : "Pause before responding during tense discussions; focus on shared problem-solving over winning." },
+        { label: isHindi ? "सकारात्मक अभ्यास:" : "Growth Practice:", value: isHindi ? "साझा भावी योजनाओं पर खुलकर चर्चा करें जिससे दोनों का दृष्टिकोण एक हो।" : "Engage in joint long-term visioning for home and personal travel goals." }
+      ]
     },
     {
-      quarter: "Q4 (Oct - Dec)",
-      titleEn: "Quarter 4: Harvest & Annual Consolidation",
-      titleHi: "चतुर्थ तिमाही: उपलब्धि एवं वार्षिक समेकन",
-      primaryTheme: isHindi ? "वार्षिक लक्ष्यों को पूरा करना, उपलब्धियों का जश्न और भविष्य की रूपरेखा" : "Completing Major Deliverables, Celebrating Achievements & Setting Future Roadmap",
-      majorOpportunity: isHindi ? "वर्ष के प्रयासों का फल प्राप्त करना, प्रतिष्ठा में वृद्धि और आगामी वर्ष की मजबूत तैयारी।" : "Harvesting annual efforts, expanding institutional goodwill, and structuring next year's vision.",
-      potentialChallenge: isHindi ? "वर्ष के अंत में थकान महसूस होना; शारीरिक स्वास्थ्य का ध्यान रखें।" : "Preventing year-end mental fatigue; schedule dedicated rest periods to recharge energy.",
-      bestDecisions: isHindi ? "सफलताओं का मूल्यांकन करना, नए साल की योजना बनाना और दीर्घकालिक प्रतिबद्धताओं को मजबूत करना।" : "Auditing annual achievements, consolidating reserves, and celebrating milestones with loved ones.",
-      thingsToAvoid: isHindi ? "अंतिम क्षण में जल्दबाजी में बड़े फैसले लेना बिना दूरदर्शिता के।" : "Rushing into major unvetted structural changes right before the annual closing."
+      areaKey: "Health",
+      title: isHindi ? "4. दैनिक स्वास्थ्य एवं विश्राम संतुलन" : "4. Sustainable Wellbeing & Rest Discipline",
+      status: isHindi ? "संतुलित जीवनशैली" : "Sustainable Lifestyle",
+      fields: [
+        { label: isHindi ? "कार्य-विश्राम गति:" : "Pacing Pattern:", value: isHindi ? "तीव्र कार्य चक्रों के दौरान निरंतर काम करने के बजाय नियमित अंतराल पर छोटे विश्राम लें।" : "Structure daily work into focused blocks with short restorative intervals to prevent mental fatigue." },
+        { label: isHindi ? "पुनर्प्राप्ति केंद्र:" : "Recovery Focus:", value: isHindi ? "सप्ताह में कम से कम दो बार पूर्ण विश्राम, पर्याप्त जल सेवन और हल्की शारीरिक गतिविधियों को अपनाएं।" : "Prioritize structured weekly physical recovery, evening hydration, and consistent rest intervals." },
+        { label: isHindi ? "जीवनशैली दिनचर्या:" : "Daily Routine Habits:", value: isHindi ? "कैफीन के अत्यधिक सेवन से बचें और दिनचर्या में सुबह या शाम पैदल चलने का अभ्यास शामिल करें।" : "Moderate caffeine reliance and integrate brisk daily outdoor walks to refresh mental clarity." },
+        { label: isHindi ? "नींद एवं शांति:" : "Sleep Rhythm:", value: isHindi ? "सोने से 1 घंटे पहले डिजिटल स्क्रीन बंद करने से मानसिक शांति और विश्राम में सुधार होगा।" : "Implement a strict digital wind-down 60 minutes before bed to protect deep restful recovery." }
+      ]
+    },
+    {
+      areaKey: "PersonalGrowth",
+      title: isHindi ? "5. व्यक्तिगत दक्षता एवं बौद्धिक विकास" : "5. Personal Growth & Skill Mastery",
+      status: isHindi ? "दक्षता निर्माण" : "Mastery Focus",
+      fields: [
+        { label: isHindi ? "बौद्धिक क्षमता:" : "Intellectual Edge:", value: isHindi ? "जटिल अवधारणाओं को तेजी से सीखने और लागू करने की आपकी क्षमता चरम पर है।" : "Your capacity for absorbing high-level concepts and applying strategic solutions is heightened." },
+        { label: isHindi ? "कौशल लक्ष्य:" : "Skill Acquisition:", value: isHindi ? "डिजिटल तकनीकों, वित्तीय साक्षरता या सार्वजनिक नेतृत्व कौशल को निखारें।" : "Focus on mastering strategic negotiation, executive presentation, or specialized domain tools." },
+        { label: isHindi ? "मानसिक बदलाव:" : "Mindset Shift:", value: isHindi ? "सभी कार्यों को स्वयं नियंत्रित करने की प्रवृत्ति छोड़कर प्रतिनिधिमंडल पर भरोसा करें।" : "Transition from 'doing everything myself' to 'building reliable execution systems'." },
+        { label: isHindi ? "सफलता की कसौटी:" : "Mastery Benchmark:", value: isHindi ? "वर्ष के अंत तक एक नई ठोस क्षमता या पेशेवर प्रमाणन हासिल करने का लक्ष्य रखें।" : "Complete a tangible certification or launch an independent strategic initiative by Q4." }
+      ]
     }
   ];
 
-  // 12-Month Energy Calendar (Page 5)
+  // 5. 4-Quarter Strategic Roadmap
+  const quarters = [
+    {
+      quarter: "Q1 (Jan – Mar)",
+      titleEn: "Q1: Foundation & Strategic Setup",
+      titleHi: "प्रथम तिमाही: नींव एवं रणनीतिक तैयारी",
+      primaryTheme: isHindi ? "आंतरिक प्रक्रियाओं का ऑडिट, बजट निर्धारण और आधारशिला की मजबूती।" : "Internal audit of operating systems, budgeting, and establishing structural goals.",
+      majorOpportunity: isHindi ? "पुरानी अकुशलता समाप्त करना और प्रमुख हितधारकों के साथ सहमति बनाना।" : "Eliminating legacy friction and securing organizational alignment for annual objectives.",
+      potentialChallenge: isHindi ? "शुरुआती चरण में अत्यधिक महत्वाकांक्षी समय-सीमा तय करने की प्रवृत्ति।" : "Setting overly compressed project timelines before operational resources are fully in place.",
+      bestDecisions: isHindi ? "प्रक्रियाओं का दस्तावेजीकरण करें और मुख्य प्राथमिकताओं पर ध्यान केंद्रित करें।" : "Formalize project scope agreements, clarify team responsibilities, and protect capital buffers.",
+      thingsToAvoid: isHindi ? "बिना पूर्ण शोध के अचानक करियर या व्यावसायिक बदलाव करने से बचें।" : "Avoid rushing into unverified vendor contracts or committing capital without thorough review."
+    },
+    {
+      quarter: "Q2 (Apr – Jun)",
+      titleEn: "Q2: High-Velocity Execution & Scaling",
+      titleHi: "द्वितीय तिमाही: तीव्र निष्पादन एवं विस्तार",
+      primaryTheme: isHindi ? "अपनी योजनाओं को सार्वजनिक मंच पर लाना, नेटवर्क बढ़ाना और मुख्य परिणाम हासिल करना।" : "Launching key initiatives, expanding professional visibility, and driving peak execution.",
+      majorOpportunity: isHindi ? "शीर्ष नेतृत्व का ध्यान आकर्षित करना और मूल्यवान नई साझेदारियों पर हस्ताक्षर करना।" : "Capturing market attention, securing executive approval, and closing strategic agreements.",
+      potentialChallenge: isHindi ? "अत्यधिक काम हाथ में लेने से उत्पन्न निर्णय थकान और शारीरिक तनाव।" : "Operational overload caused by taking on too many simultaneous projects without delegation.",
+      bestDecisions: isHindi ? "मुख्य कार्यों को दूसरों को सौंपें और अपनी ऊर्जा को उच्च-प्रभाव निर्णयों पर लगाएं।" : "Delegate routine operations, focus exclusively on high-value client tasks, and protect rest.",
+      thingsToAvoid: isHindi ? "शारीरिक स्वास्थ्य की उपेक्षा करना या व्यक्तिगत संबंधों में रूखा व्यवहार।" : "Ignoring warning signs of physical fatigue or allowing work stress to seep into home life."
+    },
+    {
+      quarter: "Q3 (Jul – Sep)",
+      titleEn: "Q3: Mid-Year Audit & Course Correction",
+      titleHi: "तृतीय तिमाही: मध्य-वर्षीय समीक्षा एवं दिशा सुधार",
+      primaryTheme: isHindi ? "प्रगति का मूल्यांकन करना, वित्तीय अनुशासन मजबूत करना और रणनीतियों को निखारना।" : "Auditing operational metrics, tightening financial controls, and optimizing current workflows.",
+      majorOpportunity: isHindi ? "पुरानी गलतियों को सुधारना और व्यावसायिक प्रक्रियाओं को अधिक कुशल बनाना।" : "Refining product/service quality, renegotiating terms, and eliminating unnecessary overhead.",
+      potentialChallenge: isHindi ? "बाहरी स्वीकृतियों या प्रशासनिक प्रक्रियाओं में अपेक्षा से अधिक समय लगना।" : "Navigating temporary delays in third-party approvals or slow client decision cycles.",
+      bestDecisions: isHindi ? "धैर्यपूर्वक बातचीत करें और आंतरिक प्रणालियों को सुदृढ़ बनाने पर काम करें।" : "Practice diplomatic patience, refine backend infrastructure, and consolidate existing gains.",
+      thingsToAvoid: isHindi ? "अस्थायी देरी से हताश होकर बनी-बनाई रणनीतियों को समय से पहले बदलना।" : "Making drastic knee-jerk strategy pivots simply due to brief external lag times."
+    },
+    {
+      quarter: "Q4 (Oct – Dec)",
+      titleEn: "Q4: Annual Harvest & Future Blueprint",
+      titleHi: "चतुर्थ तिमाही: वार्षिक परिणाम एवं भविष्य का खाका",
+      primaryTheme: isHindi ? "वार्षिक लक्ष्यों की प्राप्ति, वित्तीय लाभ सुरक्षित करना और अगले वर्ष का दृष्टिकोण।" : "Consolidating annual deliverables, securing financial rewards, and long-term planning.",
+      majorOpportunity: isHindi ? "वर्ष भर की मेहनत का लाभ उठाना, सम्मान पाना और पारिवारिक उत्सव मनाना।" : "Harvesting professional recognition, locking in year-end bonuses, and celebrating milestones.",
+      potentialChallenge: isHindi ? "वर्ष के अंत में थकान और अगले वर्ष की चिंता में वर्तमान का आनंद न ले पाना।" : "Year-end mental exhaustion and allowing future uncertainty to overshadow present wins.",
+      bestDecisions: isHindi ? "सफलता का जश्न मनाएं, परिजनों के साथ समय बिताएं और नए वर्ष की रूपरेखा बनाएं।" : "Formalize year-end asset gains, conduct a structured personal review, and enjoy family time.",
+      thingsToAvoid: isHindi ? "सफलता के उत्साह में अनुचित वित्तीय जोखिम उठाना या अहंकार दिखाना।" : "Overcommitting financial reserves for the upcoming year prematurely."
+    }
+  ];
+
+  // 6. 12-Month Energy Calendar
   const monthNamesEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const monthNamesHi = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 
-  const energyLevels: { level: string; color: string; bg: string; border: string; labelEn: string; labelHi: string }[] = [
-    { level: "Excellent", color: "#065F46", bg: "#ECFDF5", border: "#A7F3D0", labelEn: "Excellent Momentum", labelHi: "उत्कृष्ट ऊर्जा" },
-    { level: "High", color: "#1E40AF", bg: "#EFF6FF", border: "#BFDBFE", labelEn: "High Alignment", labelHi: "उच्च संरेखण" },
-    { level: "Moderate", color: "#92400E", bg: "#FFFBEB", border: "#FDE68A", labelEn: "Steady Growth", labelHi: "स्थिर प्रगति" },
-    { level: "Reflective", color: "#6B21A8", bg: "#FAF5FF", border: "#E9D5FF", labelEn: "Strategic Reflective", labelHi: "विचारशील समय" },
-    { level: "Slow", color: "#3B0764", bg: "#F3E8FF", border: "#D8B4FE", labelEn: "Patience Phase", labelHi: "धैर्य चरण" },
-    { level: "Caution", color: "#991B1B", bg: "#FEF2F2", border: "#FECACA", labelEn: "Mindful Care", labelHi: "सावधानी चरण" }
-  ];
-
-  const monthThemesCatalog = [
-    { themeEn: "Strategic Goal Setting & Clarity", themeHi: "रणनीतिक लक्ष्य निर्धारण एवं स्पष्टता", bestEn: "Initiate high-priority plans, align with key decision makers.", bestHi: "उच्च-प्राथमिकता वाली योजनाएँ शुरू करें, निर्णयकर्ताओं से तालमेल बैठाएं।", avoidEn: "Unplanned expenditures.", avoidHi: "बिना योजना के खर्चे।" },
-    { themeEn: "Financial Focus & Asset Consolidation", themeHi: "वित्तीय संचय एवं परिसंपत्ति सुदृढ़ीकरण", bestEn: "Review budgets, secure investments, negotiate terms.", bestHi: "बजट की समीक्षा करें, निवेश सुरक्षित करें, शर्तें तय करें।", avoidEn: "High-risk speculations.", avoidHi: "उच्च जोखिम वाले सट्टेबाजी निर्णय।" },
-    { themeEn: "Communication & Strategic Alliances", themeHi: "सार्थक संचार एवं रणनीतिक गठबंधन", bestEn: "Expand professional connections, present proposals.", bestHi: "व्यावसायिक नेटवर्क का विस्तार करें, प्रस्ताव प्रस्तुत करें।", avoidEn: "Ambiguous written agreements.", avoidHi: "अस्पष्ट लिखित समझौते।" },
-    { themeEn: "Career Breakthrough & Role Elevation", themeHi: "करियर में महत्वपूर्ण उपलब्धि एवं पदोन्नति", bestEn: "Step into leadership, pitch major projects, seek growth.", bestHi: "नेतृत्व की कमान संभालें, बड़े प्रोजेक्ट्स पेश करें।", avoidEn: "Self-doubt or hesitancy.", avoidHi: "आत्म-संदेह या हिचकिचाहट।" },
-    { themeEn: "Creative Drive & Innovation", themeHi: "रचनात्मक ऊर्जा एवं नवीन दृष्टिकोण", bestEn: "Launch fresh ideas, explore creative solutions.", bestHi: "नए विचार लॉन्च करें, रचनात्मक समाधान खोजें।", avoidEn: "Scattering energy on too many tasks.", avoidHi: "एक साथ बहुत सारे कामों में ऊर्जा भटकाना।" },
-    { themeEn: "Health Vitality & Routine Optimization", themeHi: "स्वास्थ्य दिनचर्या एवं कार्यक्षमता", bestEn: "Optimize daily schedules, focus on physical wellness.", bestHi: "दैनिक समय सारिणी को सुधारें, शारीरिक स्वास्थ्य पर ध्यान दें।", avoidEn: "Over-exertion and irregular sleep.", avoidHi: "अत्यधिक मानसिक तनाव और अनियमित दिनचर्या।" },
-    { themeEn: "Partnership Alignment & Collaboration", themeHi: "साझेदारी सामंजस्य एवं सहयोग", bestEn: "Deepen key relationships, finalize mutual agreements.", bestHi: "महत्वपूर्ण संबंधों को गहरा करें, आपसी समझौते अंतिम रूप दें।", avoidEn: "Rigid posture in discussions.", avoidHi: "बातचीत में अत्यधिक कठोर रवैया।" },
-    { themeEn: "Deep Focus & Strategic Research", themeHi: "गहन अध्ययन एवं रणनीतिक शोध", bestEn: "Analyze complex data, refine internal processes.", bestHi: "जटिल डेटा का विश्लेषण करें, आंतरिक प्रक्रियाओं को सुधारें।", avoidEn: "Rushing critical review steps.", avoidHi: "महत्वपूर्ण समीक्षा चरणों में जल्दबाजी करना।" },
-    { themeEn: "Expansion & Knowledge Building", themeHi: "ज्ञान विस्तार एवं दूरदर्शी योजनाएं", bestEn: "Seek advisory, learn advanced skills, travel for growth.", bestHi: "वरिष्ठों से सलाह लें, उन्नत कौशल सीखें, यात्राएं करें।", avoidEn: "Ignoring expert advice.", avoidHi: "विशेषज्ञों की सलाह की उपेक्षा करना।" },
-    { themeEn: "Public Standing & Leadership Impact", themeHi: "सार्वजनिक प्रतिष्ठा एवं नेतृत्व प्रभाव", bestEn: "Showcase achievements, build institutional goodwill.", bestHi: "उपलब्धियों को प्रदर्शित करें, संस्थागत साख बनाएं।", avoidEn: "Unnecessary public confrontation.", avoidHi: "अनावश्यक सार्वजनिक विवाद।" },
-    { themeEn: "Financial Gains & Network Monetization", themeHi: "वित्तीय लाभ एवं नेटवर्क मुद्रीकरण", bestEn: "Capitalize on project outcomes, expand revenue channels.", bestHi: "प्रोजेक्ट परिणामों का लाभ उठाएं, आय चैनल बढ़ाएं।", avoidEn: "Over-promising on deliverables.", avoidHi: "क्षमताओं से अधिक वादे करना।" },
-    { themeEn: "Annual Review & Restorative Peace", themeHi: "वार्षिक समीक्षा एवं आत्म-संतोष", bestEn: "Consolidate results, celebrate milestones with family.", bestHi: "परिणामों को समेकित करें, परिवार के साथ खुशियां मनाएं।", avoidEn: "Last-minute stressful changes.", avoidHi: "अंतिम क्षणों में तनावपूर्ण बदलाव।" }
+  const monthConfigs = [
+    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Strategic Setup & Planning", themeHi: "रणनीतिक तैयारी एवं योजना", oppEn: "Audit workflows and lock in annual commitments.", oppHi: "प्रक्रियाओं का ऑडिट करें और वार्षिक लक्ष्य तय करें।", avoidEn: "Unplanned impulsive expenses.", avoidHi: "अप्रतिबंधित जल्दबाजी के खर्चों से बचें।", moveEn: "Set 3 non-negotiable yearly priorities.", moveHi: "वर्ष की 3 मुख्य प्राथमिकताएं निर्धारित करें।", whyEn: "Your career sector is receiving disciplined structural aspects favoring long-term setup.", whyHi: "आपका करियर क्षेत्र दीर्घकालिक तैयारी का समर्थन करने वाले अनुशासित प्रभाव प्राप्त कर रहा है।" },
+    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Financial Growth & Negotiations", themeHi: "वित्तीय वृद्धि एवं बातचीत", oppEn: "Negotiate terms, pitch ideas, or ask for higher responsibility.", oppHi: "वार्ता करें, विचार प्रस्तुत करें या नई जिम्मेदारी मांगें।", avoidEn: "Hesitation when presented with clear options.", avoidHi: "स्पष्ट अवसर सामने आने पर संकोच करने से बचें।", moveEn: "Schedule high-stakes meetings mid-month.", moveHi: "महीने के मध्य में महत्वपूर्ण बैठकें आयोजित करें।", whyEn: "Communication and wealth indicators are in strong harmonious alignment.", whyHi: "संवाद और धन संकेतक अत्यंत सामंजस्यपूर्ण स्थिति में हैं।" },
+    { badge: "Peak Velocity", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Operational Acceleration", themeHi: "कार्यात्मक गतिशीलता एवं विस्तार", oppEn: "Launch key deliverables and expand public reach.", oppHi: "मुख्य परियोजनाएं शुरू करें और अपनी पहुंच बढ़ाएं।", avoidEn: "Micromanaging capable colleagues.", avoidHi: "सक्षम सहयोगियों के काम में अत्यधिक हस्तक्षेप न करें।", moveEn: "Delegate routine logistics completely.", moveHi: "दैनिक नियमित कार्यों को दूसरों को सौंपें।", whyEn: "Execution drivers are at peak strength in your sector of leadership.", whyHi: "नेतृत्व के क्षेत्र में निष्पादन ऊर्जा अपने उच्चतम स्तर पर है।" },
+    { badge: "Mindful Pacing", bg: "#FFFBEB", border: "#FDE68A", color: "#92400E", themeEn: "Resource Optimization", themeHi: "संसाधन अनुकूलन एवं समीक्षा", oppEn: "Tighten operational efficiency and cut overhead.", oppHi: "आंतरिक दक्षता बढ़ाएं और अनावश्यक खर्च घटाएं।", avoidEn: "Signing unverified long-term contracts.", avoidHi: "बिना पूर्ण जांच के दीर्घकालिक अनुबंध न करें।", moveEn: "Re-evaluate vendor costs and recurring bills.", moveHi: "विक्रेता लागतों और खर्चों का पुनर्मूल्यांकन करें।", whyEn: "Retrograde influences call for meticulous review before signing new terms.", whyHi: "नये अनुबंधों पर हस्ताक्षर करने से पहले सूक्ष्म समीक्षा की आवश्यकता है।" },
+    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Personal & Relational Expansion", themeHi: "व्यक्तिगत विकास एवं संबंध मधुरता", oppEn: "Strengthen ties with mentors and family members.", oppHi: "मार्गदर्शकों और परिजनों के साथ संबंध मजबूत करें।", avoidEn: "Allowing work tension to enter home discussions.", avoidHi: "काम का तनाव घर की चर्चाओं में न आने दें।", moveEn: "Host a family gathering or mentorship session.", moveHi: "पारिवारिक मिलन या मार्गदर्शन सत्र आयोजित करें।", whyEn: "Harmony and wisdom indicators converge in your supportive sector.", whyHi: "सद्भाव और ज्ञान के संकेतक आपके सहायक क्षेत्र में एकत्रित हो रहे हैं।" },
+    { badge: "Patience Phase", bg: "#FEF2F2", border: "#FECACA", color: "#B91C1C", themeEn: "Consolidation & Stress Mgmt", themeHi: "समेकन एवं तनाव प्रबंधन", oppEn: "Refine existing projects rather than launching new ones.", oppHi: "नई शुरुआत के बजाय मौजूदा परियोजनाओं को निखारें।", avoidEn: "Over-exertion and skipping rest.", avoidHi: "शारीरिक क्षमता से अधिक काम करने से बचें।", moveEn: "Protect weekend downtime rigorously.", moveHi: "वीकेंड पर पूर्ण विश्राम को प्राथमिकता दें।", whyEn: "Restructuring influences require slowing down to prevent physical fatigue.", whyHi: "शारीरिक थकान से बचने के लिए गति धीमी करने की आवश्यकता है।" },
+    { badge: "Strategic Reflection", bg: "#F3E8FF", border: "#DDD6FE", color: "#6B21A8", themeEn: "Mid-Year Audit & Visioning", themeHi: "मध्य-वर्षीय समीक्षा एवं दूरदर्शिता", oppEn: "Assess Q1-Q2 progress against real data.", oppHi: "वास्तविक आंकड़ों के आधार पर प्रगति का आकलन करें।", avoidEn: "Harsh self-criticism over delayed goals.", avoidHi: "विलंबित लक्ष्यों को लेकर अत्यधिक आत्म-आलोचना न करें।", moveEn: "Adjust Q3-Q4 targets based on current reality.", moveHi: "वर्तमान स्थिति के अनुसार शेष वर्ष के लक्ष्य समायोजित करें।", whyEn: "Introspective energy favors deep strategic recalibration.", whyHi: "आत्म-निरीक्षण की ऊर्जा गहन रणनीतिक पुनर्मूल्यांकन का समर्थन करती है।" },
+    { badge: "Peak Velocity", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Career Breakthrough & Recognition", themeHi: "करियर ब्रेकथ्रू एवं प्रतिष्ठा", oppEn: "Present major outcomes to senior leadership.", oppHi: "वरिष्ठ नेतृत्व के सामने अपने मुख्य परिणाम प्रस्तुत करें।", avoidEn: "Modesty when sharing documented achievements.", avoidHi: "अपनी प्रमाणित उपलब्धियों को बताने में संकोच न करें।", moveEn: "Publish or present your key project results.", moveHi: "अपनी परियोजना के परिणामों को सार्वजनिक रूप से साझा करें।", whyEn: "Your sector of public honor is activated by powerful transit support.", whyHi: "सार्वजनिक सम्मान का आपका क्षेत्र शक्तिशाली ग्रहों के समर्थन से सक्रिय है।" },
+    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Skill Enhancement & Knowledge", themeHi: "कौशल वृद्धि एवं ज्ञान अर्जन", oppEn: "Enroll in specialized training or masterclass.", oppHi: "विशेषज्ञ प्रशिक्षण या कोर्स में दाखिला लें।", avoidEn: "Distracting multi-tasking across unrelated fields.", avoidHi: "असंबंधित क्षेत्रों में ध्यान भटकाने से बचें।", moveEn: "Dedicating 5 hours weekly to skill practice.", moveHi: "प्रतिसप्ताह 5 घंटे नए कौशल अभ्यास के लिए निकालें।", whyEn: "Intellectual absorption indicators are at annual peak efficiency.", whyHi: "बौद्धिक दक्षता के संकेतक अपने वार्षिक उच्चतम स्तर पर हैं।" },
+    { badge: "High Alignment", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Wealth Accumulation & Real Estate", themeHi: "धन संचय एवं संपत्ति नियोजन", oppEn: "Evaluate long-term property or equity investments.", oppHi: "दीर्घकालिक संपत्ति या निवेश के अवसरों का मूल्यांकन करें।", avoidEn: "Speculative short-term trading.", avoidHi: "सट्टा या जोखिम भरे व्यापारिक सौदों से बचें।", moveEn: "Consult a trusted financial advisor.", moveHi: "अनुभवी वित्तीय सलाहकार से परामर्श लें।", whyEn: "Asset formation sector receives protective, expanding aspects.", whyHi: "संपत्ति निर्माण क्षेत्र सुरक्षात्मक और विस्तारवादी प्रभाव प्राप्त कर रहा है।" },
+    { badge: "Consolidation", bg: "#F8FAFC", border: "#CBD5E1", color: "#334155", themeEn: "Network Consolidation & Alliances", themeHi: "नेटवर्किंग एवं दीर्घकालिक गठबंधन", oppEn: "Solidify partnerships for the upcoming calendar year.", oppHi: "आगामी वर्ष के लिए साझेदारियों को अंतिम रूप दें।", avoidEn: "Neglecting old loyal professional contacts.", avoidHi: "पुराने भरोसेमंद पेशेवर संपर्कों की उपेक्षा न करें।", moveEn: "Reach out to top 5 valued industry peers.", moveHi: "उद्योग जगत के अपने 5 प्रमुख साथियों से संपर्क करें।", whyEn: "Social alignment house supports long-term relational value.", whyHi: "सामाजिक क्षेत्र दीर्घकालिक रणनीतिक संबंधों का समर्थन करता है।" },
+    { badge: "Renewal", bg: "#FFFDF5", border: "#FDE68A", color: "#78350F", themeEn: "Annual Harvest & Family Joy", themeHi: "वार्षिक उत्सव एवं पारिवारिक प्रसन्नता", oppEn: "Celebrate achievements and share rewards with loved ones.", oppHi: "उपलब्धियों का जश्न मनाएं और प्रियजनों के साथ खुशियां बांटें।", avoidEn: "Carrying work anxieties into holiday time.", avoidHi: "छुट्टियों में काम की चिंताओं को साथ न ले जाएं।", moveEn: "Plan an uninterrupted family vacation.", moveHi: "बिना किसी व्यवधान के पारिवारिक यात्रा की योजना बनाएं।", whyEn: "Closing cycle aligns with restorative domestic happiness and peace.", whyHi: "वार्षिक समापन चक्र पारिवारिक सुख और शांति के साथ संरेखित है।" }
   ];
 
   const monthlyCalendar = monthNamesEn.map((mEn, idx) => {
-    const mHi = monthNamesHi[idx];
-    const itemSeed = seed + idx * 7;
-    const levelObj = energyLevels[itemSeed % energyLevels.length];
-    const themeObj = monthThemesCatalog[idx];
-
+    const cfg = monthConfigs[idx];
     return {
-      monthName: isHindi ? `${mHi} ${currentYear}` : `${mEn} ${currentYear}`,
-      energyLevel: levelObj.level,
-      color: levelObj.color,
-      bg: levelObj.bg,
-      border: levelObj.border,
-      badgeText: isHindi ? levelObj.labelHi : levelObj.labelEn,
-      primaryTheme: isHindi ? themeObj.themeHi : themeObj.themeEn,
-      bestActions: isHindi ? themeObj.bestHi : themeObj.bestEn,
-      avoid: isHindi ? themeObj.avoidHi : themeObj.avoidEn,
-      explanation: isHindi
-        ? `आपकी वार्षिक समयरेखा के अनुसार ${mHi} का महीना ${levelObj.labelHi} का संकेत देता है। महत्वपूर्ण पहलों को इसी अनुसार प्रबंधित करें।`
-        : `Based on your personalized annual timing, ${mEn} operates with ${levelObj.labelEn.toLowerCase()}. Align key decisions with this natural cadence.`
+      monthName: isHindi ? `${monthNamesHi[idx]} ${currentYear}` : `${mEn} ${currentYear}`,
+      badgeText: cfg.badge,
+      bg: cfg.bg,
+      border: cfg.border,
+      color: cfg.color,
+      primaryTheme: isHindi ? cfg.themeHi : cfg.themeEn,
+      bestActions: isHindi ? cfg.oppHi : cfg.oppEn,
+      avoid: isHindi ? cfg.avoidHi : cfg.avoidEn,
+      oneSmartMove: isHindi ? cfg.moveHi : cfg.moveEn,
+      explanation: isHindi ? cfg.whyHi : cfg.whyEn
     };
   });
 
-  // Opportunity Windows (Page 6)
-  const opportunityWindows = [
+  // 7. Opportunity Windows (Mapped to deterministic timing cycles and seasonal execution phases)
+  const oppPool = [
     {
-      title: isHindi ? "करियर एवं पदोन्नति खिड़की" : "Career Elevation & Leadership Window",
-      period: isHindi ? "अप्रैल - जून" : "April - June",
-      whySupportive: isHindi ? "आपकी कार्यप्रणाली में नेतृत्व ऊर्जा और प्रशासनिक पहचान चरम पर होगी।" : "Peak alignment for executive decision confidence, administrative visibility, and role expansion.",
-      howToMaximize: isHindi ? "उच्च-प्रभाव वाले प्रोजेक्ट्स का नेतृत्व लें और अपने प्रदर्शन को प्रस्तुत करें।" : "Take direct ownership of key deliverables, present value proposals, and seek expanded scope.",
-      carefulAbout: isHindi ? "अत्यधिक काम के बोझ से बर्नआउट से बचें; कार्यभार का सही बंटवारा करें।" : "Avoid taking on unmanageable task volume without delegating routine operational steps."
+      title: isHindi ? "1. प्राथमिक रणनीतिक एवं विश्लेषणात्मक निष्पादन खिड़की" : "1. Primary Strategic & Analytical Execution Window",
+      period: isHindi ? `1 जनवरी – 27 नवंबर, ${currentYear} (बृहस्पति-बुध सक्रिय चरण)` : `January 1 – November 27, ${currentYear} (Jupiter–Mercury Active Phase)`,
+      whySupportive: isHindi ? "आपकी ज्योतिषीय समयरेखा में बुध अंतर्दशा की सक्रियता बौद्धिक स्पष्टता, रणनीतिक संचार और व्यावसायिक संवाद को सुगम बनाती है।" : "Active Jupiter Mahadasha and Mercury Antardasha support clear intellectual judgment, effective negotiation, and high-impact project execution.",
+      howToMaximize: isHindi ? "वार्षिक डिलिवरेबल्स को गति दें, मुख्य समझौतों का दस्तावेजीकरण करें और अपनी प्राथमिक पहलों को ठोस आकार दें।" : "Advance primary deliverables, formalize key agreements, and structure disciplined operating workflows while this phase is active.",
+      carefulAbout: isHindi ? "सहकर्मियों से संवाद में अत्यधिक आलोचनात्मक होने से बचें; अपनी बातों को स्पष्टता और तथ्यों के साथ रखें।" : "Avoid spreading attention across too many fragmented tasks; protect focused deep-work blocks."
     },
     {
-      title: isHindi ? "वित्तीय लाभ एवं निवेश खिड़की" : "Financial Growth & Wealth Expansion Phase",
-      period: isHindi ? "जुलाई - सितंबर" : "July - September",
-      whySupportive: isHindi ? "आय प्रवाह, संपत्ति निर्माण और रणनीतिक निवेश के लिए अनुकूल ग्रह स्थिति।" : "Favorable timing for capital inflow, wealth accumulation, and optimizing investment returns.",
-      howToMaximize: isHindi ? "बचत का पुनर्निवेश करें और आय के अतिरिक्त स्रोतों को सक्रिय करें।" : "Reinvest surplus liquidity into stable growth assets and streamline revenue collection.",
-      carefulAbout: isHindi ? "अनपेक्षित सट्टेबाजी या बिना जांच-परख के बड़े लोन देने से बचें।" : "Avoid speculative unvetted instruments or lending significant capital without legal contracts."
+      title: isHindi ? "2. प्रथम छमाही संरचनात्मक तैयारी एवं आधारशिला" : "2. Foundation Setup & Operational Acceleration",
+      period: isHindi ? `प्रथम छमाही (जनवरी – जून ${currentYear})` : `First Half (January – June ${currentYear})`,
+      whySupportive: isHindi ? "वर्ष का प्रथम भाग संरचनात्मक अनुशासन और परिचालन गतिशीलता का सामंजस्यपूर्ण संयोग प्रस्तुत करता है।" : "The opening half provides strong operational stability for setting annual milestones, securing stakeholder alignment, and launching core initiatives.",
+      howToMaximize: isHindi ? "शुरुआती महीनों में 3 मुख्य गैर-परक्राम्य लक्ष्य स्थापित करें और प्रशासनिक कार्यों का समुचित प्रतिनिधिमंडल सुनिश्चित करें।" : "Lock in top 3 yearly strategic priorities early, establish operational standards, and delegate routine logistics.",
+      carefulAbout: isHindi ? "बिना पूर्ण शोध के अचानक करियर या वित्तीय दिशा बदलने से बचें।" : "Avoid over-committing resources before project scope and team bandwidth are fully confirmed."
     },
     {
-      title: isHindi ? "संबंध एवं पारिवारिक सामंजस्य खिड़की" : "Relationship & Family Harmony Window",
-      period: isHindi ? "अक्टूबर - दिसंबर" : "October - December",
-      whySupportive: isHindi ? "भावनात्मक जुड़ाव, पारिवारिक सुख और आपसी विश्वास बढ़ाने के लिए उत्कृष्ट।" : "Strong alignment for emotional warmth, deepening partner trust, and domestic stability.",
-      howToMaximize: isHindi ? "परिवार के साथ गुणवत्तापूर्ण समय बिताएं और साझा योजनाओं को पूरा करें।" : "Dedicate quality uninterrupted time with family and plan shared domestic milestones.",
-      carefulAbout: isHindi ? "काम के तनाव को घर के माहौल पर हावी न होने दें।" : "Ensure professional stress is left outside home boundaries through clear evening routines."
+      title: isHindi ? "3. मध्य-वर्षीय प्रणाली अनुकूलन एवं समीक्षा खिड़की" : "3. Mid-Year Optimization & Systems Review",
+      period: isHindi ? `तृतीय तिमाही (जुलाई – सितंबर ${currentYear})` : `Q3 (July – September ${currentYear})`,
+      whySupportive: isHindi ? "मध्य वर्ष का चरण प्रगति का निष्पक्ष मूल्यांकन करने, वर्कफ़्लो को परिष्कृत करने और प्रक्रियाओं को मानकीकृत करने के लिए अनुकूल है।" : "Mid-year operational alignment favors auditing performance metrics, refining execution systems, and reinforcing financial buffers.",
+      howToMaximize: isHindi ? "आंतरिक प्रक्रियाओं का मानकीकरण करें, बजट आवंटन की समीक्षा करें और 3-6 महीने का तरलता बफर बनाए रखें।" : "Audit operational workflows against concrete data, standardize successful methods, and fortify financial reserves.",
+      carefulAbout: isHindi ? "यदि बाहरी अनुमोदन मिलने में समय लगे तो अधीर न हों; रणनीतिक धैर्य बनाए रखें।" : "Maintain composure if institutional reviews or third-party sign-offs take longer than anticipated."
     },
     {
-      title: isHindi ? "व्यक्तिगत विकास एवं सीख खिड़की" : "Personal Mastery & Skill Expansion Phase",
-      period: isHindi ? "जनवरी - मार्च" : "January - March",
-      whySupportive: isHindi ? "नये कौशल सीखने, आत्म-मंथन और मानसिक स्पष्टता का आदर्श समय।" : "High natural absorption capacity for acquiring advanced skills, strategy formulation, and mindset renewal.",
-      howToMaximize: isHindi ? "उन्नत कोर्सेज में दाखिला लें और भविष्य की रणनीति तैयार करें।" : "Enroll in executive learning, seek mentor guidance, and refine long-term life plans.",
-      carefulAbout: isHindi ? "शुरुआती चरण में अत्यधिक हिचकिचाहट या शुरुआत न करने से बचें।" : "Avoiding paralysis by analysis; begin practical application alongside theoretical learning."
+      title: isHindi ? "4. रणनीतिक चक्र संक्रमण एवं आंतरिक समेकन" : "4. Strategic Cycle Transition & Consolidation Window",
+      period: isHindi ? `27 नवंबर – 31 दिसंबर, ${currentYear} (बृहस्पति-केतु संक्रमण)` : `November 27 – December 31, ${currentYear} (Jupiter–Ketu Transition)`,
+      whySupportive: isHindi ? "वर्ष के अंत में केतु अंतर्दशा का आरंभ आंतरिक गहराई, अनुसंधान, गुणवत्ता नियंत्रण और आत्म-समीक्षा को प्राथमिकता देता है।" : "The incoming Ketu Antardasha naturally shifts energetic focus toward strategic depth, quality control, backend optimization, and milestone consolidation.",
+      howToMaximize: isHindi ? "27 नवंबर से पहले खुले समझौतों को पूर्ण करें; दिसंबर का उपयोग अनुसंधान, कौशल विकास और अगले वर्ष की योजना के लिए करें।" : "Conclude active negotiations prior to late November; utilize December for process review, skill specialization, and sustainable planning.",
+      carefulAbout: isHindi ? "संक्रमण के समय अचानक अनियोजित जोखिम लेने से बचें; स्थिरता और समेकन को प्राथमिकता दें।" : "Avoid rushing into unvetted new ventures right at the cycle pivot; prioritize structural stability."
     }
   ];
 
-  // Challenges & Preparation (Page 7)
+  // 8. Challenges & Preparation (3 Personal human situations)
   const challenges = [
     {
-      title: isHindi ? "1. कार्यभार का संतुलन एवं मानसिक थकान" : "1. Workload Pacing & Energy Management",
-      whyArises: isHindi ? "वर्ष के मध्य में अत्यधिक अवसरों के कारण एक साथ कई काम शुरू करने की प्रवृत्ति।" : "High opportunity volume during mid-year may tempt you to take on parallel responsibilities.",
-      earlyWarnings: isHindi ? "शारीरिक थकान, काम में एकाग्रता की कमी या चिड़चिड़ापन महसूस होना।" : "Feeling physically drained in the evening or experiencing brief decision paralysis.",
-      howToPrepare: isHindi ? "दैनिक प्राथमिकताओं की लिखित सूची बनाएं और विश्राम का समय निर्धारित करें।" : "Establish rigid daily time-blocking for rest, exercise, and delegate secondary tasks.",
-      minimizeImpact: isHindi ? "महत्वपूर्ण कामों पर ही ध्यान केंद्रित रखें और अनावश्यक दायित्वों को 'ना' कहना सीखें।" : "Practice saying no to low-leverage requests and enforce a strict 8-hour sleep protocol."
+      title: isHindi ? "1. कार्यक्षेत्र की महत्वाकांक्षा बनाम पारिवारिक समय" : "1. Ambition Acceleration vs. Personal Presence",
+      whyArises: isHindi ? "तीव्र पेशेवर प्रगति के दौरान घर पर पर्याप्त समय न दे पाने से उत्पन्न सूक्ष्म भावनात्मक दूरी।" : "High professional demands temporarily compressing domestic presence and emotional availability.",
+      earlyWarnings: isHindi ? "थकान के कारण चिड़चिड़ापन और परिजनों द्वारा समय न देने की शिकायत।" : "Feeling chronically rushed, irritable during evening family meals, or missing domestic milestones.",
+      howToPrepare: isHindi ? "सप्ताह में कम से कम 2 शामें बिना लैपटॉप/मोबाइल के केवल परिवार के लिए सुरक्षित रखें।" : "Block 2 strict non-negotiable family evenings weekly in your calendar early in the quarter.",
+      minimizeImpact: isHindi ? "पारिवारिक मामलों में गुणवत्तापूर्ण समय बिताएं और अपनी व्यस्तता के बारे में स्पष्ट संवाद रखें।" : "Communicate schedule realities clearly to loved ones in advance rather than making last-minute cancellations."
     },
     {
-      title: isHindi ? "2. हितधारक संचार में अस्पष्टता" : "2. Stakeholder Communication Clarity",
-      whyArises: isHindi ? "तृतीय तिमाही में बातचीत के दौरान मान्यताओं पर भरोसा करने की संभावना।" : "Relying on informal assumptions during fast-paced negotiation cycles.",
-      earlyWarnings: isHindi ? "समीक्षा के दौरान दूसरों द्वारा वादों को गलत समझना या अपेक्षाओं में अंतर।" : "Minor friction over project deadlines or misinterpretation of verbal commitments.",
-      howToPrepare: isHindi ? "सभी महत्वपूर्ण समझौतों को लिखित रूप में दर्ज करें और ईमेल से पुष्टि करें।" : "Document all verbal meeting outcomes in clear, written summaries immediately after discussions.",
-      minimizeImpact: isHindi ? "अस्पष्टता होने पर तुरंत फोन या बैठक के जरिए खुलकर चर्चा करें।" : "Address misunderstandings proactively without letting unspoken expectations accumulate."
+      title: isHindi ? "2. अत्यधिक कार्यभार एवं प्रतिनिधिमंडल की कमी" : "2. Operational Overload & Delegation Hesitation",
+      whyArises: isHindi ? "सभी कार्यों को स्वयं पूर्ण करने की प्रवृत्ति (Perfectionism) के कारण कार्यभार का अत्यधिक बढ़ना।" : "A subtle belief that 'no one else can execute this to my standards', leading to bottlenecking.",
+      earlyWarnings: isHindi ? "दैनिक कार्यों में देरी, निर्णय लेने में थकावट और नींद में रुकावट।" : "Feeling overloaded by routine admin approvals, decision fatigue, and delayed response times.",
+      howToPrepare: isHindi ? "दैनिक कार्यों की सूची बनाएं और कम-जोखिम वाले 30% कार्य अपनी टीम को सौंपना शुरू करें।" : "Standardize operational workflows and train junior team members to handle routine approvals.",
+      minimizeImpact: isHindi ? "माइक्रो-मैनेजमेंट छोड़कर केवल अंतिम परिणामों और गुणवत्ता मानकों की समीक्षा करें।" : "Focus exclusively on reviewing final metrics rather than overseeing every step of execution."
     },
     {
-      title: isHindi ? "3. वित्तीय प्रवाह की अनिश्चितता का प्रबंधन" : "3. Capital Buffer & Expenditure Control",
-      whyArises: isHindi ? "आय वृद्धि के साथ-साथ जीवनशैली में अचानक खर्चे बढ़ने का जोखिम।" : "Increased income inflow might naturally encourage sudden lifestyle expenditure upgrades.",
-      earlyWarnings: isHindi ? "मासिक बजट से अधिक खर्चे होना या आरक्षित फंड में कमी आना।" : "Noticing discretionary spending creeping past planned monthly budgeting limits.",
-      howToPrepare: isHindi ? "कम से कम 3-6 महीने का आपातकालीन रिजर्व फंड अलग रखें।" : "Lock a 6-month liquidity reserve in stable assets before committing to new capital purchases.",
-      minimizeImpact: isHindi ? "बड़े वित्तीय फैसलों को 48 घंटे के लिए टालें और फिर मूल्यांकन करें।" : "Implement a 48-hour pause rule prior to making major non-essential capital purchases."
+      title: isHindi ? "3. मध्य-वर्ष में बाहरी स्वीकृतियों में देरी" : "3. Managing Patience During Mid-Year Evaluation Lags",
+      whyArises: isHindi ? "तृतीय तिमाही के दौरान बाहरी हितधारकों या प्रशासनिक प्रक्रियाओं में धीमी निर्णय प्रक्रिया।" : "Temporary regulatory or institutional bureaucracy slowing down expected project sign-offs.",
+      earlyWarnings: isHindi ? "स्वीकृति में देरी होने पर अधीरता और बार-बार अनुचित दबाव बनाने का प्रयास।" : "Increasing anxiety when email replies take 5 days instead of 24 hours.",
+      howToPrepare: isHindi ? "महत्वपूर्ण स्वीकृतियों के लिए 2-3 सप्ताह का अतिरिक्त समय मानकर अपनी योजना बनाएं।" : "Build 14-day contingency buffers into project launch schedules during Q3.",
+      minimizeImpact: isHindi ? "देरी के दौरान समय का उपयोग आंतरिक प्रणाली को मजबूत करने और दस्तावेज सुधारने में करें।" : "Redirect energy toward refining internal systems and documentation while waiting for sign-offs."
     }
   ];
 
-  // Surprisingly Accurate Insights (Page 8)
+  // 9. Surprisingly Accurate Insights (Behavioral quirks & drivers)
   const insights = [
     {
       category: isHindi ? "निर्णय लेने की शैली" : "Decision-Making Style",
-      observation: isHindi
-        ? "आप आमतौर पर गहन विचार-विमर्श के बाद ही निर्णय लेते हैं, लेकिन एक बार फैसला लेने के बाद आप उस पर पूरी दृढ़ता से टिके रहते हैं।"
-        : "You naturally balance thorough analytical evaluation with sudden, resolute execution once your mind is fully convinced."
+      observation: isHindi ? "आप निर्णय लेते समय गहन विश्लेषण करते हैं, लेकिन एक बार निर्णय लेने के बाद पूर्ण प्रतिबद्धता के साथ तेजी से आगे बढ़ते हैं।" : "You thoroughly analyze options in quiet, but once committed, you execute with swift, unwavering momentum."
     },
     {
-      category: isHindi ? "तनाव प्रतिक्रिया" : "Stress Response Pattern",
-      observation: isHindi
-        ? "अत्यधिक दबाव के समय आप बाहर से शांत दिखते हैं, लेकिन अंदर ही अंदर समस्याओं के समाधान की लगातार योजनाएं बनाते रहते हैं।"
-        : "Under intense pressure, you project external calm while internally processing step-by-step resolution pathways."
+      category: isHindi ? "तनाव में प्रतिक्रिया" : "Stress Response Pattern",
+      observation: isHindi ? "तनाव में आप बाहर से शांत दिखाई देते हैं, जबकि आपका मस्तिष्क समस्या के समाधान के लिए तेजी से रणनीतियां बना रहा होता है।" : "Under pressure, you project calm authority while your mind quietly maps out three systematic contingency routes."
     },
     {
-      category: isHindi ? "करियर एवं कार्य आदतें" : "Career & Work Habits",
-      observation: isHindi
-        ? "आप केवल दिए गए काम से संतुष्ट नहीं होते, बल्कि पूरी प्रक्रिया में सुधार और स्वामित्व लेने की स्वाभाविक इच्छा रखते हैं।"
-        : "You thrive when given full operational autonomy rather than micro-managed oversight, naturally raising standard benchmarks."
+      category: isHindi ? "कार्य एवं स्वामित्व की आदत" : "Work & Ownership Ethos",
+      observation: isHindi ? "आप स्वतंत्रतापूर्वक कार्य करना पसंद करते हैं; सूक्ष्म नियंत्रण (Micromanagement) आपकी कार्यक्षमता को प्रभावित करता है।" : "You thrive under high autonomy and clear goals; micromanagement stifles your natural operational speed."
     },
     {
-      category: isHindi ? "धन एवं बचत मनोविज्ञान" : "Money Mindset",
-      observation: isHindi
-        ? "धन आपके लिए केवल उपभोग की वस्तु नहीं है, बल्कि यह आपको स्वतंत्रता, सुरक्षा और दीर्घकालिक विकल्प प्रदान करता है।"
-        : "For you, financial resources represent freedom, safety, and long-term leverage rather than mere material consumption."
+      category: isHindi ? "धन एवं संपत्ति मनोविज्ञान" : "Money & Wealth Psychology",
+      observation: isHindi ? "आपके लिए धन केवल प्रदर्शन का साधन नहीं, बल्कि स्वतंत्रता, सुरक्षा और रणनीतिक अवसर प्राप्त करने की ताकत है।" : "You view financial reserves as leverage for autonomy and strategic flexibility, rather than mere luxury."
     },
     {
-      category: isHindi ? "संबंध एवं संवेदनशीलता" : "Relationship Dynamics",
-      observation: isHindi
-        ? "आप शब्दों से अधिक कार्यों के माध्यम से अपनी निष्ठा व्यक्त करते हैं और अपने करीबियों के लिए एक मजबूत स्तंभ की तरह खड़े रहते हैं।"
-        : "You express loyalty through dependable practical actions rather than flowery words, serving as a reliable pillar for loved ones."
+      category: isHindi ? "संबंधों में निष्ठा" : "Relationship Loyalty Style",
+      observation: isHindi ? "आप खोखली प्रशंसा के बजाय ठोस व्यावहारिक सहयोग और कठिन समय में साथ निभाकर अपना प्रेम व्यक्त करते हैं।" : "You express commitment through dependable real-world actions, loyalty, and problem-solving rather than empty praise."
     },
     {
-      category: isHindi ? "अंधेरा कोना (Blind Spot)" : "Key Blind Spot",
-      observation: isHindi
-        ? "कभी-कभी आप दूसरों से भी वही उच्च मानक और गति की अपेक्षा करते हैं जो आप खुद रखते हैं, जिससे निराशा हो सकती है।"
-        : "At times, you implicitly expect others to match your exact standards and speed, which can occasionally lead to unspoken frustration."
-    },
-    {
-      category: isHindi ? "प्राकृतिक नेतृत्व गुण" : "Natural Strength",
-      observation: isHindi
-        ? "संकट की घड़ी में तर्कसंगत सोच बनाए रखना और दूसरों को स्पष्ट दिशा दिखाना आपकी सबसे बड़ी स्वाभाविक ताकत है।"
-        : "Your ultimate superpower is maintaining logical objectivity during crises and instilling clarity in anxious team members."
+      category: isHindi ? "मुख्य सूक्ष्म अंधी जगह (Blind Spot)" : "Core Operational Blind Spot",
+      observation: isHindi ? "आप कभी-कभी अनजाने में दूसरों से भी अपनी जैसी तीव्र गति और उच्च मानकों की अपेक्षा करते हैं, जिससे निराशा हो सकती है।" : "You occasionally assume peers operate with your same speed, becoming silently impatient when they require more guidance."
     }
   ];
 
-  // Success Blueprint (Page 9)
+  // 10. NEW PAGE: Annual Turning Points (Derived strictly from AstrologyFactSheet Vimshottari Timeline & Strategic Phases)
+  const yearStartMs = Date.UTC(currentYear, 0, 1, 0, 0, 0);
+  const yearEndMs = Date.UTC(currentYear, 11, 31, 23, 59, 59, 999);
+
+  interface ActiveDashaSegment {
+    mdLord: string;
+    adLord: string;
+    startFormatted: string;
+    endFormatted: string;
+    startMs: number;
+    endMs: number;
+    displayEn: string;
+    displayHi: string;
+    endsInThisYear: boolean;
+  }
+
+  const dashaSegments: ActiveDashaSegment[] = [];
+
+  if (factSheet?.mahadashas) {
+    for (const md of factSheet.mahadashas) {
+      for (const ad of md.antardashas) {
+        if (ad.endTimestampMs >= yearStartMs && ad.startTimestampMs <= yearEndMs) {
+          const clampedStartMs = Math.max(yearStartMs, ad.startTimestampMs);
+          const clampedEndMs = Math.min(yearEndMs, ad.endTimestampMs);
+          const sDate = new Date(clampedStartMs);
+          const eDate = new Date(clampedEndMs);
+
+          const sMonthEn = monthNamesEn[sDate.getUTCMonth()];
+          const sMonthHi = monthNamesHi[sDate.getUTCMonth()];
+          const eMonthEn = monthNamesEn[eDate.getUTCMonth()];
+          const eMonthHi = monthNamesHi[eDate.getUTCMonth()];
+
+          const isFull = ad.startTimestampMs <= yearStartMs && ad.endTimestampMs >= yearEndMs;
+          const displayEn = isFull
+            ? `Full Year ${currentYear}`
+            : `${sMonthEn} ${sDate.getUTCDate()} – ${eMonthEn} ${eDate.getUTCDate()}, ${currentYear}`;
+          const displayHi = isFull
+            ? `संपूर्ण वर्ष ${currentYear}`
+            : `${sDate.getUTCDate()} ${sMonthHi} – ${eDate.getUTCDate()} ${eMonthHi}, ${currentYear}`;
+
+          dashaSegments.push({
+            mdLord: md.lord,
+            adLord: ad.antardashaLord,
+            startFormatted: ad.startDateFormatted,
+            endFormatted: ad.endDateFormatted,
+            startMs: ad.startTimestampMs,
+            endMs: ad.endTimestampMs,
+            displayEn,
+            displayHi,
+            endsInThisYear: ad.endTimestampMs >= yearStartMs && ad.endTimestampMs <= yearEndMs
+          });
+        }
+      }
+    }
+  }
+
+  const turningPoints: {
+    timeWindow: string;
+    title: string;
+    opportunity: string;
+    reason: string;
+    action: string;
+  }[] = [];
+
+  if (dashaSegments.length > 0) {
+    const seg1 = dashaSegments[0];
+    turningPoints.push({
+      timeWindow: isHindi ? seg1.displayHi : seg1.displayEn,
+      title: isHindi ? "1. प्राथमिक रणनीतिक विकास एवं निष्पादन चरण" : "1. Primary Strategic Growth & Execution Phase",
+      opportunity: isHindi ? "वरिष्ठ नेतृत्व के सामने भूमिका विस्तार, नई पहलों की शुरुआत और पेशेवर प्रभाव बढ़ाने की अनुकूल अवधि।" : "Ideal window for role expansion, pitching flagship initiatives, and elevating executive influence.",
+      reason: isHindi ? "आपकी ज्योतिषीय समयरेखा में सक्रिय मुख्य ग्रह प्रभाव आपके रणनीतिक क्षेत्रों को सुदृढ़ दिशा प्रदान कर रहा है।" : "Strong alignment in your astrological timeline supporting leadership initiative and high-leverage deliverables.",
+      action: isHindi ? "मुख्य परियोजना के परिणामों का दस्तावेजीकरण करें और अपनी प्राथमिक पहलों को गति दें।" : "Prepare documented project milestones and advance core deliverables while this supportive alignment is active."
+    });
+
+    if (seg1.endsInThisYear) {
+      const transDate = new Date(seg1.endMs);
+      const tMonthEn = monthNamesEn[transDate.getUTCMonth()];
+      const tMonthHi = monthNamesHi[transDate.getUTCMonth()];
+      const tDay = transDate.getUTCDate();
+
+      turningPoints.push({
+        timeWindow: isHindi ? `${tDay} ${tMonthHi}, ${currentYear} (मुख्य संक्रमण बिंदु)` : `${tMonthEn} ${tDay}, ${currentYear} (Major Phase Pivot)`,
+        title: isHindi ? "2. रणनीतिक चक्र संक्रमण एवं दिशा समायोजन" : "2. Strategic Cycle Transition & Focus Recalibration",
+        opportunity: isHindi ? "सक्रिय समझौतों को पूर्ण करने, आंतरिक प्रक्रियाओं को व्यवस्थित करने और आगामी चरण के लिए तैयार होने का समय।" : "Prime opportunity to conclude open negotiations, consolidate operational workflows, and recalibrate priorities for the next cycle.",
+        reason: isHindi ? "यह बिंदु आपकी ज्योतिषीय समयरेखा में एक उप-अवधि के समापन और अगली अवधि के आरंभ का प्रतिनिधित्व करता है।" : "Marks the deterministic transition between astrological timing cycles, shifting energetic focus from external scaling to strategic depth.",
+        action: isHindi ? "संक्रमण के आसपास मुख्य प्रशासनिक कार्यों को अंतिम रूप दें और नए लक्ष्यों की रूपरेखा बनाएं।" : "Finalize key commitments prior to this milestone and establish a clear operational framework for the incoming cycle."
+      });
+    }
+
+    if (dashaSegments.length > 1) {
+      const seg2 = dashaSegments[1];
+      turningPoints.push({
+        timeWindow: isHindi ? seg2.displayHi : seg2.displayEn,
+        title: isHindi ? "3. विशेषज्ञता संवर्धन एवं समेकन चरण" : "3. Deep Focus & Operational Mastery Phase",
+        opportunity: isHindi ? "विशेषज्ञ कौशल के निर्माण, आंतरिक प्रणालियों के मानकीकरण और दीर्घकालिक संपत्ति संरक्षण की अवधि।" : "Favorable conditions for deep skill specialization, system optimization, and long-term asset consolidation.",
+        reason: isHindi ? "नई समय-अवधि का प्रभाव आंतरिक दक्षता, अनुसंधान और रणनीतिक गहराई को प्राथमिकता देता है।" : "The incoming timing cycle channels focus toward internal mastery, structural discipline, and backend consolidation.",
+        action: isHindi ? "जल्दबाजी के नए जोखिमों के बजाय गुणवत्ता नियंत्रण, प्रक्रिया मानकीकरण और वित्तीय सुरक्षा पर ध्यान दें।" : "Focus on high-precision quality control, refining operational standards, and fortifying financial reserves."
+      });
+    }
+  }
+
+  // Add standard half-year milestone windows to complete the turning points roadmap
+  turningPoints.push({
+    timeWindow: isHindi ? `प्रथम छमाही (जनवरी – जून ${currentYear})` : `First Half (January – June ${currentYear})`,
+    title: isHindi ? `${turningPoints.length + 1}. प्रारंभिक गतिशीलता एवं परियोजना शुभारंभ` : `${turningPoints.length + 1}. Foundation Setup & Operational Acceleration`,
+    opportunity: isHindi ? "वार्षिक प्राथमिकताओं को स्थापित करने, प्रमुख सहयोगियों को जोड़ने और कोर डिलिवरेबल्स को गति देने का समय।" : "Ideal window for locking in annual commitments, building key alliances, and accelerating primary deliverables.",
+    reason: isHindi ? "वर्ष का प्रथम भाग संरचनात्मक अनुशासन और निष्पादन ऊर्जा का सामंजस्यपूर्ण संयोग प्रस्तुत करता है।" : "The opening half offers strong alignment for disciplined execution and progressive professional visibility.",
+    action: isHindi ? "प्रथम तिमाही में 3 मुख्य लक्ष्यों पर ध्यान केंद्रित करें और प्रशासनिक कार्यों का प्रतिनिधिमंडल सुनिश्चित करें।" : "Establish 3 non-negotiable yearly milestones early and delegate routine logistics to maintain focus."
+  });
+
+  turningPoints.push({
+    timeWindow: isHindi ? `द्वितीय छमाही (जुलाई – दिसंबर ${currentYear})` : `Second Half (July – December ${currentYear})`,
+    title: isHindi ? `${turningPoints.length + 1}. वार्षिक मूल्यांकन, परिसंपत्ति नियोजन एवं समेकन` : `${turningPoints.length + 1}. Annual Audit, Asset Alignment & Milestone Harvest`,
+    opportunity: isHindi ? "दीर्घकालिक संपत्ति संरचनाओं को अंतिम रूप देने, वार्षिक उपलब्धियों को सुरक्षित करने और भविष्य का रोडमैप बनाने का समय।" : "Prime timing for long-term asset planning, locking in annual achievements, and preparing the forward blueprint.",
+    reason: isHindi ? "वर्ष के उत्तरार्ध की ऊर्जा संचित प्रयासों को स्थायी उपलब्धियों और पारिवारिक स्थिरता में बदलने का समर्थन करती है।" : "Integrative closing dynamics favor harvest, milestone recognition, and domestic stability.",
+    action: isHindi ? "वार्षिक परिणामों का व्यवस्थित ऑडिट करें, पारिवारिक समय को प्राथमिकता दें और आगामी वर्ष के लिए लक्ष्य तय करें।" : "Conduct a thorough year-end review, finalize long-term asset plans, and celebrate milestones with loved ones."
+  });
+
+  // 11. Personal Success Blueprint (Action Plan referencing earlier analysis with clear WHY)
   const blueprint = [
     {
-      period: isHindi ? "अगले 30 दिन" : "Next 30 Days",
-      title: isHindi ? "तत्काल संरेखण एवं नींव" : "Immediate Strategic Setup",
-      action: isHindi ? "अपनी वार्षिक प्राथमिकताओं की सूची बनाएं और वित्तीय बजट को अंतिम रूप दें।" : "Audit current commitments, write down 3 core annual goals, and set a strict financial budget.",
-      why: isHindi ? "क्योंकि आपकी वार्षिक कुंडली के प्रथम तिमाही आंकड़े दिखाते हैं कि शुरुआती स्पष्टता से ही पूरे वर्ष की गति निर्धारित होगी।" : "Because chart indicators highlight Q1 as the foundational setup window; early clarity directly prevents mid-year trajectory drift."
+      period: isHindi ? "अगले 30 दिन (Immediate)" : "Next 30 Days (Immediate Priority)",
+      title: isHindi ? "1. नींव की मजबूती एवं प्राथमिकता निर्धारण" : "Structural Setup & Operational Clarity",
+      action: isHindi ? "कार्यकारी प्राथमिकताओं को 3 मुख्य लक्ष्यों तक सीमित करें, बजट का पुनरीक्षण करें और दैनिक प्रतिनिधिमंडल व्यवस्था लागू करें।" : "Consolidate daily focus into 3 core deliverables, establish a project contingency buffer, and delegate routine admin.",
+      why: isHindi ? "क्योंकि प्रथम तिमाही के डैशबोर्ड आंकड़े दर्शाते हैं कि शुरुआती अनुशासन ही पूरे वर्ष की गति तय करेगा।" : "Because early Q1 findings show that operational clarity now protects physical stamina during subsequent acceleration phases."
     },
     {
-      period: isHindi ? "अगले 90 दिन" : "Next 90 Days",
-      title: isHindi ? "मुख्य पहलों का शुभारंभ" : "Core Initiative Acceleration",
-      action: isHindi ? "अपनी मुख्य पेशेवर योजना या पदोन्नति वार्ता को आगे बढ़ाएं।" : "Initiate key role expansion discussions, present proposals, and upgrade high-leverage skills.",
-      why: isHindi ? "क्योंकि अप्रैल-जून की अवधि आपके लिए उच्चतम सफलता का अवसर प्रदान करती है, जहां आपके प्रयासों को पहचान मिलेगी।" : "Because your Q2 momentum operates at peak efficiency, making this the most supportive window for visibility and advancement."
+      period: isHindi ? "अगले 90 दिन (Quarter 2)" : "Next 90 Days (Execution Phase)",
+      title: isHindi ? "2. विस्तार निष्पादन एवं नेटवर्क सक्रियता" : "High-Impact Launch & Visibility Peak",
+      action: isHindi ? "द्वितीय तिमाही के दौरान वरिष्ठ अधिकारियों के साथ बैठक करें और प्रमुख व्यावसायिक पहल शुरू करें।" : "Schedule high-stakes discussions during the Q2 execution phase and execute core project launches.",
+      why: isHindi ? "क्योंकि इस अवधि में आपका नेतृत्व स्कोर और कैलेंडर ऊर्जा करियर विस्तार के लिए अनुकूल परिस्थितियां बनाती है।" : "Because your peak execution indicators converge here, providing favorable conditions for leadership receptivity and project momentum."
     },
     {
-      period: isHindi ? "अगले 6 महीने" : "Next 6 Months",
-      title: isHindi ? "वित्तीय एवं प्रणाली अनुकूलन" : "Financial Consolidation & Systems Optimization",
-      action: isHindi ? "अर्जित लाभ को सुरक्षित संपत्तियों में निवेश करें और संबंधों में समय बिताएं।" : "Reinvest accumulated returns into stable growth assets and establish clear home-work boundaries.",
-      why: isHindi ? "क्योंकि मध्य वर्ष के बाद आपका धन भाव अधिक सक्रिय रहता है, जो संपत्ति संचय और पारिवारिक स्थिरता का समर्थन करता है।" : "Because your financial sector alignment peaks mid-year, providing optimal conditions for locking in long-term wealth assets."
+      period: isHindi ? "अगले 6 महीने (Mid-Year)" : "Next 6 Months (Optimization)",
+      title: isHindi ? "3. मध्य-वर्षीय समीक्षा एवं तरलता सुरक्षा" : "Mid-Year Audit & Financial Consolidation",
+      action: isHindi ? "मध्य-वर्षीय समीक्षा अवधि में नए बड़े वित्तीय जोखिमों से बचें; 3-6 महीने का लिक्विडिटी रिजर्व मजबूत करें और प्रणालियों को निखारें।" : "Audit operational costs during the mid-year evaluation phase, enforce a 3-to-6 month liquidity buffer, and refine quality controls.",
+      why: isHindi ? "क्योंकि Q3 समीक्षा चक्र में बाहरी स्वीकृतियों में देरी की संभावना के दौरान वित्तीय सुरक्षा मानसिक शांति प्रदान करती है।" : "Because Q3 evaluation lags benefit from financial stability to maintain steady composure while third-party approvals process."
     },
     {
-      period: isHindi ? "अगले 12 महीने" : "Next 12 Months",
-      title: isHindi ? "वार्षिक उपलब्धि एवं नव-समीक्षा" : "Annual Milestone Harvest & Future Roadmap",
-      action: isHindi ? "अपनी उपलब्धियों का मूल्यांकन करें, नए वर्ष के लक्ष्यों को तैयार करें और सफलता का आनंद लें।" : "Conduct a complete annual audit of achievements, strengthen institutional alliances, and celebrate with family.",
-      why: isHindi ? "क्योंकि 12 महीने के अंत तक आपकी ऊर्जा वर्ष के सभी प्रयासों को स्थायी सफलता में समेकित करने का समर्थन करती है।" : "Because completing this full 12-month cycle with disciplined execution solidifies a permanently elevated platform for your future."
+      period: isHindi ? "अगले 12 महीने (Year-End)" : "Next 12 Months (Harvest)",
+      title: isHindi ? "4. सफलता का समेकन एवं पारिवारिक उत्सव" : "Annual Milestone Harvest & Future Blueprint",
+      action: isHindi ? "वर्ष के अंतिम भाग में संपत्ति नियोजन पूर्ण करें, वार्षिक उपलब्धियों का जश्न मनाएं और परिजनों के साथ गुणवत्तापूर्ण समय बिताएं।" : "Finalize long-term asset structures toward year-end, conduct a full personal review, and celebrate with family.",
+      why: isHindi ? "क्योंकि 12 महीने के अनुशासित निष्पादन के बाद आपकी ऊर्जा वर्ष के सभी प्रयासों को स्थायी संपत्ति और सुख में बदलने का समर्थन करती है।" : "Because completing this full 12-month cycle with disciplined execution establishes a solid platform for future progress."
     }
   ];
+
+  // Check if AI output is provided
+  const parsed = data.reportText ? parseYearlyReportAIContent(data.reportText) : null;
+
+  if (parsed && typeof parsed === 'object') {
+    const resSignName = parsed.signName || signName;
+
+    let resMomentum = momentum;
+    if (typeof parsed.momentum === 'string') {
+      resMomentum = {
+        type: parsed.momentum,
+        titleEn: parsed.momentum,
+        titleHi: parsed.momentum,
+        descEn: parsed.biggestOpportunity || momentum.descEn,
+        descHi: parsed.biggestOpportunity || momentum.descHi
+      };
+    } else if (parsed.momentum && typeof parsed.momentum === 'object') {
+      resMomentum = {
+        type: parsed.momentum.type || momentum.type,
+        titleEn: parsed.momentum.titleEn || parsed.momentum.title || momentum.titleEn,
+        titleHi: parsed.momentum.titleHi || parsed.momentum.title || momentum.titleHi,
+        descEn: parsed.momentum.descEn || parsed.momentum.desc || momentum.descEn,
+        descHi: parsed.momentum.descHi || parsed.momentum.desc || momentum.descHi
+      };
+    }
+
+    let resSelectedDimensions = formattedDimensions;
+    if (Array.isArray(parsed.selectedDimensions) && parsed.selectedDimensions.length > 0) {
+      resSelectedDimensions = parsed.selectedDimensions.map((d: any, idx: number) => ({
+        key: d.key || `Dim${idx}`,
+        label: isHindi ? (d.labelHi || d.label || d.labelEn || formattedDimensions[idx]?.label || `Dimension ${idx+1}`) : (d.labelEn || d.label || d.labelHi || formattedDimensions[idx]?.label || `Dimension ${idx+1}`),
+        status: isHindi ? (d.statusHi || d.status || formattedDimensions[idx]?.status || 'सक्रिय संरेखण') : (d.statusEn || d.status || formattedDimensions[idx]?.status || 'Active Alignment'),
+        interpretation: isHindi ? (d.interpretationHi || d.interpretation || d.interpretationEn || '') : (d.interpretationEn || d.interpretation || d.interpretationHi || '')
+      }));
+    }
+
+    let resDeepDiveAreas = deepDiveAreas;
+    if (Array.isArray(parsed.deepDiveAreas) && parsed.deepDiveAreas.length > 0) {
+      resDeepDiveAreas = parsed.deepDiveAreas.map((area: any, idx: number) => ({
+        areaKey: area.areaKey || deepDiveAreas[idx]?.areaKey || `Area${idx}`,
+        title: area.title || deepDiveAreas[idx]?.title || `Area ${idx+1}`,
+        status: isHindi ? (area.statusHi || area.status || deepDiveAreas[idx]?.status || 'रणनीतिक प्राथमिकता') : (area.statusEn || area.status || deepDiveAreas[idx]?.status || 'Strategic Priority'),
+        fields: Array.isArray(area.fields) && area.fields.length > 0
+          ? area.fields.map((f: any) => ({
+              label: f.label || 'Note:',
+              value: f.value || ''
+            }))
+          : (deepDiveAreas[idx]?.fields || [])
+      }));
+    }
+
+    let resQuarters = quarters;
+    if (Array.isArray(parsed.quarters) && parsed.quarters.length >= 4) {
+      resQuarters = parsed.quarters.map((q: any, idx: number) => ({
+        quarter: q.quarter || quarters[idx]?.quarter || `Q${idx+1}`,
+        titleEn: q.titleEn || q.title || quarters[idx]?.titleEn || `Q${idx+1}: Strategic Setup`,
+        titleHi: q.titleHi || q.title || quarters[idx]?.titleHi || `Q${idx+1}: रणनीतिक तैयारी`,
+        primaryTheme: q.primaryTheme || quarters[idx]?.primaryTheme || '',
+        majorOpportunity: q.majorOpportunity || quarters[idx]?.majorOpportunity || '',
+        potentialChallenge: q.potentialChallenge || quarters[idx]?.potentialChallenge || '',
+        bestDecisions: q.bestDecisions || quarters[idx]?.bestDecisions || '',
+        thingsToAvoid: q.thingsToAvoid || quarters[idx]?.thingsToAvoid || ''
+      }));
+    }
+
+    let resMonthlyCalendar = monthlyCalendar;
+    if (Array.isArray(parsed.monthlyCalendar) && parsed.monthlyCalendar.length >= 12) {
+      resMonthlyCalendar = parsed.monthlyCalendar.map((m: any, idx: number) => {
+        const defaultCfg = monthConfigs[idx % monthConfigs.length];
+        return {
+          monthName: m.monthName || (isHindi ? `${monthNamesHi[idx]} ${currentYear}` : `${monthNamesEn[idx]} ${currentYear}`),
+          badgeText: m.badgeText || defaultCfg.badge,
+          bg: m.bg || defaultCfg.bg,
+          border: m.border || defaultCfg.border,
+          color: m.color || defaultCfg.color,
+          primaryTheme: m.primaryTheme || (isHindi ? defaultCfg.themeHi : defaultCfg.themeEn),
+          bestActions: m.bestActions || (isHindi ? defaultCfg.oppHi : defaultCfg.oppEn),
+          avoid: m.avoid || (isHindi ? defaultCfg.avoidHi : defaultCfg.avoidEn),
+          oneSmartMove: m.oneSmartMove || (isHindi ? defaultCfg.moveHi : defaultCfg.moveEn),
+          explanation: m.explanation || (isHindi ? defaultCfg.whyHi : defaultCfg.whyEn)
+        };
+      });
+    }
+
+    let resOppWindows = oppPool;
+    if (Array.isArray(parsed.opportunityWindows) && parsed.opportunityWindows.length > 0) {
+      resOppWindows = parsed.opportunityWindows.map((w: any, idx: number) => ({
+        title: w.title || `Opportunity Window ${idx+1}`,
+        period: w.period || 'Specific Timeframe',
+        whySupportive: w.whySupportive || '',
+        howToMaximize: w.howToMaximize || '',
+        carefulAbout: w.carefulAbout || ''
+      }));
+    }
+
+    let resChallenges = challenges;
+    if (Array.isArray(parsed.challenges) && parsed.challenges.length > 0) {
+      resChallenges = parsed.challenges.map((c: any, idx: number) => ({
+        title: c.title || `Key Challenge ${idx+1}`,
+        whyArises: c.whyArises || '',
+        earlyWarnings: c.earlyWarnings || '',
+        howToPrepare: c.howToPrepare || '',
+        minimizeImpact: c.minimizeImpact || ''
+      }));
+    }
+
+    let resInsights = insights;
+    if (Array.isArray(parsed.insights) && parsed.insights.length > 0) {
+      resInsights = parsed.insights.map((ins: any) => ({
+        category: ins.category || 'Personal Insight',
+        observation: ins.observation || ''
+      }));
+    }
+
+    let resTurningPoints = turningPoints;
+    if (Array.isArray(parsed.turningPoints) && parsed.turningPoints.length > 0) {
+      resTurningPoints = parsed.turningPoints.map((tp: any, idx: number) => ({
+        timeWindow: tp.timeWindow || 'Key Window',
+        title: tp.title || `Turning Point ${idx+1}`,
+        opportunity: tp.opportunity || '',
+        reason: tp.reason || '',
+        action: tp.action || ''
+      }));
+    }
+
+    let resBlueprint = blueprint;
+    if (Array.isArray(parsed.blueprint) && parsed.blueprint.length > 0) {
+      resBlueprint = parsed.blueprint.map((bp: any, idx: number) => ({
+        period: bp.period || `Stage ${idx+1}`,
+        title: bp.title || `Objective ${idx+1}`,
+        action: bp.action || '',
+        why: bp.why || ''
+      }));
+    }
+
+    return {
+      seekerName,
+      dob,
+      tob,
+      pob,
+      isHindi,
+      currentYear,
+      signName: resSignName,
+      momentum: resMomentum,
+      biggestOpportunity: parsed.biggestOpportunity || (isHindi ? "पेशेवर जिम्मेदारी बढ़ाना और रणनीतिक साझेदारी स्थापित करना।" : "Expanding executive responsibility and forming high-value institutional partnerships."),
+      biggestChallenge: parsed.biggestChallenge || (isHindi ? "मध्य वर्ष के दौरान कार्यभार के तनाव से मानसिक शांति बनाए रखना।" : "Preventing decision fatigue during intense mid-year operational scaling."),
+      biggestLesson: parsed.biggestLesson || (isHindi ? "सच्ची प्रगति तब तेज होती है जब अनुशासित धैर्य निर्णायक निष्पादन के साथ मिलता है।" : "True progress accelerates when structured patience matches decisive execution."),
+      selectedDimensions: resSelectedDimensions,
+      deepDiveAreas: resDeepDiveAreas,
+      quarters: resQuarters,
+      monthlyCalendar: resMonthlyCalendar,
+      opportunityWindows: resOppWindows,
+      challenges: resChallenges,
+      insights: resInsights,
+      turningPoints: resTurningPoints,
+      blueprint: resBlueprint
+    };
+  }
 
   return {
     seekerName,
@@ -514,20 +814,33 @@ function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) {
     isHindi,
     currentYear,
     signName,
-    overallYearScore,
     momentum,
     biggestOpportunity,
     biggestChallenge,
     biggestLesson,
-    selectedDimensions,
+    selectedDimensions: formattedDimensions,
     deepDiveAreas,
     quarters,
     monthlyCalendar,
-    opportunityWindows,
+    opportunityWindows: oppPool,
     challenges,
     insights,
+    turningPoints,
     blueprint
   };
+}
+
+function renderSectionHeader(title: string, subtitle?: string): string {
+  return `
+    <div style="margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1.5px solid #FDE68A; display: flex; justify-content: space-between; align-items: flex-end;" class="avoid-break">
+      <div>
+        <h2 style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin: 0; line-height: 1.25;">
+          ${title}
+        </h2>
+        ${subtitle ? `<div style="font-size: 11px; color: #64748B; font-weight: 500; margin-top: 1px;">${subtitle}</div>` : ''}
+      </div>
+    </div>
+  `;
 }
 
 export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastReportInputData): string {
@@ -545,8 +858,11 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const css = generateDesignSystemCss();
 
+  // Total pages = 11
+  const TOTAL_PAGES = 11;
+
   // ---------------------------------------------------------
-  // Page 1: Cover Page (Identical container styling to Career Report)
+  // Page 1: Cover Page
   // ---------------------------------------------------------
   const customerDetailsHtml = `
     <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
@@ -554,11 +870,11 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
         ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Customer Details'}
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${seekerName}</div>
-        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${dob}</div>
-        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${tob}</div>
-        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${pob}</div>
-        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${orderId}</div>
+        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(seekerName)}</div>
+        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(dob)}</div>
+        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(tob)}</div>
+        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(pob)}</div>
+        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
         <div><strong>${isHindi ? 'स्थिति' : 'Status'}:</strong> Verified Annual Consultation</div>
       </div>
     </div>
@@ -576,290 +892,294 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // Page 2: Year At A Glance
   // ---------------------------------------------------------
   const page2Header = renderPageHeader(isHindi ? '1. वार्षिक पूर्वालोकन' : '1. Year At A Glance', orderId);
-  const page2Footer = renderPageFooter(reportTitle, 2, 10);
+  const page2Footer = renderPageFooter(reportTitle, 2, TOTAL_PAGES);
 
-  const yearScoreCard = renderThreePartScoreCard({
-    title: isHindi ? `समग्र वर्ष स्कोर (${currentYear})` : `Overall Year Score (${currentYear})`,
-    score: profile.overallYearScore,
-    badgeText: profile.momentum.type,
-    whyThisScore: isHindi
-      ? 'आपकी व्यक्तिगत जन्म कुंडली के ग्रह संरेखण इस वर्ष उच्च अनुकूलता और सकारात्मक ऊर्जा का संकेत देते हैं।'
-      : 'Calculated directly from your birth chart indicators, showing strong positive alignment across major life sectors.',
-    whatThisMeans: isHindi
-      ? `इस वर्ष आपकी जीवन गति "${profile.momentum.titleHi}" की श्रेणी में आती है। यह समय नई उपलब्धियों और स्थिरता का समर्थन करता है।`
-      : `Your overall year momentum is classified as "${profile.momentum.titleEn}". ${profile.momentum.descEn}`,
-    nextBestStep: isHindi
-      ? 'अपनी मुख्य विकास खिड़कियों का अधिकतम लाभ उठाने के लिए इस रिपोर्ट में दी गई प्राथमिकताओं का पालन करें।'
-      : 'Leverage this high-alignment cycle by aligning your major commitments with your peak timing windows.',
-    isHindi,
-    variant: 'amber'
-  });
+  const yearScoreCard = `
+    <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-bottom: 7px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #FEF3C7; padding-bottom: 4px; margin-bottom: 6px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon('sparkle', 16, '#78350F')} ${isHindi ? `वार्षिक रणनीतिक गति (${currentYear})` : `Annual Strategic Momentum (${currentYear})`}
+        </div>
+        <span style="font-size: 10.5px; font-weight: 800; background: #FEF3C7; color: #78350F; border: 1px solid #FDE68A; padding: 2px 8px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.5px;">
+          ${profile.momentum.type}
+        </span>
+      </div>
+      <div style="font-size: 12.5px; font-weight: 700; color: #92400E; margin-bottom: 3px;">
+        ${isHindi ? profile.momentum.titleHi : profile.momentum.titleEn}
+      </div>
+      <div style="font-size: 11.5px; color: #334155; line-height: 1.4; margin-bottom: 6px;">
+        ${isHindi ? profile.momentum.descHi : profile.momentum.descEn}
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px;">
+        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 4px 8px;">
+          <strong style="color: #065F46; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('compass', 12, '#065F46')} ${isHindi ? 'रणनीतिक फोकस:' : 'Strategic Focus:'}
+          </strong>
+          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'मुख्य पहलों का मानकीकरण एवं केंद्रित निष्पादन' : 'Standardized workflows and disciplined execution'}</span>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 4px 8px;">
+          <strong style="color: #1E40AF; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('shield', 12, '#1E40AF')} ${isHindi ? 'अनुशंसित दिशा:' : 'Recommended Protocol:'}
+          </strong>
+          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'सक्रिय समय-खिड़कियों के अनुसार महत्वपूर्ण प्रतिबद्धताएं तय करें' : 'Align core commitments with active timing windows'}</span>
+        </div>
+      </div>
+    </div>
+  `;
 
   const execSummaryHtml = `
-    <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #FEF3C7; padding-bottom: 4px;">
-        ${getReportSvgIcon('sparkle', 16, '#78350F')} ${isHindi ? 'कार्यकारी सारांश' : 'Executive Strategy Summary'}
+    <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-bottom: 7px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #FEF3C7; padding-bottom: 3px;">
+        ${getReportSvgIcon('sparkle', 15, '#78350F')} ${isHindi ? 'कार्यकारी सारांश' : 'Executive Strategy Summary'}
       </div>
-      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: #1E293B; line-height: 1.45;">
-        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 8px 10px;">
-          <strong style="color: #065F46; font-size: 13px; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('rocket', 14, '#065F46')} ${isHindi ? 'सबसे बड़ा अवसर:' : 'Biggest Opportunity:'}
+      <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #1E293B; line-height: 1.38;">
+        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 5px 8px;">
+          <strong style="color: #065F46; font-size: 11.5px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('rocket', 13, '#065F46')} ${isHindi ? 'सबसे बड़ा अवसर:' : 'Biggest Opportunity:'}
           </strong>
-          <span style="display: block; margin-top: 3px; color: #334155;">${profile.biggestOpportunity}</span>
+          <span style="display: block; margin-top: 2px; color: #334155;">${profile.biggestOpportunity}</span>
         </div>
-        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 8px 10px;">
-          <strong style="color: #92400E; font-size: 13px; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('shield', 14, '#92400E')} ${isHindi ? 'सबसे बड़ी चुनौती:' : 'Biggest Challenge:'}
+        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 5px 8px;">
+          <strong style="color: #92400E; font-size: 11.5px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('shield', 13, '#92400E')} ${isHindi ? 'सबसे बड़ी चुनौती:' : 'Biggest Challenge:'}
           </strong>
-          <span style="display: block; margin-top: 3px; color: #334155;">${profile.biggestChallenge}</span>
+          <span style="display: block; margin-top: 2px; color: #334155;">${profile.biggestChallenge}</span>
         </div>
-        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 8px 10px;">
-          <strong style="color: #1E40AF; font-size: 13px; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('target', 14, '#1E40AF')} ${isHindi ? 'सबसे बड़ा सबक:' : 'Biggest Lesson:'}
+        <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 5px 8px;">
+          <strong style="color: #1E40AF; font-size: 11.5px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('target', 13, '#1E40AF')} ${isHindi ? 'सबसे बड़ा सबक:' : 'Biggest Lesson:'}
           </strong>
-          <span style="display: block; margin-top: 3px; color: #334155;">${profile.biggestLesson}</span>
+          <span style="display: block; margin-top: 2px; color: #334155;">${profile.biggestLesson}</span>
         </div>
       </div>
     </div>
   `;
 
   const dashboardGridHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'प्रीमियम लाइफ डैशबोर्ड' : 'Life Dimensions Dashboard'}
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px; border-bottom: 1px solid #F1F5F9; padding-bottom: 3px; display: flex; align-items: center; gap: 6px;">
+        ${getReportSvgIcon('compass', 15, '#78350F')} ${isHindi ? 'प्रीमियम लाइफ डैशबोर्ड' : 'Life Dimensions Dashboard'}
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
         ${profile.selectedDimensions.map(dim => `
-          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 10px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
-              <span style="font-weight: 700; font-size: 12px; color: #0F172A;">${dim.label}</span>
-              <span style="font-weight: 800; font-size: 12px; color: #B45309; background: #FEF3C7; padding: 1px 6px; border-radius: 4px;">${dim.score}%</span>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+              <span style="font-weight: 700; font-size: 11.5px; color: #0F172A;">${dim.label}</span>
+              <span style="font-weight: 700; font-size: 10px; color: #1E40AF; background: #EFF6FF; border: 1px solid #DBEAFE; padding: 1px 5px; border-radius: 4px; white-space: nowrap;">${dim.status}</span>
             </div>
-            <!-- Progress bar -->
-            <div style="width: 100%; height: 5px; background: #E2E8F0; border-radius: 9999px; overflow: hidden; margin-bottom: 3px;">
-              <div style="width: ${dim.score}%; height: 100%; background: #B45309; border-radius: 9999px;"></div>
-            </div>
-            <div style="font-size: 11px; color: #475569; line-height: 1.3;">${dim.interpretation}</div>
+            <div style="font-size: 10.5px; color: #475569; line-height: 1.32;">${dim.interpretation}</div>
           </div>
         `).join('')}
       </div>
     </div>
   `;
 
-  const page2Content = renderCard({
-    title: isHindi ? `वार्षिक पूर्वालोकन ${currentYear}` : `Year At A Glance (${currentYear})`,
-    subtitle: isHindi ? `समग्र ऊर्जा, मुख्य अवसर एवं डैशबोर्ड` : `Annual Energy Score, Core Themes & Life Dashboard`,
-    content: `
-      ${yearScoreCard}
-      ${execSummaryHtml}
-      ${dashboardGridHtml}
-    `
-  });
+  const page2Content = `
+    ${renderSectionHeader(
+      isHindi ? `वार्षिक रणनीतिक पूर्वालोकन (${currentYear})` : `Annual Strategic Overview (${currentYear})`,
+      isHindi ? 'समग्र ऊर्जा, मुख्य अवसर एवं लाइफ डैशबोर्ड' : 'Strategic Momentum, Core Executive Themes & Life Dimensions Dashboard'
+    )}
+    ${yearScoreCard}
+    ${execSummaryHtml}
+    ${dashboardGridHtml}
+  `;
 
   // ---------------------------------------------------------
-  // Page 3: Life Area Deep Dive
+  // Page 3: Life Area Deep Dive (CUSTOM fields per area)
   // ---------------------------------------------------------
   const page3Header = renderPageHeader(isHindi ? '2. जीवन क्षेत्रों का गहन विश्लेषण' : '2. Life Area Deep Dive', orderId);
-  const page3Footer = renderPageFooter(reportTitle, 3, 10);
+  const page3Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
 
-  const deepDiveCardsHtml = profile.deepDiveAreas.map((area, idx) => `
-    <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px; margin-bottom: 6px;">
-        <h3 style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('briefcase', 16, '#78350F')} ${area.title}
+  const deepDiveCardsHtml = profile.deepDiveAreas.map((area) => `
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 3px; margin-bottom: 4px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 5px;">
+          ${getReportSvgIcon('briefcase', 14, '#78350F')} ${area.title}
         </h3>
-        <span style="font-size: 11.5px; font-weight: 800; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 9999px;">
-          Score: ${area.score}%
+        <span style="font-size: 10px; font-weight: 700; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; padding: 1px 7px; border-radius: 9999px;">
+          ${area.status}
         </span>
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; color: #1E293B; line-height: 1.4;">
-        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 6px 8px; border-radius: 6px;">
-          <strong style="color: #1E40AF; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('sparkle', 12, '#1E40AF')} ${isHindi ? 'वर्तमान ऊर्जा:' : 'Current Energy:'}
-          </strong>
-          <div style="margin-top: 2px; color: #334155;">${area.currentEnergy}</div>
-        </div>
-        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 6px 8px; border-radius: 6px;">
-          <strong style="color: #166534; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('rocket', 12, '#166534')} ${isHindi ? 'मुख्य अवसर:' : 'Main Opportunity:'}
-          </strong>
-          <div style="margin-top: 2px; color: #14532D;">${area.mainOpportunity}</div>
-        </div>
-        <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 6px;">
-          <strong style="color: #92400E; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('shield', 12, '#92400E')} ${isHindi ? 'संभावित चुनौती:' : 'Possible Challenge:'}
-          </strong>
-          <div style="margin-top: 2px; color: #78350F;">${area.possibleChallenge}</div>
-        </div>
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 6px 8px; border-radius: 6px;">
-          <strong style="color: #1D4ED8; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('target', 12, '#1D4ED8')} ${isHindi ? 'अनुशंसित ध्यान:' : 'Recommended Focus:'}
-          </strong>
-          <div style="margin-top: 2px; color: #1E3A8A;">${area.recommendedFocus}</div>
-        </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 10.5px; color: #1E293B; line-height: 1.35;">
+        ${area.fields.map(f => `
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 6px; border-radius: 5px;">
+            <strong style="color: #1E40AF; display: flex; align-items: center; gap: 3px; font-size: 10.5px;">
+              ${getReportSvgIcon('sparkle', 11, '#1E40AF')} ${f.label}
+            </strong>
+            <div style="margin-top: 1px; color: #334155;">${f.value}</div>
+          </div>
+        `).join('')}
       </div>
     </div>
   `).join('');
 
-  const page3Content = renderCard({
-    title: isHindi ? 'मुख्य जीवन क्षेत्रों का गहन विश्लेषण' : 'Priority Life Area Deep Dive',
-    subtitle: isHindi ? 'इस वर्ष के सबसे महत्वपूर्ण क्षेत्रों का विस्तृत मार्गदर्शन' : 'Detailed Strategic Breakdown of Your Highest-Impact Sectors',
-    content: deepDiveCardsHtml
-  });
+  const page3Content = `
+    ${renderSectionHeader(
+      isHindi ? 'मुख्य जीवन क्षेत्रों का गहन विश्लेषण' : 'Priority Life Area Deep Dive',
+      isHindi ? 'इस वर्ष के सबसे महत्वपूर्ण क्षेत्रों का विस्तृत रणनीतिक विश्लेषण' : 'Strategic Breakdown of Highest-Impact Life Sectors'
+    )}
+    ${deepDiveCardsHtml}
+  `;
 
   // ---------------------------------------------------------
   // Page 4: Quarter-wise Life Strategy
   // ---------------------------------------------------------
   const page4Header = renderPageHeader(isHindi ? '3. त्रैमासिक जीवन रणनीति' : '3. Quarter-wise Life Strategy', orderId);
-  const page4Footer = renderPageFooter(reportTitle, 4, 10);
+  const page4Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
 
   const quartersCardsHtml = profile.quarters.map((q) => `
-    <div style="background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #FEF3C7; padding-bottom: 4px; margin-bottom: 6px;">
-        <h3 style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('calendar', 16, '#78350F')} ${q.titleEn}
+    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #FEF3C7; padding-bottom: 3px; margin-bottom: 4px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 5px;">
+          ${getReportSvgIcon('calendar', 14, '#78350F')} ${isHindi ? q.titleHi : q.titleEn}
         </h3>
-        <span style="font-size: 11px; font-weight: 700; background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 9999px;">
+        <span style="font-size: 10.5px; font-weight: 700; background: #FEF3C7; color: #92400E; padding: 1px 7px; border-radius: 9999px;">
           ${q.quarter}
         </span>
       </div>
-      <div style="font-size: 12.5px; color: #1E293B; line-height: 1.45;">
-        <div style="margin-bottom: 6px; background: #FFFDF5; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 6px;">
+      <div style="font-size: 11px; color: #1E293B; line-height: 1.35;">
+        <div style="margin-bottom: 4px; background: #FFFDF5; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #78350F;">${isHindi ? 'प्राथमिक विषय:' : 'Primary Theme:'}</strong> ${q.primaryTheme}
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
-          <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 6px 8px; border-radius: 6px;">
-            <strong style="color: #166534; display: flex; align-items: center; gap: 4px;">
-              ${getReportSvgIcon('rocket', 12, '#166534')} ${isHindi ? 'मुख्य अवसर:' : 'Major Opportunity:'}
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 10.5px;">
+          <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 4px 6px; border-radius: 5px;">
+            <strong style="color: #166534; display: flex; align-items: center; gap: 3px;">
+              ${getReportSvgIcon('rocket', 11, '#166534')} ${isHindi ? 'मुख्य अवसर:' : 'Major Opportunity:'}
             </strong>
-            <span style="color: #14532D; display: block; margin-top: 2px;">${q.majorOpportunity}</span>
+            <span style="color: #14532D; display: block; margin-top: 1px;">${q.majorOpportunity}</span>
           </div>
-          <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 6px;">
-            <strong style="color: #92400E; display: flex; align-items: center; gap: 4px;">
-              ${getReportSvgIcon('shield', 12, '#92400E')} ${isHindi ? 'संभावित चुनौती:' : 'Potential Challenge:'}
+          <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
+            <strong style="color: #92400E; display: flex; align-items: center; gap: 3px;">
+              ${getReportSvgIcon('shield', 11, '#92400E')} ${isHindi ? 'संभावित चुनौती:' : 'Potential Challenge:'}
             </strong>
-            <span style="color: #78350F; display: block; margin-top: 2px;">${q.potentialChallenge}</span>
+            <span style="color: #78350F; display: block; margin-top: 1px;">${q.potentialChallenge}</span>
           </div>
-          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 6px 8px; border-radius: 6px;">
-            <strong style="color: #1E40AF; display: flex; align-items: center; gap: 4px;">
-              ${getReportSvgIcon('target', 12, '#1E40AF')} ${isHindi ? 'सर्वोत्तम निर्णय:' : 'Best Decisions:'}
+          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 4px 6px; border-radius: 5px;">
+            <strong style="color: #1E40AF; display: flex; align-items: center; gap: 3px;">
+              ${getReportSvgIcon('target', 11, '#1E40AF')} ${isHindi ? 'सर्वोत्तम निर्णय:' : 'Best Decisions:'}
             </strong>
-            <span style="color: #1E3A8A; display: block; margin-top: 2px;">${q.bestDecisions}</span>
+            <span style="color: #1E3A8A; display: block; margin-top: 1px;">${q.bestDecisions}</span>
           </div>
-          <div style="background: #FEF2F2; border: 1px solid #FECACA; padding: 6px 8px; border-radius: 6px;">
-            <strong style="color: #991B1B; display: flex; align-items: center; gap: 4px;">
-              ${getReportSvgIcon('pin', 12, '#991B1B')} ${isHindi ? 'किन बातों से बचें:' : 'Things To Avoid:'}
+          <div style="background: #FEF2F2; border: 1px solid #FECACA; padding: 4px 6px; border-radius: 5px;">
+            <strong style="color: #991B1B; display: flex; align-items: center; gap: 3px;">
+              ${getReportSvgIcon('pin', 11, '#991B1B')} ${isHindi ? 'किन बातों से बचें:' : 'Things To Avoid:'}
             </strong>
-            <span style="color: #7F1D1D; display: block; margin-top: 2px;">${q.thingsToAvoid}</span>
+            <span style="color: #7F1D1D; display: block; margin-top: 1px;">${q.thingsToAvoid}</span>
           </div>
         </div>
       </div>
     </div>
   `).join('');
 
-  const page4Content = renderCard({
-    title: isHindi ? 'चारों तिमाहियों की जीवन रणनीति' : '4-Quarter Strategic Roadmap',
-    subtitle: isHindi ? 'हर तिमाही की मुख्य थीम, अवसर, चुनौतियाँ एवं सर्वोत्तम निर्णय' : 'Quarterly Themes, Major Opportunities, Risks & Strategic Recommendations',
-    content: quartersCardsHtml
-  });
+  const page4Content = `
+    ${renderSectionHeader(
+      isHindi ? 'चारों तिमाहियों की जीवन रणनीति' : '4-Quarter Strategic Roadmap',
+      isHindi ? 'हर तिमाही की मुख्य थीम, अवसर, चुनौतियाँ एवं सर्वोत्तम निर्णय' : 'Quarterly Themes, Major Opportunities, Risks & Strategic Recommendations'
+    )}
+    ${quartersCardsHtml}
+  `;
 
   // ---------------------------------------------------------
   // Page 5: 12-Month Energy Calendar
   // ---------------------------------------------------------
   const page5Header = renderPageHeader(isHindi ? '4. 12-महीने का ऊर्जा कैलेंडर' : '4. 12-Month Energy Calendar', orderId);
-  const page5Footer = renderPageFooter(reportTitle, 5, 10);
+  const page5Footer = renderPageFooter(reportTitle, 5, TOTAL_PAGES);
 
   const monthsGridHtml = `
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
       ${profile.monthlyCalendar.map(m => `
-        <div style="background: #FFFFFF; border: 1px solid ${m.border}; border-radius: 8px; padding: 8px 10px; box-sizing: border-box;" class="avoid-break">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; border-bottom: 1px solid #F1F5F9; padding-bottom: 3px;">
-            <span style="font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; color: #0F172A;">${m.monthName}</span>
-            <span style="font-size: 10.5px; font-weight: 800; background: ${m.bg}; color: ${m.color}; border: 1px solid ${m.border}; padding: 1px 6px; border-radius: 9999px;">
+        <div style="background: #FFFFFF; border: 1px solid ${m.border}; border-radius: 6px; padding: 5px 8px; box-sizing: border-box;" class="avoid-break">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; border-bottom: 1px solid #F1F5F9; padding-bottom: 2px;">
+            <span style="font-family: 'Cinzel', serif; font-weight: 700; font-size: 11.5px; color: #0F172A;">${m.monthName}</span>
+            <span style="font-size: 9.5px; font-weight: 800; background: ${m.bg}; color: ${m.color}; border: 1px solid ${m.border}; padding: 1px 5px; border-radius: 9999px;">
               ${m.badgeText}
             </span>
           </div>
-          <div style="font-size: 11.5px; color: #1E293B; line-height: 1.35;">
-            <div style="margin-bottom: 3px;"><strong>${isHindi ? 'विषय:' : 'Theme:'}</strong> ${m.primaryTheme}</div>
-            <div style="color: #065F46; margin-bottom: 2px;"><strong>${isHindi ? 'उत्कृष्ट कदम:' : 'Best:'}</strong> ${m.bestActions}</div>
-            <div style="color: #991B1B; margin-bottom: 3px;"><strong>${isHindi ? 'बचें:' : 'Avoid:'}</strong> ${m.avoid}</div>
-            <div style="font-size: 10.5px; color: #64748B; font-style: italic;">${m.explanation}</div>
+          <div style="font-size: 10.5px; color: #1E293B; line-height: 1.3;">
+            <div style="margin-bottom: 2px;"><strong>${isHindi ? 'विषय:' : 'Theme:'}</strong> ${m.primaryTheme}</div>
+            <div style="color: #065F46; margin-bottom: 1px;"><strong>${isHindi ? 'उत्कृष्ट कदम:' : 'Best:'}</strong> ${m.bestActions}</div>
+            <div style="color: #991B1B; margin-bottom: 2px;"><strong>${isHindi ? 'बचें:' : 'Avoid:'}</strong> ${m.avoid}</div>
+            <div style="font-size: 9.5px; color: #64748B; font-style: italic;"><strong>${isHindi ? 'कारण:' : 'Why:'}</strong> ${m.explanation}</div>
           </div>
         </div>
       `).join('')}
     </div>
   `;
 
-  const page5Content = renderCard({
-    title: isHindi ? '12 महीने का विस्तृत ऊर्जा कैलेंडर' : '12-Month Energy & Timing Calendar',
-    subtitle: isHindi ? 'माह-दर-माह ऊर्जा स्तर, सर्वोत्तम कदम एवं सावधानियां' : 'Month-by-Month Energy Level, Best Actions & Precautions',
-    content: monthsGridHtml
-  });
+  const page5Content = `
+    ${renderSectionHeader(
+      isHindi ? '12 महीने का विस्तृत ऊर्जा कैलेंडर' : '12-Month Energy & Timing Calendar',
+      isHindi ? 'माह-दर-माह ऊर्जा स्तर, सर्वोत्तम कदम एवं सावधानियां' : 'Month-by-Month Energy Level, Best Actions & Precautions'
+    )}
+    ${monthsGridHtml}
+  `;
 
   // ---------------------------------------------------------
   // Page 6: Opportunity Windows
   // ---------------------------------------------------------
   const page6Header = renderPageHeader(isHindi ? '5. अवसर की समयावधियां' : '5. Opportunity Windows', orderId);
-  const page6Footer = renderPageFooter(reportTitle, 6, 10);
+  const page6Footer = renderPageFooter(reportTitle, 6, TOTAL_PAGES);
 
   const oppWindowsCardsHtml = profile.opportunityWindows.map(win => `
-    <div style="background: #FFFFFF; border: 1.5px solid #BBF7D0; border-radius: 10px; padding: 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #DCFCE7; padding-bottom: 4px; margin-bottom: 6px;">
-        <h3 style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #166534; margin: 0; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('rocket', 16, '#166534')} ${win.title}
+    <div style="background: #FFFFFF; border: 1px solid #BBF7D0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #DCFCE7; padding-bottom: 3px; margin-bottom: 5px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #166534; margin: 0; display: flex; align-items: center; gap: 5px;">
+          ${getReportSvgIcon('rocket', 14, '#166534')} ${win.title}
         </h3>
-        <span style="font-size: 11.5px; font-weight: 800; background: #166534; color: #FFFFFF; padding: 2px 10px; border-radius: 9999px;">
+        <span style="font-size: 10px; font-weight: 800; background: #166534; color: #FFFFFF; padding: 1px 8px; border-radius: 9999px;">
           ${win.period}
         </span>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #1E293B; line-height: 1.45;">
-        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 6px 8px; border-radius: 6px;">
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #1E293B; line-height: 1.38;">
+        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #15803D;">${isHindi ? 'यह अवधि क्यों सहायक है:' : 'Why This Period Is Supportive:'}</strong>
-          <span style="display: block; margin-top: 2px; color: #14532D;">${win.whySupportive}</span>
+          <span style="display: block; margin-top: 1px; color: #14532D;">${win.whySupportive}</span>
         </div>
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 6px 8px; border-radius: 6px;">
+        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #1D4ED8;">${isHindi ? 'इसका अधिकतम लाभ कैसे उठाएं:' : 'How To Maximize This Opportunity:'}</strong>
-          <span style="display: block; margin-top: 2px; color: #1E3A8A;">${win.howToMaximize}</span>
+          <span style="display: block; margin-top: 1px; color: #1E3A8A;">${win.howToMaximize}</span>
         </div>
-        <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 6px;">
+        <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #B45309;">${isHindi ? 'किन बातों में सावधानी रखें:' : 'What To Be Careful About:'}</strong>
-          <span style="display: block; margin-top: 2px; color: #78350F;">${win.carefulAbout}</span>
+          <span style="display: block; margin-top: 1px; color: #78350F;">${win.carefulAbout}</span>
         </div>
       </div>
     </div>
   `).join('');
 
-  const page6Content = renderCard({
-    title: isHindi ? 'वर्ष की मुख्य अवसर समयावधियां' : 'High-Support Opportunity Windows',
-    subtitle: isHindi ? 'करियर, संपत्ति, संबंध एवं विकास के सबसे शुभ चरण' : 'Targeted Timing Windows for Career Elevation, Wealth & Personal Expansion',
-    content: oppWindowsCardsHtml
-  });
+  const page6Content = `
+    ${renderSectionHeader(
+      isHindi ? 'वर्ष की मुख्य अवसर समयावधियां' : 'High-Support Opportunity Windows',
+      isHindi ? 'करियर, संपत्ति, संबंध एवं विकास के सबसे शुभ चरण' : 'Targeted Timing Windows for Career Elevation, Wealth & Personal Expansion'
+    )}
+    ${oppWindowsCardsHtml}
+  `;
 
   // ---------------------------------------------------------
   // Page 7: Challenges & Preparation
   // ---------------------------------------------------------
   const page7Header = renderPageHeader(isHindi ? '6. चुनौतियाँ एवं अग्रिम तैयारी' : '6. Challenges & Preparation', orderId);
-  const page7Footer = renderPageFooter(reportTitle, 7, 10);
+  const page7Footer = renderPageFooter(reportTitle, 7, TOTAL_PAGES);
 
   const challengesCardsHtml = profile.challenges.map(ch => `
-    <div style="background: #FFFFFF; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #78350F; margin-bottom: 6px; border-bottom: 1px solid #FEF3C7; padding-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('shield', 16, '#78350F')} ${ch.title}
+    <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 8px; padding: 9px 12px; margin-bottom: 7px;" class="avoid-break">
+      <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 5px; border-bottom: 1px solid #FEF3C7; padding-bottom: 3px; display: flex; align-items: center; gap: 5px;">
+        ${getReportSvgIcon('shield', 15, '#78350F')} ${ch.title}
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; color: #1E293B; line-height: 1.4;">
-        <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 6px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; color: #1E293B; line-height: 1.38;">
+        <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 5px 7px; border-radius: 5px;">
           <strong style="color: #92400E;">${isHindi ? 'यह चुनौती क्यों उत्पन्न हो सकती है:' : 'Why It May Arise:'}</strong>
           <div style="margin-top: 2px; color: #78350F;">${ch.whyArises}</div>
         </div>
-        <div style="background: #FEF2F2; border: 1px solid #FECACA; padding: 6px 8px; border-radius: 6px;">
+        <div style="background: #FEF2F2; border: 1px solid #FECACA; padding: 5px 7px; border-radius: 5px;">
           <strong style="color: #991B1B;">${isHindi ? 'शुरुआती संकेत (Early Warning Signs):' : 'Early Warning Signs:'}</strong>
           <div style="margin-top: 2px; color: #7F1D1D;">${ch.earlyWarnings}</div>
         </div>
-        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 6px 8px; border-radius: 6px;">
+        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 5px 7px; border-radius: 5px;">
           <strong style="color: #166534;">${isHindi ? 'अग्रिम तैयारी कैसे करें:' : 'How To Prepare:'}</strong>
           <div style="margin-top: 2px; color: #14532D;">${ch.howToPrepare}</div>
         </div>
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 6px 8px; border-radius: 6px;">
+        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 5px 7px; border-radius: 5px;">
           <strong style="color: #1E40AF;">${isHindi ? 'प्रभाव को कैसे न्यूनतम करें:' : 'How To Minimize Impact:'}</strong>
           <div style="margin-top: 2px; color: #1E3A8A;">${ch.minimizeImpact}</div>
         </div>
@@ -867,26 +1187,28 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
     </div>
   `).join('');
 
-  const page7Content = renderCard({
-    title: isHindi ? 'संभावित चुनौतियाँ एवं अग्रिम तैयारी' : 'Foreseen Challenges & Strategic Preparation',
-    subtitle: isHindi ? 'शांत, आश्वस्त एवं व्यावहारिक रणनीतियों से जोखिमों का प्रबंधन' : 'Calm, Reassuring & Actionable Guidance for Navigating Friction Points',
-    content: challengesCardsHtml
-  });
+  const page7Content = `
+    ${renderSectionHeader(
+      isHindi ? 'संभावित चुनौतियाँ एवं अग्रिम तैयारी' : 'Foreseen Challenges & Strategic Preparation',
+      isHindi ? 'शांत, आश्वस्त एवं व्यावहारिक रणनीतियों से जोखिमों का प्रबंधन' : 'Calm, Reassuring & Actionable Guidance for Navigating Friction Points'
+    )}
+    ${challengesCardsHtml}
+  `;
 
   // ---------------------------------------------------------
   // Page 8: Surprisingly Accurate Insights
   // ---------------------------------------------------------
   const page8Header = renderPageHeader(isHindi ? '7. व्यक्तिगत व्यवहारिक अंतर्दृष्टि' : '7. Surprisingly Accurate Insights', orderId);
-  const page8Footer = renderPageFooter(reportTitle, 8, 10);
+  const page8Footer = renderPageFooter(reportTitle, 8, TOTAL_PAGES);
 
   const insightsGridHtml = `
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="avoid-break">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;" class="avoid-break">
       ${profile.insights.map(ins => `
-        <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 10px 12px; box-sizing: border-box;">
-          <div style="font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('sparkle', 14, '#78350F')} ${ins.category}
+        <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; box-sizing: border-box;">
+          <div style="font-family: 'Cinzel', serif; font-weight: 700; font-size: 12px; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('sparkle', 13, '#78350F')} ${ins.category}
           </div>
-          <div style="font-size: 12.5px; color: #334155; line-height: 1.45;">
+          <div style="font-size: 11.5px; color: #334155; line-height: 1.4;">
             "${ins.observation}"
           </div>
         </div>
@@ -894,99 +1216,132 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
     </div>
   `;
 
-  const page8Content = renderCard({
-    title: isHindi ? 'व्यक्तिगत व्यवहारिक अंतर्दृष्टि' : 'Surprisingly Accurate Personality & Behavioral Insights',
-    subtitle: isHindi ? 'आपकी निर्णय शैली, तनाव प्रतिक्रिया, स्वाभाविक क्षमताएं और आदतें' : 'Deep Personal Observations Mapping Your Behavioral Style, Habits & Core Drivers',
-    content: insightsGridHtml
-  });
+  const page8Content = `
+    ${renderSectionHeader(
+      isHindi ? 'व्यक्तिगत व्यवहारिक अंतर्दृष्टि' : 'Surprisingly Accurate Personality & Behavioral Insights',
+      isHindi ? 'आपकी निर्णय शैली, तनाव प्रतिक्रिया, स्वाभाविक क्षमताएं और आदतें' : 'Deep Personal Observations Mapping Your Behavioral Style, Habits & Core Drivers'
+    )}
+    ${insightsGridHtml}
+  `;
 
   // ---------------------------------------------------------
-  // Page 9: Personal Success Blueprint
+  // Page 9: Annual Turning Points (NEW PAGE!)
   // ---------------------------------------------------------
-  const page9Header = renderPageHeader(isHindi ? '8. व्यक्तिगत सफलता ब्लूप्रिंट' : '8. Personal Success Blueprint', orderId);
-  const page9Footer = renderPageFooter(reportTitle, 9, 10);
+  const page9Header = renderPageHeader(isHindi ? '8. वार्षिक महत्वपूर्ण मोड़' : '8. Annual Turning Points', orderId);
+  const page9Footer = renderPageFooter(reportTitle, 9, TOTAL_PAGES);
 
-  const blueprintCardsHtml = profile.blueprint.map(bp => `
-    <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-bottom: 10px;" class="avoid-break">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px; margin-bottom: 6px;">
-        <h3 style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('target', 16, '#78350F')} ${bp.title}
+  const turningPointsCardsHtml = profile.turningPoints.map((tp) => `
+    <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #FEF3C7; padding-bottom: 3px; margin-bottom: 4px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 5px;">
+          ${getReportSvgIcon('compass', 13, '#78350F')} ${tp.title}
         </h3>
-        <span style="font-size: 11.5px; font-weight: 800; background: #FEF3C7; color: #92400E; padding: 2px 10px; border-radius: 9999px;">
-          ${bp.period}
+        <span style="font-size: 10px; font-weight: 800; background: #78350F; color: #FFFFFF; padding: 1px 8px; border-radius: 9999px;">
+          ${tp.timeWindow}
         </span>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #1E293B; line-height: 1.45;">
-        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 8px 10px; border-radius: 6px;">
-          <strong style="color: #166534; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('rocket', 14, '#166534')} ${isHindi ? 'अनुशंसित व्यावहारिक कदम:' : 'Recommended Action:'}
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 10.5px; color: #1E293B; line-height: 1.35;">
+        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 4px 6px; border-radius: 5px;">
+          <strong style="color: #166534; display: flex; align-items: center; gap: 3px;">
+            ${getReportSvgIcon('rocket', 11, '#166534')} ${isHindi ? 'अवसर एवं फोकस:' : 'Opportunity Focus:'}
           </strong>
-          <span style="display: block; margin-top: 3px; color: #14532D; font-weight: 600;">${bp.action}</span>
+          <div style="margin-top: 1px; color: #14532D;">${tp.opportunity}</div>
         </div>
-        <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 8px 10px; border-radius: 6px;">
-          <strong style="color: #92400E; display: flex; align-items: center; gap: 5px;">
-            ${getReportSvgIcon('compass', 14, '#92400E')} ${isHindi ? 'यह कदम क्यों अनुशंसित है (Why):' : 'Why This Is Suggested:'}
+        <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
+          <strong style="color: #92400E; display: flex; align-items: center; gap: 3px;">
+            ${getReportSvgIcon('sparkle', 11, '#92400E')} ${isHindi ? 'ज्योतिषीय कारण (Why):' : 'Astrological Reason:'}
           </strong>
-          <span style="display: block; margin-top: 3px; color: #78350F;">${bp.why}</span>
+          <div style="margin-top: 1px; color: #78350F;">${tp.reason}</div>
+        </div>
+        <div style="grid-column: 1 / -1; background: #EFF6FF; border: 1px solid #BFDBFE; padding: 4px 6px; border-radius: 5px;">
+          <strong style="color: #1E40AF; display: flex; align-items: center; gap: 3px;">
+            ${getReportSvgIcon('target', 11, '#1E40AF')} ${isHindi ? 'अनुशंसित व्यावहारिक कदम:' : 'Recommended Action:'}
+          </strong>
+          <div style="margin-top: 1px; color: #1E3A8A; font-weight: 600;">${tp.action}</div>
         </div>
       </div>
     </div>
   `).join('');
 
-  const page9Content = renderCard({
-    title: isHindi ? '30, 90, 180 और 365 दिन का सफलता ब्लूप्रिंट' : 'Personalized Annual Action Plan & Success Blueprint',
-    subtitle: isHindi ? 'प्रत्येक सिफारिश का स्पष्ट कारण और समय-सीमा' : 'Clear Time-Horizon Milestones with Explicit Rationale Connected to Chart Findings',
-    content: blueprintCardsHtml
-  });
-
-  // ---------------------------------------------------------
-  // Page 10: Closing Page (Identical container design to Career Report)
-  // ---------------------------------------------------------
-  const page10Header = renderPageHeader(isHindi ? '9. समापन' : '9. Closing Statement & Guidance', orderId);
-  const page10Footer = renderPageFooter(reportTitle, 10, 10);
-
-  const closingHtml = `
-    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; height: 230mm; box-sizing: border-box; padding: 16px;" class="avoid-break">
-      
-      <div style="margin-bottom: 10px;">
-        ${getReportSvgIcon('sparkle', 28, '#B45309')}
-      </div>
-
-      <div style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 600; color: #78350F; margin-bottom: 6px;">
-        ${isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,'}
-      </div>
-
-      <div style="font-family: 'Cinzel', serif; font-size: 24px; font-weight: 700; color: #92400E; margin-bottom: 12px;">
-        Team AstroKundli AI
-      </div>
-
-      <div style="width: 40px; height: 2px; background-color: #B45309; margin: 0 auto 14px; border-radius: 1px;"></div>
-
-      <p style="font-size: 13px; color: #1E293B; max-width: 520px; line-height: 1.4; margin-bottom: 14px;">
-        ${isHindi ? 'एस्ट्रोकुंडली एआई पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।' : 'Thank you for trusting AstroKundli AI.'}
-      </p>
-
-      <p style="font-size: 13px; color: #334155; max-width: 540px; line-height: 1.4; margin-bottom: 16px;">
-        ${isHindi ? 'हम ईमानदारी से आशा करते हैं कि यह व्यक्तिगत वार्षिक परामर्श आपको बुद्धिमानी से जीवन निर्णय लेने और आत्मविश्वास से अपने लक्ष्यों की ओर बढ़ने में मदद करेगा।' : 'We sincerely hope this personalized annual forecast report helps you make wiser life choices and move confidently toward your highest goals.'}
-      </p>
-
-      <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 16px 22px; max-width: 520px; margin-bottom: 20px;">
-        <p style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: #78350F; margin: 0; line-height: 1.5; font-style: italic;">
-          ${isHindi ? '"आपकी जन्म कुंडली अवसर और संभावनाएं प्रकट करती है।<br/>आपके विकल्प और कर्म आपका भविष्य बनाते हैं।"' : '"Your birth chart reveals possibilities.<br/>Your choices shape your future."'}
-        </p>
-      </div>
-
-      <p style="font-size: 13px; color: #1E293B; max-width: 540px; line-height: 1.4; margin-bottom: 22px;">
-        ${isHindi ? 'हम आपके जीवन के हर कदम में निरंतर सफलता, समृद्धि और खुशियों की कामना करते हैं।' : 'We wish you continued success, prosperity, and happiness in every step of your journey.'}
-      </p>
-
-      <div style="border-top: 1px solid #E2E8F0; padding-top: 14px; font-size: 12px; color: #64748B; line-height: 1.4;">
-        ${isHindi ? 'करियर, विवाह, अनुकूलता और वार्षिक पूर्वानुमानों पर व्यक्तिगत मार्गदर्शन के लिए पुनः पधारें' : 'Visit us again for personalized guidance on Career, Marriage, Compatibility & Yearly Forecasts'}<br/>
-        <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; font-size: 12.5px; text-decoration: none; font-weight: 700;">https://astrokundliai.com</a>
-      </div>
-
-    </div>
+  const page9Content = `
+    ${renderSectionHeader(
+      isHindi ? 'वार्षिक महत्वपूर्ण मोड़ एवं मुख्य तिथियां' : 'Annual Turning Points & Critical Timing Windows',
+      isHindi ? 'वर्ष के 5-7 सबसे महत्वपूर्ण निर्णय चरण एवं समय-सीमाएं' : 'High-Impact Decision Windows Throughout the Coming Year'
+    )}
+    ${turningPointsCardsHtml}
   `;
+
+  // ---------------------------------------------------------
+  // Page 10: Personal Success Blueprint (Action Plan)
+  // ---------------------------------------------------------
+  const page10Header = renderPageHeader(isHindi ? '9. व्यक्तिगत सफलता ब्लूप्रिंट' : '9. Personal Success Blueprint', orderId);
+  const page10Footer = renderPageFooter(reportTitle, 10, TOTAL_PAGES);
+
+  const blueprintCardsHtml = profile.blueprint.map(bp => `
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 3px; margin-bottom: 4px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin: 0; display: flex; align-items: center; gap: 5px;">
+          ${getReportSvgIcon('target', 14, '#78350F')} ${bp.title}
+        </h3>
+        <span style="font-size: 10.5px; font-weight: 800; background: #FEF3C7; color: #92400E; padding: 1px 8px; border-radius: 9999px;">
+          ${bp.period}
+        </span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #1E293B; line-height: 1.38;">
+        <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 5px 8px; border-radius: 5px;">
+          <strong style="color: #166534; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('rocket', 12, '#166534')} ${isHindi ? 'अनुशंसित व्यावहारिक कदम:' : 'Recommended Action:'}
+          </strong>
+          <span style="display: block; margin-top: 1px; color: #14532D; font-weight: 600;">${bp.action}</span>
+        </div>
+        <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 5px 8px; border-radius: 5px;">
+          <strong style="color: #92400E; display: flex; align-items: center; gap: 4px;">
+            ${getReportSvgIcon('compass', 12, '#92400E')} ${isHindi ? 'यह कदम क्यों अनुशंसित है (Why):' : 'Why This Is Suggested:'}
+          </strong>
+          <span style="display: block; margin-top: 1px; color: #78350F;">${bp.why}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  const page10Content = `
+    ${renderSectionHeader(
+      isHindi ? 'व्यक्तिगत वार्षिक सफलता ब्लूप्रिंट' : 'Personalized Annual Action Plan & Success Blueprint',
+      isHindi ? 'प्रत्येक सिफारिश का स्पष्ट कारण और समय-सीमा' : 'Clear Time-Horizon Milestones with Explicit Rationale Connected to Earlier Findings'
+    )}
+    ${blueprintCardsHtml}
+  `;
+
+  // ---------------------------------------------------------
+  // Page 11: Closing Page
+  // ---------------------------------------------------------
+  const page11Header = renderPageHeader(isHindi ? '10. समापन' : '10. Closing Statement & Guidance', orderId);
+  const page11Footer = renderPageFooter(reportTitle, 11, TOTAL_PAGES);
+
+  const closingHtml = renderReportClosingPage({
+    seekerName,
+    orderId,
+    reportTitle,
+    greeting: isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,',
+    signoffTeam: 'Team AstroKundli AI',
+    thankYouMessage: isHindi
+      ? `प्रिय ${escapeHtml(seekerName)}, AstroKundli AI पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।`
+      : `Dear ${escapeHtml(seekerName)}, thank you for placing your trust in AstroKundli AI.`,
+    valueMessage: isHindi
+      ? 'हम ईमानदारी से आशा करते हैं कि यह व्यक्तिगत वार्षिक परामर्श आपको बुद्धिमानी से जीवन निर्णय लेने और आत्मविश्वास से अपने लक्ष्यों की ओर बढ़ने में मदद करेगा।'
+      : 'We sincerely hope this personalized annual forecast report helps you make wiser life choices and move confidently toward your highest goals.',
+    quoteText: isHindi
+      ? '"आपकी जन्म कुंडली अवसर और संभावनाएं प्रकट करती है।<br/>आपके विकल्प और कर्म आपका भविष्य बनाते हैं।"'
+      : '"Your birth chart reveals possibilities.<br/>Your choices shape your future."',
+    wishesMessage: isHindi
+      ? 'हम आपके जीवन के हर कदम में निरंतर सफलता, समृद्धि और खुशियों की कामना करते हैं।'
+      : 'We wish you continued success, prosperity, and happiness in every step of your journey.',
+    crossReportText: isHindi
+      ? 'करियर, विवाह, अनुकूलता और वार्षिक पूर्वानुमानों पर व्यक्तिगत मार्गदर्शन के लिए पुनः पधारें'
+      : 'Visit us again for personalized guidance on Career, Marriage, Compatibility & Yearly Forecasts',
+    websiteUrl: 'https://astrokundliai.com',
+    isHindi
+  });
 
   return `
     <!DOCTYPE html>
@@ -1051,18 +1406,25 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
         ${page8Footer}
       </div>
 
-      <!-- Page 9: Personal Success Blueprint -->
+      <!-- Page 9: Annual Turning Points -->
       <div class="report-paper avoid-break">
         ${page9Header}
         ${page9Content}
         ${page9Footer}
       </div>
 
-      <!-- Page 10: Closing Page -->
+      <!-- Page 10: Personal Success Blueprint -->
       <div class="report-paper avoid-break">
         ${page10Header}
-        ${closingHtml}
+        ${page10Content}
         ${page10Footer}
+      </div>
+
+      <!-- Page 11: Closing Page -->
+      <div class="report-paper avoid-break">
+        ${page11Header}
+        ${closingHtml}
+        ${page11Footer}
       </div>
     </body>
     </html>

@@ -6,6 +6,16 @@
 import { DESIGN_TOKENS } from './tokens';
 import { CELESTIAL_ICONS, getReportSvgIcon } from './svgComponents';
 
+export function escapeHtml(str: string | undefined | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export interface CardOptions {
   title?: string;
   subtitle?: string;
@@ -141,7 +151,7 @@ export function renderCoverPageContainer(
   subTag = 'Personalized Vedic Astrology & Astrological Analysis'
 ): string {
   return `
-    <div class="report-paper avoid-break" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 297mm; max-height: 297mm; box-sizing: border-box; padding: 20mm 16mm; text-align: center;">
+    <div class="report-paper avoid-break" id="page-1" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 297mm; max-height: 297mm; box-sizing: border-box; padding: 20mm 16mm; text-align: center;">
       
       <div style="width: 100%; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;">
         
@@ -181,6 +191,98 @@ export function renderCoverPageContainer(
           Privately Prepared by AstroKundli AI • https://astrokundliai.com
         </div>
 
+      </div>
+
+    </div>
+  `;
+}
+
+export interface ReportClosingPageOptions {
+  seekerName?: string;
+  orderId?: string;
+  reportTitle?: string;
+  greeting?: string;
+  signoffTeam?: string;
+  thankYouMessage?: string;
+  valueMessage?: string;
+  quoteText?: string;
+  wishesMessage?: string;
+  crossReportText?: string;
+  websiteUrl?: string;
+  isHindi?: boolean;
+}
+
+export function renderReportClosingPage(options: ReportClosingPageOptions): string {
+  const isHindi = options.isHindi ?? false;
+  const greeting = options.greeting || (isHindi ? 'सद्भाव एवं निरंतर प्रगति के साथ,' : 'With Sincere Wishes for Your Continued Growth,');
+  const signoffTeam = options.signoffTeam || 'Team AstroKundli AI';
+  const thankYouMessage = options.thankYouMessage || (
+    options.seekerName
+      ? (isHindi
+          ? `प्रिय ${escapeHtml(options.seekerName)}, AstroKundli AI पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
+          : `Dear ${escapeHtml(options.seekerName)}, thank you for placing your trust in AstroKundli AI.`)
+      : (isHindi ? 'AstroKundli AI पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।' : 'Thank you for placing your trust in AstroKundli AI.')
+  );
+  const valueMessage = options.valueMessage || (
+    isHindi
+      ? 'हमें पूर्ण विश्वास है कि यह विश्लेषण आपको अपनी स्वाभाविक क्षमताओं को पहचानने, कार्यशैली को अनुकूलित करने और सही समय पर विवेकपूर्ण निर्णय लेने में सहायता करेगा।'
+      : 'We trust that this verified blueprint provides you with practical clarity to leverage your natural strengths and navigate upcoming timing cycles with confidence.'
+  );
+  const quoteText = options.quoteText || (
+    isHindi
+      ? '"आपकी जन्म कुंडली प्रवृत्तियों और अवसरों की रूपरेखा प्रस्तुत करती है।<br/>आपके निरंतर प्रयास और विवेकपूर्ण निर्णय ही आपके भविष्य का निर्माण करते हैं।"'
+      : '"Your birth chart reveals natural tendencies, strengths, and timing cycles.<br/>Your deliberate choices, discipline, and actions shape your future."'
+  );
+  const wishesMessage = options.wishesMessage || (
+    isHindi
+      ? 'हम आपके जीवन के हर कदम में निरंतर सफलता, समृद्धि और खुशियों की कामना करते हैं।'
+      : 'We wish you sustained success, strategic clarity, and fulfilling achievements in every step of your journey.'
+  );
+  const crossReportText = options.crossReportText || (
+    isHindi
+      ? 'करियर, विवाह, संगतता एवं वार्षिक भविष्यफल मार्गदर्शन के लिए पुनः संपर्क करें'
+      : 'Visit us again for personalized guidance on Career, Relationships, Compatibility & Yearly Forecasts'
+  );
+  const websiteUrl = options.websiteUrl || 'https://astrokundliai.com';
+
+  return `
+    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; height: 230mm; max-height: 240mm; box-sizing: border-box; padding: 16px;" class="avoid-break">
+      
+      <div style="margin-bottom: 12px;">
+        ${getReportSvgIcon('sparkle', 32, '#B45309')}
+      </div>
+
+      <div style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 600; color: #78350F; margin-bottom: 6px;">
+        ${greeting}
+      </div>
+
+      <div style="font-family: 'Cinzel', serif; font-size: 24px; font-weight: 700; color: #92400E; margin-bottom: 14px;">
+        ${signoffTeam}
+      </div>
+
+      <div style="width: 50px; height: 2px; background-color: #B45309; margin: 0 auto 16px; border-radius: 1px;"></div>
+
+      <p style="font-size: 13px; color: #1E293B; max-width: 540px; line-height: 1.5; margin-bottom: 14px;">
+        ${thankYouMessage}
+      </p>
+
+      <p style="font-size: 13px; color: #334155; max-width: 540px; line-height: 1.5; margin-bottom: 18px;">
+        ${valueMessage}
+      </p>
+
+      <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 16px 22px; max-width: 520px; margin-bottom: 20px;">
+        <p style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: #78350F; margin: 0; line-height: 1.5; font-style: italic;">
+          ${quoteText}
+        </p>
+      </div>
+
+      <p style="font-size: 13px; color: #1E293B; max-width: 540px; line-height: 1.5; margin-bottom: 22px;">
+        ${wishesMessage}
+      </p>
+
+      <div style="border-top: 1px solid #E2E8F0; padding-top: 14px; font-size: 12px; color: #64748B; line-height: 1.4;">
+        ${crossReportText}<br/>
+        <a href="${websiteUrl}" target="_blank" style="color: #B45309; font-size: 12.5px; text-decoration: none; font-weight: 700;">${websiteUrl}</a>
       </div>
 
     </div>

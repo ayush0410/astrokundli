@@ -1,15 +1,8 @@
 import { ReportTheme } from '../types/report';
 import { getReportSvgIcon } from '../designSystem/svgComponents';
+import { escapeHtml } from '../designSystem/components';
 
-export function escapeHtml(str: string): string {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
+export { escapeHtml };
 
 export function renderMarkdownSection(
   title: string,

@@ -22,6 +22,8 @@ import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstruct
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
+import { calculateAstrologyFactSheet, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
+import { validateAndSanitizeReportText } from "./src/reportFramework/engine/outputValidator";
 
 // Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
 const firebaseApp = initializeApp(firebaseConfig);
@@ -344,6 +346,7 @@ export async function createExpressApp() {
   };
 
   const activeAdminTokens = new Set<string>();
+  const activeProcessingReports = new Set<string>();
 
   const requireAdminAuth = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const authHeader = req.headers.authorization;
@@ -367,31 +370,54 @@ export async function createExpressApp() {
     return new GoogleGenerativeAI(key.trim());
   };
 
-  async function generateContentWithFallback(genAI: any, preferredModel: string, prompt: string): Promise<string> {
+  async function generateContentWithFallback(genAIInstance: any, preferredModel: string, prompt: string): Promise<string> {
+    let targetModel = preferredModel;
+    if (!targetModel || targetModel === "undefined" || targetModel.includes("3.6") || targetModel.includes("2.0") || targetModel.includes("latest")) {
+      targetModel = "gemini-2.5-flash";
+    }
+
     const modelsToTry = Array.from(new Set([
-      preferredModel,
+      targetModel,
       "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-1.5-flash",
-      "gemini-2.5-pro",
-      "gemini-1.5-pro"
+      "gemini-2.5-pro"
     ])).filter(Boolean);
 
     let lastError: any = null;
+    const googleGenAI = getGoogleGenAI();
+    const legacyGenAI = getGemini();
+
     for (const m of modelsToTry) {
       try {
-        const modelInstance = genAI.getGenerativeModel({ model: m });
-        const generationPromise = modelInstance.generateContent(prompt);
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error(`Gemini generation timed out for model ${m}`)), 120000)
-        );
-        const result = await Promise.race([generationPromise, timeoutPromise]) as any;
-        const text = result?.response?.text();
+        console.log(`[GEMINI-GENERATE] Generation attempt with model: ${m}`);
+        let text = "";
+        if (googleGenAI) {
+          const genPromise = googleGenAI.models.generateContent({
+            model: m,
+            contents: prompt
+          });
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error(`Gemini generation timed out for model ${m}`)), 120000)
+          );
+          const result: any = await Promise.race([genPromise, timeoutPromise]);
+          text = result?.text || result?.response?.text() || "";
+        } else if (legacyGenAI) {
+          const modelInstance = legacyGenAI.getGenerativeModel({ model: m });
+          const genPromise = modelInstance.generateContent(prompt);
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error(`Gemini generation timed out for model ${m}`)), 120000)
+          );
+          const result: any = await Promise.race([genPromise, timeoutPromise]);
+          text = result?.response?.text() || "";
+        } else {
+          throw new Error("No Gemini API key or client configured.");
+        }
+
         if (text && text.trim()) {
+          console.log(`[GEMINI-GENERATE-SUCCESS] Model ${m} generated content (${text.length} chars).`);
           return text;
         }
       } catch (err: any) {
-        console.warn(`[GEMINI-FALLBACK-WARN] Model ${m} failed: ${err.message}. Trying next model...`);
+        console.warn(`[GEMINI-FALLBACK-WARN] Model ${m} attempt failed: ${err.message}. Trying next available model...`);
         lastError = err;
       }
     }
@@ -692,15 +718,11 @@ export async function createExpressApp() {
 
   apiRouter.post("/generate-report", requireAdminAuth, async (req, res) => {
     try {
-      let { prompt, model = "gemini-3.5-flash" } = req.body;
-      if (model === "gemini-3-flash-preview") {
-        model = "gemini-3.5-flash";
-      }
+      let { prompt, model = "gemini-2.5-flash" } = req.body;
       const genAI = getGemini();
       if (!genAI) throw new Error("GEMINI_API_KEY is not configured.");
-      const modelInstance = genAI.getGenerativeModel({ model });
-      const result = await modelInstance.generateContent(prompt);
-      res.json({ text: result.response.text() });
+      const text = await generateContentWithFallback(genAI, model, prompt);
+      res.json({ text });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -782,7 +804,7 @@ export async function createExpressApp() {
       if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-2.5-flash",
         contents: prompt,
         config: {
           systemInstruction: `You are an expert Vedic and Western Astrologer. Generate a highly insightful, detailed compatibility explanation (300-500 words) between ${sign1} and ${sign2} based on traditional zodiac sign compatibility.
@@ -833,7 +855,7 @@ The tone must be friendly, encouraging, warm, and deeply insightful. Never claim
       if (!ai) throw new Error("GEMINI_API_KEY is not configured.");
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-2.5-flash",
         contents: `Provide matchmaking and partnership guidance for zodiac sign ${sign} in 300 words.`,
         config: {
           systemInstruction: `You are an expert Vedic and Western Astrologer. Generate a highly insightful partner profile and matchmaking summary (about 300 words) for ${sign}.
@@ -1250,7 +1272,7 @@ Keep the tone warm, positive, respectful, and helpful.`
     if (!genAI) return null;
 
     try {
-      const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
+      console.log('[PREDICTED-SUMMARY] Attempting quick AI summary generation...');
       const prompt = `
         You are an expert editor specializing in simplifying complex astrological reports for general readers who have a very low attention span.
         
@@ -1265,7 +1287,7 @@ Keep the tone warm, positive, respectful, and helpful.`
         CRITICAL STRICT RULES:
         1. **NO JARGON**: You must NOT use any technical astrological jargon. This means absolutely NO mention of planet names (such as Sun, Moon, Saturn, Shani, Mars, Mangal, Rahu, Ketu, Jupiter, Venus, etc.), house names (1st house, lagna, ascendant, etc.), dashas, bhuktis, nakshatras, transits, combust, debilitated, yogas, or any other technical terms.
         2. **SIMPLE LANGUAGE**: Use simple, conversational, warm, and highly engaging language. Keep it non-technical so a child or non-enthusiast could understand immediately.
-        3. **HIGHLY SPECIFIC & CONDENSED**: Condense the core essence of this person's actual report into these bullets. Do not make it generic. Highlight their specific strengths, struggles, warnings, and actual remedies mentioned in the report, but translate them into simple life advice (e.g., instead of "Rahu transit causes anxiety", write "You may experience temporary periods of mental restlessness, but spending time near nature and practicing daily meditation will fully restore your calm").
+        3. **HIGHLY SPECIFIC & CONDENSED**: Condense the core essence of this person's actual report into these bullets. Do not make it generic. Highlight their specific strengths, struggles, warnings, and actual remedies mentioned in the report, but translate them into simple life advice.
         4. **LANGUAGE**: If isHi is true, write the entire summary in pure Hindi (Devanagari script). Otherwise, write in simple English.
         5. **FORMAT**: You MUST output your response strictly in valid JSON format. Do not include markdown code block characters like \`\`\`json or any conversational wrapper. Output EXACTLY a JSON object with these keys: "direction", "career", "love", "health". Each key must map to an array of exactly 3 strings (bullet points).
 
@@ -1273,9 +1295,7 @@ Keep the tone warm, positive, respectful, and helpful.`
         ${reportText}
       `;
 
-      const result = await model.generateContent(prompt);
-      let text = result.response.text();
-      // Clean markdown block if Gemini included it
+      let text = await generateContentWithFallback(genAI, "gemini-2.5-flash", prompt);
       text = text.replace(/```json/gi, "").replace(/```/g, "").trim();
       const obj = JSON.parse(text);
       if (
@@ -1284,10 +1304,11 @@ Keep the tone warm, positive, respectful, and helpful.`
         Array.isArray(obj.love) && obj.love.length === 3 &&
         Array.isArray(obj.health) && obj.health.length === 3
       ) {
+        console.log('[PREDICTED-SUMMARY] AI summary generated successfully');
         return obj;
       }
-    } catch (e) {
-      console.error("[PREDICTED-SUMMARY-ERR] Error in secondary AI summary generation, falling back:", e);
+    } catch (e: any) {
+      console.warn("[PREDICTED-SUMMARY-WARN] Error or timeout in secondary AI summary generation, falling back:", e.message || e);
     }
     return null;
   }
@@ -1377,15 +1398,827 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   }
 
+function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const seekerName = data.name || data.seekerName || 'Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || 'Not Provided';
+  const pob = data.birthPlace || data.pob || 'Not Provided';
+  const lang = data.lang || 'en';
+
+  const factSheetPrompt = astroData?.factSheet
+    ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
+    : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
+
+  return `
+    ACT AS ASTROKUNDLI AI SPECIALIZING IN ANNUAL LIFE FORECASTS AND STRATEGIC LIFE PLANNING.
+    CURRENT DATE: ${currentDateStr} (Yearly Life Forecast for ${currentYear})
+    CLIENT NAME: ${seekerName}
+    BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
+    REPORT TYPE: ${currentYear} Life Forecast Strategy Report
+    TARGET LANGUAGE: ${lang}
+
+    ${factSheetPrompt}
+
+    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART: Use the authoritative AstrologyFactSheet above as the sole source of astrological facts. All timing windows, dasha shifts, opportunities, and challenges must trace back to verified placements in the AstrologyFactSheet.
+    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
+       - Present interpretations in clear, practical, real-world language.
+       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "10th lord aspecting 6th house", "Rahu Mahadasha", "Budhaditya yoga", "Manglik", or "combust planet").
+       - INSTEAD TRANSLATE INTO PRACTICAL LIFE THEMES: Describe actual workplace dynamics, financial flow, communication habits, relationship harmony, health stamina, and decision-making clarity.
+    3. NO FEAR OR FATALISTIC CLAIMS:
+       - Never use alarmist or fatalistic language (e.g., "disaster", "ruin", "definitely fail", "inevitable catastrophe").
+       - Frame sensitive phases as constructive growth windows: focus on patience, thorough preparation, risk management, and smart pacing.
+    4. NUANCED, REALISTIC TONE (NO FALSE CERTAINTY):
+       - Avoid deterministic claims like "You will definitely become CEO" or "You will 100% face a breakup".
+       - Use measured, empowering advisory phrasing: "favorable timing for", "indicates strong support for", "highlights an opportunity to", "advises proactive attention to".
+    5. TECHNICAL REQUIREMENT: OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON). Do not alter or rename the required JSON keys.
+    6. LANGUAGE: If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+
+    REQUIRED JSON SCHEMA:
+    {
+      "signName": "Sun/Ascendant Sign Name (e.g. Aries / मेष)",
+      "momentum": {
+        "type": "Rising",
+        "titleEn": "Rising Execution Momentum",
+        "titleHi": "उभरती हुई निष्पादन ऊर्जा",
+        "descEn": "2-sentence tailored description of life momentum based on planetary placements for ${seekerName}.",
+        "descHi": "2-sentence tailored Hindi description of life momentum."
+      },
+      "biggestOpportunity": "1-2 sentence specific annual opportunity calculated from ${seekerName}'s chart placements.",
+      "biggestChallenge": "1-2 sentence specific key challenge and how to prepare.",
+      "biggestLesson": "1-2 sentence core life lesson for ${currentYear}.",
+      "selectedDimensions": [
+        {
+          "key": "Career",
+          "label": "Career & Executive Elevation",
+          "status": "Primary Strategic Focus",
+          "interpretation": "1-2 sentence personalized interpretation based on 10th house and Saturn/Jupiter dynamics."
+        },
+        {
+          "key": "Wealth",
+          "label": "Financial Inflow & Liquidity",
+          "status": "Disciplined Growth",
+          "interpretation": "1-2 sentence interpretation based on 2nd and 11th house dynamics."
+        },
+        {
+          "key": "Relationships",
+          "label": "Relationships & Partnership Trust",
+          "status": "Active Harmony",
+          "interpretation": "1-2 sentence interpretation based on 7th house and Venus dynamics."
+        },
+        {
+          "key": "Health",
+          "label": "Sustainable Daily Wellbeing",
+          "status": "Rest & Pacing Focus",
+          "interpretation": "1-2 sentence interpretation based on 6th and 1st house dynamics."
+        },
+        {
+          "key": "PersonalGrowth",
+          "label": "Personal Growth & Skill Mastery",
+          "status": "High Readiness",
+          "interpretation": "1-2 sentence interpretation based on 1st and 9th house dynamics."
+        },
+        {
+          "key": "PublicReputation",
+          "label": "Institutional Visibility & Honor",
+          "status": "Elevated Visibility",
+          "interpretation": "1-2 sentence interpretation based on Sun placement and 10th house."
+        }
+      ],
+      "deepDiveAreas": [
+        {
+          "areaKey": "Career",
+          "title": "1. Career & Executive Elevation",
+          "status": "Core Strategic Sector",
+          "fields": [
+            { "label": "Current Situation:", "value": "Detailed 1-2 sentence chart-specific analysis of current professional trajectory." },
+            { "label": "Hidden Opportunity:", "value": "1-2 sentence specific opportunity window." },
+            { "label": "Promotion Strategy:", "value": "1-2 sentence promotion/growth strategy." },
+            { "label": "Leadership Advice:", "value": "1-2 sentence tailored leadership practice." }
+          ]
+        },
+        {
+          "areaKey": "Wealth",
+          "title": "2. Financial Inflow & Capital Strategy",
+          "status": "Capital Discipline",
+          "fields": [
+            { "label": "Inflow Trajectory:", "value": "Specific income and revenue forecast." },
+            { "label": "Liquidity Risk:", "value": "Specific financial risk window and caution." },
+            { "label": "Capital Allocation:", "value": "Asset and investment strategy." },
+            { "label": "Financial Discipline:", "value": "Reserve and liquidity buffer guidance." }
+          ]
+        },
+        {
+          "areaKey": "Relationships",
+          "title": "3. Relationships & Spousal Harmony",
+          "status": "Relational Trust",
+          "fields": [
+            { "label": "Emotional Pattern:", "value": "Chart-derived emotional bonding pattern." },
+            { "label": "Trust Building:", "value": "Key practice to deepen trust." },
+            { "label": "Conflict Mitigation:", "value": "Tailored conflict resolution technique." },
+            { "label": "Growth Practice:", "value": "Shared long-term practice." }
+          ]
+        },
+        {
+          "areaKey": "Health",
+          "title": "4. Sustainable Wellbeing & Rest Discipline",
+          "status": "Sustainable Lifestyle",
+          "fields": [
+            { "label": "Pacing Pattern:", "value": "Structured work-rest balance to prevent fatigue." },
+            { "label": "Recovery Focus:", "value": "Rest and recuperation guidance." },
+            { "label": "Daily Routine Habits:", "value": "Hydration and walking routine." },
+            { "label": "Sleep Rhythm:", "value": "Sleep hygiene and digital wind-down." }
+          ]
+        },
+        {
+          "areaKey": "PersonalGrowth",
+          "title": "5. Personal Growth & Skill Mastery",
+          "status": "Mastery Focus",
+          "fields": [
+            { "label": "Intellectual Edge:", "value": "Cognitive strengths and mental focus." },
+            { "label": "Skill Acquisition:", "value": "Key domain skills to master this year." },
+            { "label": "Mindset Shift:", "value": "Core psychological habit to evolve." },
+            { "label": "Mastery Benchmark:", "value": "Clear milestone for Q4." }
+          ]
+        }
+      ],
+      "quarters": [
+        {
+          "quarter": "Q1 (Jan – Mar)",
+          "titleEn": "Q1: Foundation & Strategic Setup",
+          "primaryTheme": "Q1 strategic focus based on transits",
+          "majorOpportunity": "Q1 primary opportunity",
+          "potentialChallenge": "Q1 key risk area",
+          "bestDecisions": "Q1 optimal decisions",
+          "thingsToAvoid": "Q1 cautions"
+        },
+        {
+          "quarter": "Q2 (Apr – Jun)",
+          "titleEn": "Q2: High-Velocity Execution & Scaling",
+          "primaryTheme": "Q2 strategic focus",
+          "majorOpportunity": "Q2 primary opportunity",
+          "potentialChallenge": "Q2 key risk area",
+          "bestDecisions": "Q2 optimal decisions",
+          "thingsToAvoid": "Q2 cautions"
+        },
+        {
+          "quarter": "Q3 (Jul – Sep)",
+          "titleEn": "Q3: Mid-Year Audit & Course Correction",
+          "primaryTheme": "Q3 strategic focus",
+          "majorOpportunity": "Q3 primary opportunity",
+          "potentialChallenge": "Q3 key risk area",
+          "bestDecisions": "Q3 optimal decisions",
+          "thingsToAvoid": "Q3 cautions"
+        },
+        {
+          "quarter": "Q4 (Oct – Dec)",
+          "titleEn": "Q4: Annual Harvest & Future Blueprint",
+          "primaryTheme": "Q4 strategic focus",
+          "majorOpportunity": "Q4 primary opportunity",
+          "potentialChallenge": "Q4 key risk area",
+          "bestDecisions": "Q4 optimal decisions",
+          "thingsToAvoid": "Q4 cautions"
+        }
+      ],
+      "monthlyCalendar": [
+        {
+          "monthName": "January ${currentYear}",
+          "badgeText": "Steady Setup",
+          "bg": "#EFF6FF",
+          "border": "#BFDBFE",
+          "color": "#1D4ED8",
+          "primaryTheme": "Theme for Month 1 based on transit",
+          "bestActions": "Best action for Month 1",
+          "avoid": "What to avoid in Month 1",
+          "oneSmartMove": "Key smart move",
+          "explanation": "Chart-derived reasoning for Month 1"
+        },
+        {
+          "monthName": "February ${currentYear}",
+          "badgeText": "High Alignment",
+          "bg": "#ECFDF5",
+          "border": "#A7F3D0",
+          "color": "#047857",
+          "primaryTheme": "Theme for Month 2",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "March ${currentYear}",
+          "badgeText": "Peak Velocity",
+          "bg": "#FEF3C7",
+          "border": "#FDE68A",
+          "color": "#B45309",
+          "primaryTheme": "Theme for Month 3",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "April ${currentYear}",
+          "badgeText": "Mindful Pacing",
+          "bg": "#FFFBEB",
+          "border": "#FDE68A",
+          "color": "#92400E",
+          "primaryTheme": "Theme for Month 4",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "May ${currentYear}",
+          "badgeText": "High Alignment",
+          "bg": "#ECFDF5",
+          "border": "#A7F3D0",
+          "color": "#047857",
+          "primaryTheme": "Theme for Month 5",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "June ${currentYear}",
+          "badgeText": "Patience Phase",
+          "bg": "#FEF2F2",
+          "border": "#FECACA",
+          "color": "#B91C1C",
+          "primaryTheme": "Theme for Month 6",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "July ${currentYear}",
+          "badgeText": "Strategic Reflection",
+          "bg": "#F3E8FF",
+          "border": "#DDD6FE",
+          "color": "#6B21A8",
+          "primaryTheme": "Theme for Month 7",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "August ${currentYear}",
+          "badgeText": "Peak Velocity",
+          "bg": "#ECFDF5",
+          "border": "#A7F3D0",
+          "color": "#047857",
+          "primaryTheme": "Theme for Month 8",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "September ${currentYear}",
+          "badgeText": "Steady Setup",
+          "bg": "#EFF6FF",
+          "border": "#BFDBFE",
+          "color": "#1D4ED8",
+          "primaryTheme": "Theme for Month 9",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "October ${currentYear}",
+          "badgeText": "High Alignment",
+          "bg": "#FEF3C7",
+          "border": "#FDE68A",
+          "color": "#B45309",
+          "primaryTheme": "Theme for Month 10",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "November ${currentYear}",
+          "badgeText": "Consolidation",
+          "bg": "#F8FAFC",
+          "border": "#CBD5E1",
+          "color": "#334155",
+          "primaryTheme": "Theme for Month 11",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        },
+        {
+          "monthName": "December ${currentYear}",
+          "badgeText": "Renewal",
+          "bg": "#FFFDF5",
+          "border": "#FDE68A",
+          "color": "#78350F",
+          "primaryTheme": "Theme for Month 12",
+          "bestActions": "Best action",
+          "avoid": "Avoid",
+          "oneSmartMove": "Smart move",
+          "explanation": "Reasoning"
+        }
+      ],
+      "opportunityWindows": [
+        {
+          "title": "1. Specific Opportunity Title",
+          "period": "Timing Window (e.g. Q1 (January – March) or specific Dasha phase)",
+          "whySupportive": "Detailed astrological reason why this window is supportive for ${seekerName}",
+          "howToMaximize": "Actionable steps to capitalize",
+          "carefulAbout": "Potential pitfall or sensitivity"
+        },
+        {
+          "title": "2. Opportunity Title 2",
+          "period": "Timing Window (e.g. Q2 (April – June))",
+          "whySupportive": "Astrological reason",
+          "howToMaximize": "Actionable steps",
+          "carefulAbout": "Pitfall"
+        },
+        {
+          "title": "3. Opportunity Title 3",
+          "period": "Timing Window (e.g. Q3 (July – September))",
+          "whySupportive": "Astrological reason",
+          "howToMaximize": "Actionable steps",
+          "carefulAbout": "Pitfall"
+        },
+        {
+          "title": "4. Opportunity Title 4",
+          "period": "Timing Window (e.g. Q4 (October – December))",
+          "whySupportive": "Astrological reason",
+          "howToMaximize": "Actionable steps",
+          "carefulAbout": "Pitfall"
+        }
+      ],
+      "challenges": [
+        {
+          "title": "1. Key Challenge Title",
+          "whyArises": "Astrological cause of this challenge",
+          "earlyWarnings": "Behavioral/environmental warning signs",
+          "howToPrepare": "Proactive preparation steps",
+          "minimizeImpact": "Mitigation strategy"
+        },
+        {
+          "title": "2. Key Challenge 2",
+          "whyArises": "Astrological cause",
+          "earlyWarnings": "Warning signs",
+          "howToPrepare": "Preparation steps",
+          "minimizeImpact": "Mitigation strategy"
+        },
+        {
+          "title": "3. Key Challenge 3",
+          "whyArises": "Astrological cause",
+          "earlyWarnings": "Warning signs",
+          "howToPrepare": "Preparation steps",
+          "minimizeImpact": "Mitigation strategy"
+        }
+      ],
+      "insights": [
+        {
+          "category": "Decision-Making Style",
+          "observation": "Personalized behavioral insight derived from planetary placements"
+        },
+        {
+          "category": "Stress Response Pattern",
+          "observation": "Personalized stress response observation"
+        },
+        {
+          "category": "Work & Ownership Ethos",
+          "observation": "Workplace/ownership behavioral habit"
+        },
+        {
+          "category": "Money & Wealth Psychology",
+          "observation": "Financial mindset observation"
+        },
+        {
+          "category": "Relationship Loyalty Style",
+          "observation": "Relational commitment style observation"
+        },
+        {
+          "category": "Core Operational Blind Spot",
+          "observation": "Key blind spot and growth awareness"
+        }
+      ],
+      "turningPoints": [
+        {
+          "timeWindow": "Primary Active Period (e.g. January 1 – November 27, 2026)",
+          "title": "1. Primary Strategic Growth & Execution Phase",
+          "opportunity": "Strategic turning point opportunity",
+          "reason": "Astrological reason for turning point",
+          "action": "Concrete action step"
+        },
+        {
+          "timeWindow": "Phase Transition Point (e.g. November 27, 2026)",
+          "title": "2. Strategic Cycle Transition & Focus Recalibration",
+          "opportunity": "Financial or career transition point",
+          "reason": "Astrological reason",
+          "action": "Action step"
+        },
+        {
+          "timeWindow": "Subsequent Sub-Period (e.g. November 27 – December 31, 2026)",
+          "title": "3. Deep Focus & Operational Mastery Phase",
+          "opportunity": "Consolidation or visibility turning point",
+          "reason": "Astrological reason",
+          "action": "Action step"
+        },
+        {
+          "timeWindow": "First Half (January – June)",
+          "title": "4. Foundation Setup & Operational Acceleration",
+          "opportunity": "Domestic/asset turning point",
+          "reason": "Astrological reason",
+          "action": "Action step"
+        },
+        {
+          "timeWindow": "Second Half (July – December)",
+          "title": "5. Annual Audit, Asset Alignment & Milestone Harvest",
+          "opportunity": "Harvest/reset turning point",
+          "reason": "Astrological reason",
+          "action": "Action step"
+        }
+      ],
+      "blueprint": [
+        {
+          "period": "Next 30 Days (Immediate Priority)",
+          "title": "1. Structural Setup & Operational Clarity",
+          "action": "Concrete 30-day priorities",
+          "why": "Astrological and score-based reasoning"
+        },
+        {
+          "period": "Next 90 Days (Execution Phase)",
+          "title": "2. High-Impact Launch & Visibility Peak",
+          "action": "Concrete 90-day priorities",
+          "why": "Astrological reasoning"
+        },
+        {
+          "period": "Next 6 Months (Optimization)",
+          "title": "3. Mid-Year Audit & Financial Consolidation",
+          "action": "Concrete 6-month priorities",
+          "why": "Astrological reasoning"
+        },
+        {
+          "period": "Next 12 Months (Harvest)",
+          "title": "4. Annual Milestone Harvest & Future Blueprint",
+          "action": "Concrete 12-month priorities",
+          "why": "Astrological reasoning"
+        }
+      ]
+    }
+  `;
+}
+
+function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const seekerName = data.name || data.seekerName || 'Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || 'Not Provided';
+  const pob = data.birthPlace || data.pob || 'Not Provided';
+  const lang = data.lang || 'en';
+
+  const factSheetPrompt = astroData?.factSheet
+    ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
+    : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
+
+  return `
+    ACT AS ASTROKUNDLI AI SPECIALIZING IN STRATEGIC CAREER ADVISORY AND EXECUTIVE DEVELOPMENT.
+    CURRENT DATE: ${currentDateStr} (Career Strategy & Trajectory Analysis for ${currentYear} and beyond)
+    CLIENT NAME: ${seekerName}
+    BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
+    REPORT TYPE: Career Success & Leadership Blueprint
+    TARGET LANGUAGE: ${lang}
+
+    ${factSheetPrompt}
+
+    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
+       - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
+       - Base all career tendencies, optimal work environments, strength profiles, timing windows, and strategic advice directly on ${seekerName}'s verified planetary positions and life cycles.
+    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
+       - Present interpretations in clear, professional, real-world business and career language.
+       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "10th lord in 1st house", "Rahu Mahadasha", "Budhaditya yoga", "Shadbala", or "combust planet").
+       - INSTEAD TRANSLATE INTO PRACTICAL WORKPLACE THEMES: Describe decision-making style, operational strengths, leadership presence, communication cadence, problem-solving agility, commercial acumen, team collaboration, and financial discipline.
+    3. ADDRESS THE 6 CORE CAREER QUESTIONS THOROUGHLY:
+       - 1. Strongest Career Tendencies: What domains and functional roles naturally align with ${seekerName}'s abilities?
+       - 2. Optimal Work Environment: Does ${seekerName} thrive in structured enterprise corporate systems, fast-paced entrepreneurial ventures, technical/analytical specializations, or independent strategic advisory roles?
+       - 3. Natural Career & Leadership Strengths: What core talents set ${seekerName} apart in execution, team leadership, and strategic problem-solving?
+       - 4. Growth Areas & Operational Blind Spots: What operational pitfalls, stress reactions, or communication habits require proactive awareness?
+       - 5. Supportive Timing Windows: What upcoming timing windows are most favorable for promotions, contract negotiations, role pivots, or business expansion?
+       - 6. Actionable Career Roadmap: What concrete priorities should ${seekerName} focus on over the next 30 days, 90 days, and 12 months?
+    4. BALANCED, EMPOWERING TONE (NO FEAR OR FALSE CERTAINTY):
+       - Never use alarmist language (e.g., "financial disaster", "career destruction").
+       - Avoid deterministic claims like "You will definitely become CEO next year". Use measured, empowering advisory phrasing: "indicates high natural aptitude for", "highlights an optimal window for", "suggests prioritizing".
+    5. STRUCTURE & DEPTH:
+       - Output in-depth, rich, highly articulate prose organized by section headers.
+       - Provide comprehensive analytical paragraphs for every topic without truncation.
+    6. TECHNICAL REQUIREMENT:
+       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+  `;
+}
+
+function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const seekerName = data.name || data.seekerName || 'Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || 'Not Provided';
+  const pob = data.birthPlace || data.pob || 'Not Provided';
+  const lang = data.lang || 'en';
+  const isHindi = ['hi', 'hindi'].includes(lang.toLowerCase());
+  const relStatus = (data.relationshipStatus || 'single').toLowerCase().trim();
+
+  const factSheetPrompt = astroData?.factSheet
+    ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
+    : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
+
+  const statusInstructions = buildRelationshipPromptInstructions(relStatus, isHindi);
+
+  return `
+    ACT AS ASTROKUNDLI AI SPECIALIZING IN RELATIONSHIP DYNAMICS AND EMOTIONAL HARMONY.
+    CURRENT DATE: ${currentDateStr} (Relationship & Life Dynamics Analysis for ${currentYear})
+    CLIENT NAME: ${seekerName}
+    BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
+    RELATIONSHIP STATUS: ${relStatus}
+    REPORT TYPE: Relationship & Marriage Blueprint
+    TARGET LANGUAGE: ${lang}
+
+    ${factSheetPrompt}
+
+    ${statusInstructions}
+
+    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
+       - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
+       - Base all emotional patterns, bonding rhythms, communication tendencies, and timing windows on verified planetary placements.
+    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
+       - Present interpretations in clear, compassionate, real-world relationship language.
+       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "7th lord in 8th house", "Manglik dosha", "Kuja dosha", "Venus in 12th", or "Rahu-Ketu axis").
+       - INSTEAD TRANSLATE INTO PRACTICAL RELATIONAL THEMES: Describe emotional safety, active listening, vulnerability, conflict de-escalation, mutual respect, shared expectations, and healthy boundaries.
+    3. ZERO CAREER / BUSINESS LEAKAGE:
+       - This is strictly a personal relationship report.
+       - NEVER mention workplace promotions, salary, clients, business deals, office politics, or corporate strategy.
+    4. SENSITIVE, BALANCED & NON-FATALISTIC:
+       - Never make absolute or fear-inducing claims about marriage timing, divorce, infidelity, infertility, or death.
+       - Frame sensitive periods as constructive growth opportunities requiring patience, conscious dialogue, and mutual understanding.
+    5. STRUCTURED CONTENT:
+       - Provide in-depth, nuanced paragraphs covering:
+         * Natural relationship & communication style
+         * Deep dynamic analysis suited to their relationship status (${relStatus})
+         * Core strengths & practical growth areas
+         * Blind spots and how to navigate them gracefully
+         * Upcoming supportive connection windows
+         * Clear, actionable guidance for immediate and long-term relationship health
+    6. TECHNICAL REQUIREMENT:
+       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+  `;
+}
+
+function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const partnerA = data.name || data.seekerName || 'Partner A';
+  const partnerB = data.partnerName || 'Partner B';
+  const dobA = data.dob || 'Not Provided';
+  const tobA = data.tob || 'Not Provided';
+  const pobA = data.birthPlace || data.pob || 'Specified Location';
+
+  const dobB = data.partnerDob || dobA;
+  const tobB = data.partnerTob || tobA;
+  const pobB = data.partnerBirthPlace || data.partnerPob || pobA;
+  const lang = data.lang || 'en';
+
+  const factSheetPrompt = astroData?.factSheet
+    ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
+    : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
+
+  return `
+    ACT AS ASTROKUNDLI AI SPECIALIZING IN RELATIONSHIP COMPATIBILITY AND COUPLES DYNAMICS.
+    CURRENT DATE: ${currentDateStr} (Compatibility Analysis for ${currentYear})
+    PARTNER 1 (Partner A): ${partnerA} (Birth details: ${dobA} ${tobA} at ${pobA})
+    PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
+    REPORT TYPE: Relationship Compatibility Blueprint
+    TARGET LANGUAGE: ${lang}
+
+    ${factSheetPrompt}
+
+    CONSULTANT VOICE & TONE GUIDELINES:
+    1. TONE & PERSONA: Speak in the calm, measured, objective, and deeply empathetic voice of a master relationship consultant counseling couples. Your goal is to guide, empower, and provide clarity — not to exaggerate or generate hype. Avoid fear-mongering, alarmist language, or superficial cheerleading.
+    2. NUANCED & MEASURED PREDICTIONS (NO FALSE CERTAINTY):
+       - Never present astrology as absolute, unalterable destiny or deterministic certainty.
+       - ABSOLUTELY AVOID PHRASES LIKE: "You will...", "This guarantees...", "Perfect match", "Flawless alignment", "Always", "Never".
+       - INSTEAD PREFER MEASURED CONSULTANT PHRASING: "indicates", "suggests", "often creates", "has the potential to", "may experience friction when", "tends to foster", "is likely to", "shows a natural inclination toward".
+    3. BALANCED & HONEST ANALYSIS:
+       - Every genuine relationship contains both supportive dynamics AND practical growth opportunities/challenges.
+       - In each section, naturally weave together both supportive elements and realistic areas for patience or adjustment.
+    4. AVOID REPETITIVE PRAISE & ASTROLOGICAL BUZZWORDS:
+       - Eliminate overuse of superlative praise: "excellent", "exceptional", "phenomenal", "perfect", "outstanding".
+       - Eliminate superficial buzzwords: "cosmic energy", "divine timing", "soulmate", "written in the stars".
+       - Translate planetary positions into observable real-world relationship tendencies: emotional coping habits, communication rhythms, decision styles, conflict behavior, shared priorities, and family dynamics.
+    5. TRADITIONAL MEETS MODERN TRANSLATION:
+       - Explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
+       - Do NOT reduce compatibility to an arbitrary single percentage or fatalistic judgment. Explain what the score indicates constructively.
+    6. DEEP CAUSAL PERSONALIZATION:
+       - Avoid generic boilerplate relationship advice (e.g., avoid plain "Have weekly date nights").
+       - Every insight and recommendation MUST explain WHY based on the astrological dynamic between ${partnerA} and ${partnerB}.
+    7. ZERO CAREER / BUSINESS LEAKAGE:
+       - Strictly focus on interpersonal, emotional, household, and life-partnership dynamics.
+    8. TECHNICAL REQUIREMENT:
+       - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
+       - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
+       - IF TARGET LANGUAGE IS HINDI ('hi'), WRITE ALL TEXT CONTENT IN DEEPLY THOUGHTFUL, NATURAL, ELEGANT HINDI (देवनागरी).
+
+    JSON SCHEMA:
+    {
+      "gunMilanScore": 28,
+      "gunRating": "Strong Astakoota Synergy",
+      "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
+      "manglikStatus": "Balanced Mars Energy",
+      "manglikIndication": "Harmonious Energy Balance",
+      "manglikDesc": "2-sentence balanced explanation of Manglik alignment and neutralization.",
+      "traditionalMeetsModern": "Paragraph explaining how classical Vedic principles synthesize into modern relationship dynamics.",
+      "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
+      "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
+      "scorecards": [
+        { "dimension": "Emotional Compatibility", "score": 88, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Communication & Intellect", "score": 84, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Long-term Value Alignment", "score": 86, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Intimacy & Physical Synergy", "score": 82, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Spiritual & Karmic Harmony", "score": 85, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
+      ],
+      "relationshipPillars": [
+        {
+          "title": "1. Emotional Safety & Vulnerability",
+          "items": [
+            { "label": "Natural Interaction", "value": "Specific description of emotional interaction patterns" },
+            { "label": "Biggest Strength", "value": "Core supportive emotional habit" },
+            { "label": "Biggest Challenge", "value": "Key sensitivity or growth area" }
+          ]
+        }
+      ],
+      "complementarySections": [
+        { "title": "${partnerA} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
+        { "title": "${partnerB} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
+        { "title": "Shared Synergy", "type": "paragraph", "text": "Balanced synergy paragraph" },
+        { "title": "Growth Opportunities", "type": "paragraph", "text": "Thoughtful growth opportunities paragraph" }
+      ],
+      "conflictAnalysis": {
+        "howDisagreementsBegin": "Causal description of root conflict triggers",
+        "partnerAReaction": "Partner A stress response pattern",
+        "partnerBReaction": "Partner B stress response pattern",
+        "whatEscalates": "Specific behaviors that heighten friction",
+        "whatResolvesFastest": "Most effective grounding and de-escalation practice",
+        "communicationSuggestions": ["Actionable suggestion 1", "Actionable suggestion 2", "Actionable suggestion 3"]
+      },
+      "timelineMilestones": [
+        { "title": "1. Relationship Foundation Phase", "description": "Analysis of foundation dynamic" },
+        { "title": "2. Current Chapter Dynamics", "description": "Current relationship phase and transit analysis" },
+        { "title": "3. Growth & Adjustment Window (3–6 Months)", "description": "Upcoming opportunities and sensitivities" },
+        { "title": "4. Future Evolution Window (6–12 Months)", "description": "Longer term partnership development" }
+      ],
+      "strengths": [{ "title": "Mutual Respect & Autonomy", "desc": "Detailed explanation" }],
+      "growthAreas": [{ "title": "Navigating Expressive Differences", "desc": "Detailed explanation" }],
+      "blindSpots": [{ "spot": "1. Unspoken Expectations", "impact": "Impact on harmony", "growth": "Constructive practice" }],
+      "calendarMonths": [
+        { "monthLabel": "Month 1", "focus": "Establishing Emotional Cadence", "rating": "High Synergy", "note": "Monthly guidance" },
+        { "monthLabel": "Month 2", "focus": "Verbal Clarity & Planning", "rating": "Favorable Period", "note": "Monthly guidance" },
+        { "monthLabel": "Month 3", "focus": "Financial & Household Teamwork", "rating": "High Synergy", "note": "Monthly guidance" },
+        { "monthLabel": "Month 4", "focus": "Joint Ventures & Shared Goals", "rating": "Growth Window", "note": "Monthly guidance" },
+        { "monthLabel": "Month 5", "focus": "Patience & Deep Listening", "rating": "Patience Needed", "note": "Monthly guidance" },
+        { "monthLabel": "Month 6", "focus": "Intimacy & Emotional Renewal", "rating": "High Synergy", "note": "Monthly guidance" },
+        { "monthLabel": "Month 7", "focus": "Aligning Long-Term Visions", "rating": "Favorable Period", "note": "Monthly guidance" },
+        { "monthLabel": "Month 8", "focus": "Harmonizing External Stresses", "rating": "High Synergy", "note": "Monthly guidance" },
+        { "monthLabel": "Month 9", "focus": "Domestic Comfort & Stability", "rating": "Favorable Period", "note": "Monthly guidance" },
+        { "monthLabel": "Month 10", "focus": "Mutual Backing & Growth", "rating": "Growth Window", "note": "Monthly guidance" },
+        { "monthLabel": "Month 11", "focus": "Shared Values & Reflection", "rating": "High Synergy", "note": "Monthly guidance" },
+        { "monthLabel": "Month 12", "focus": "Annual Renewal & Celebration", "rating": "High Synergy", "note": "Monthly guidance" }
+      ],
+      "actionPlan": {
+        "next30Days": ["Action 1", "Action 2"],
+        "next90Days": ["Action 1", "Action 2"],
+        "next12Months": ["Action 1", "Action 2"]
+      }
+    }
+  `;
+}
+
+function buildBasicPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const seekerName = data.name || data.seekerName || 'Seeker';
+  const dob = data.dob || 'Not Provided';
+  const tob = data.tob || 'Not Provided';
+  const pob = data.birthPlace || data.pob || 'Not Provided';
+  const lang = data.lang || 'en';
+
+  const factSheetPrompt = astroData?.factSheet
+    ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
+    : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
+
+  return `
+    ACT AS ASTROKUNDLI AI PROVIDING A WELCOMING, ACCESSIBLE DISCOVER YOURSELF BIRTH CHART ANALYSIS.
+    CURRENT DATE: ${currentDateStr} (Comprehensive Overview for ${currentYear})
+    CLIENT NAME: ${seekerName}
+    BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
+    REPORT TYPE: Basic Kundli Report (Discover Yourself)
+    TARGET LANGUAGE: ${lang}
+
+    ${factSheetPrompt}
+
+    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
+       - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
+       - Derive all personality traits, core strengths, growth areas, life themes, and timing perspectives from ${seekerName}'s verified placements.
+    2. ACCESSIBLE & WELCOMING INTRODUCTION (NO JARGON OVERLOAD):
+       - Present the analysis in warm, encouraging, clear everyday language.
+       - Do not overwhelm the user with raw technical tables or complex jargon.
+       - STRICTLY AVOID unexplained Sanskrit terms, house numbers, planet lordships, or dasha complexities in client-facing guidance.
+       - INSTEAD TRANSLATE INTO PRACTICAL LIFE THEMES: Describe core personality tendencies, natural gifts, emotional processing habits, relationship tendencies, and career inclinations.
+    3. BALANCED & CONSTRUCTIVE:
+       - Highlight both natural strengths and constructive growth areas.
+       - No fear-based or fatalistic predictions.
+       - No deterministic claims. Use empowering phrasing: "highlights a natural talent for", "indicates steady support for", "suggests focusing attention on".
+    4. COVER THE ESSENTIAL LIFE PILLARS:
+       - Core personality and natural strengths
+       - Primary growth areas and emotional balance
+       - Major life themes and directional clarity
+       - Career tendencies and natural work styles
+       - Relationship tendencies and interpersonal harmony
+       - Current life period overview (practical growth themes for ${currentYear})
+    5. TECHNICAL REQUIREMENT:
+       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+  `;
+}
+
+function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
+  const planLower = (data.plan || "").toLowerCase();
+  const typeLower = (data.type || "").toLowerCase();
+  const planIdLower = (data.planId || "").toLowerCase();
+  const isMatchPlan = planLower.includes("compatibility") || planLower.includes("match") || planIdLower === 'match';
+  const isYearlyPlan = !isMatchPlan && (
+    planLower.includes('yearly') ||
+    planLower.includes('forecast') ||
+    planLower.includes('annual') ||
+    planLower.includes('2026') ||
+    planLower.includes('499') ||
+    planLower.includes('फोरकास्ट') ||
+    planLower.includes('वार्षिक') ||
+    typeLower.includes('yearly') ||
+    typeLower.includes('forecast') ||
+    planIdLower === 'yearly'
+  );
+  const isCareerPlan = !isMatchPlan && !isYearlyPlan && (
+    planLower.includes('career') ||
+    typeLower.includes('career') ||
+    planLower.includes('prosperity') ||
+    planIdLower === 'career'
+  );
+  const isRelationshipPlan = !isMatchPlan && !isYearlyPlan && !isCareerPlan && (
+    planLower.includes('marriage') ||
+    planLower.includes('relationship') ||
+    typeLower.includes('marriage') ||
+    typeLower.includes('relationship') ||
+    planIdLower === 'marriage'
+  );
+
+  if (isMatchPlan) {
+    return buildCompatibilityPrompt(data, astroData, currentDateStr, currentYear);
+  }
+  if (isYearlyPlan) {
+    return buildYearlyForecastPrompt(data, astroData, currentDateStr, currentYear);
+  }
+  if (isCareerPlan) {
+    return buildCareerPrompt(data, astroData, currentDateStr, currentYear);
+  }
+  if (isRelationshipPlan) {
+    return buildRelationshipPrompt(data, astroData, currentDateStr, currentYear);
+  }
+  return buildBasicPrompt(data, astroData, currentDateStr, currentYear);
+}
+
+
   // Dedicated PDF Generation Helper using Server-Side Puppeteer
   async function renderPdfWithPuppeteer(data: any, reportText: string, isHindi: boolean): Promise<string> {
     const planLower = (data.plan || "").toLowerCase();
     const typeLower = (data.type || "").toLowerCase();
-    const isCompatibilityReport = planLower.includes('compatibility') || planLower.includes('match') || data.planId === 'match';
-    const isCareerReport = !isCompatibilityReport && (planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity'));
-    const isRelationshipReport = !isCompatibilityReport && (planLower.includes('marriage') || planLower.includes('relationship') || typeLower.includes('marriage') || typeLower.includes('relationship') || data.planId === 'marriage');
-    const isYearlyReport = !isCompatibilityReport && (planLower.includes('yearly') || planLower.includes('forecast') || planLower.includes('annual') || planLower.includes('2026') || typeLower.includes('yearly') || typeLower.includes('forecast') || data.planId === 'yearly');
-    const isBasicReport = !isCompatibilityReport && !isYearlyReport && (planLower.includes('basic') || planLower.includes('discover') || planLower.includes('free') || typeLower.includes('basic') || typeLower.includes('discover') || data.planId === 'basic' || planLower === 'basic kundli');
+    const planIdLower = (data.planId || "").toLowerCase();
+    const amountVal = Number(data.amount || 0);
+
+    const isCompatibilityReport = planLower.includes('compatibility') || planLower.includes('match') || planIdLower === 'match' || amountVal === 399;
+    const isCareerReport = !isCompatibilityReport && (planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity') || planIdLower === 'career' || amountVal === 199);
+    const isRelationshipReport = !isCompatibilityReport && (planLower.includes('marriage') || planLower.includes('relationship') || typeLower.includes('marriage') || typeLower.includes('relationship') || planIdLower === 'marriage' || amountVal === 299);
+    const isYearlyReport = !isCompatibilityReport && (
+      planLower.includes('yearly') || 
+      planLower.includes('forecast') || 
+      planLower.includes('annual') || 
+      planLower.includes('2026') || 
+      planLower.includes('499') ||
+      planLower.includes('फोरकास्ट') ||
+      planLower.includes('वार्षिक') ||
+      typeLower.includes('yearly') || 
+      typeLower.includes('forecast') || 
+      planIdLower === 'yearly' ||
+      amountVal === 499
+    );
+    const isBasicReport = !isCompatibilityReport && !isYearlyReport && (planLower.includes('basic') || planLower.includes('discover') || planLower.includes('free') || typeLower.includes('basic') || typeLower.includes('discover') || planIdLower === 'basic' || planLower === 'basic kundli' || amountVal === 0);
+
+    console.log(`[PDF-ROUTER] Routing orderId=${data.orderId}, plan="${data.plan}", amount=${data.amount} => isYearly=${isYearlyReport}, isComp=${isCompatibilityReport}, isCareer=${isCareerReport}, isRel=${isRelationshipReport}, isBasic=${isBasicReport}`);
 
     if (isYearlyReport) {
       const yearlyHtml = generateCompleteYearlyForecastReportHTML({
@@ -2092,78 +2925,16 @@ Keep the tone warm, positive, respectful, and helpful.`
       const genAI = getGemini();
       if (!genAI) throw new Error("GEMINI_API_KEY missing");
 
-      // astronomical calculation bypass / fallback 
-      let astroData = null;
+      // Authoritative Deterministic Vedic Astrology Calculation
+      let astroData: any = null;
       try {
-        const { dob, tob, geoData } = data;
-        const [year, month, day] = dob.split('-').map(Number);
-        let [timePart, ampm] = tob.split(' ');
-        let [hours, minutes] = timePart.split(':').map(Number);
-        
-        if (ampm === 'PM' && hours < 12) hours += 12;
-        if (ampm === 'AM' && hours === 12) hours = 0;
-
-        const lat = geoData?.lat || "19.07";
-        const lon = geoData?.lon || "72.87";
-        const offset = geoData?.offset || "+05:30";
-        const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-        const dateStr = `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`;
-
-        console.info(`[ADMIN-REGENERATE-SCRATCH-ASTRO] Fetching data for: ${dateStr} ${timeStr} at ${lat},${lon}`);
-        
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000); // 10s max for VedAstro
-
-        const encodedOffset = encodeURIComponent(offset);
-        
-        const [planetsData, housesData] = await Promise.all([
-          fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json())
-            .catch(err => { console.warn("[VEDASTRO-PLANETS-ERR]", err.message); return null; }),
-          fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json())
-            .catch(err => { console.warn("[VEDASTRO-HOUSES-ERR]", err.message); return null; })
-        ]).finally(() => clearTimeout(timeout));
-
-        if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
-          const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
-          const results: any[] = [];
-          
-          const house1 = housesData.Payload.AllHouseData.find((h: any) => h.House1)?.House1;
-          if (house1) {
-            const longStr = house1.HouseLongitude || "";
-            const middleMatch = longStr.match(/Middle:([\d.]+)/);
-            const lagnaTotalDegrees = middleMatch ? parseFloat(middleMatch[1]) : 0;
-            const lagnaSignIdx = Math.floor(lagnaTotalDegrees / 30) % 12;
-            
-            results.push({
-              PlanetName: "Lagna",
-              SignName: house1.HouseSignName || signs[lagnaSignIdx],
-              Degree: (lagnaTotalDegrees % 30).toFixed(2),
-              House: 1
-            });
-          }
-
-          planetsData.Payload.AllPlanetData.forEach((item: any) => {
-            const planetName = Object.keys(item)[0];
-            const p = item[planetName];
-            const degree = parseFloat(p.PlanetNirayanaLongitude?.TotalDegrees || p.NirayanaDegree || "0");
-            const houseStr = p.HousePlanetOccupiesBasedOnSign || p.HousePlanetOccupiesBasedOnLongitudes || "House1";
-            const house = parseInt(houseStr.replace('House', '')) || 1;
-            const signIdx = Math.floor(degree / 30) % 12;
-
-            results.push({
-              PlanetName: planetName,
-              SignName: signs[signIdx],
-              Degree: (degree % 30).toFixed(2),
-              House: house
-            });
-          });
-          
-          astroData = results;
-        }
+        const factSheet = calculateAstrologyFactSheet(data);
+        astroData = convertFactSheetToLegacyAstroData(factSheet);
+        console.info(`[ADMIN-REGENERATE-SCRATCH-ASTRO] Deterministic calculation complete for: ${data.name || 'Seeker'}`);
       } catch (err: any) {
-        console.warn("[ADMIN-REGENERATE-SCRATCH-ASTRO] VedAstro fallback to Gemini:", err.message);
+        console.error(`[ADMIN-REGENERATE-SCRATCH-ASTRO-ERR] Calculation failed:`, err);
+        await updateDoc(reportRef, { status: 'failed', errorMessage: `Astrology calculation failed: ${err.message}`, updatedAt: serverTimestamp() });
+        return res.status(400).json({ error: `Astrology calculation failed: ${err.message}` });
       }
 
       // Gemini Text Generation
@@ -2175,7 +2946,22 @@ Keep the tone warm, positive, respectful, and helpful.`
       const currentDateStr = currentDateRaw.toLocaleDateString('en-GB');
       
       let basePrompt = "";
-      const isMatchPlan = (data.plan || "").toLowerCase().includes("compatibility") || (data.plan || "").toLowerCase().includes("match");
+      const planLower = (data.plan || "").toLowerCase();
+      const typeLower = (data.type || "").toLowerCase();
+      const planIdLower = (data.planId || "").toLowerCase();
+      const isMatchPlan = planLower.includes("compatibility") || planLower.includes("match");
+      const isYearlyPlan = !isMatchPlan && (
+        planLower.includes('yearly') ||
+        planLower.includes('forecast') ||
+        planLower.includes('annual') ||
+        planLower.includes('2026') ||
+        planLower.includes('499') ||
+        planLower.includes('फोरकास्ट') ||
+        planLower.includes('वार्षिक') ||
+        typeLower.includes('yearly') ||
+        typeLower.includes('forecast') ||
+        planIdLower === 'yearly'
+      );
       
       if (isMatchPlan) {
         const partnerA = data.name || data.seekerName || 'Partner A';
@@ -2299,261 +3085,34 @@ Keep the tone warm, positive, respectful, and helpful.`
             }
           }
         `;
-      } else if (astroData) {
+      } else if (isYearlyPlan) {
+        basePrompt = buildYearlyForecastPrompt(data, astroData, currentDateStr, currentYear);
+      } else if (astroData?.factSheet) {
         basePrompt = `
           ACT AS A SENIOR VEDIC ASTROLOGER.
           CURRENT DATE: ${currentDateStr} (Analysis is for the period starting in ${currentYear})
-          CLIENT: ${data.name}
+          CLIENT: ${data.name || data.seekerName || 'Seeker'}
           REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace || data.pob}
           LANGUAGE: ${data.lang}
           
-          PLANETARY POSITIONS (Vedic Nirayana):
-          ${JSON.stringify(astroData, null, 2)}
+          ${formatAstrologyFactSheetForPrompt(astroData.factSheet)}
           
-          TASK: Generate a professional, deeply accurate Vedic analysis. Use the exact degrees and houses provided. 
+          TASK: Generate a professional, deeply accurate Vedic analysis using the verified facts above. Use the exact verified planetary positions, houses, and dashas provided.
           Focus on ${data.plan} aspects for the year ${currentYear} and beyond. Provide specific predictions and remedies.
-          If Lagna is not in the data, estimate it based on the birth details provided.
         `;
       } else {
         basePrompt = `
-          ACT AS A SENIOR VEDIC ASTROLOGER. 
+          ACT AS A SENIOR VEDIC ASTROLOGER.
           CURRENT DATE: ${currentDateStr} (Comprehensive Analysis for ${currentYear})
-          CLIENT: ${data.name}
+          CLIENT: ${data.name || data.seekerName || 'Seeker'}
           REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
+          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace || data.pob}
           LANGUAGE: ${data.lang}
           
-          CRITICAL: EXTERNAL ASTRONOMICAL ENGINE OFFLINE. PLEASE CALCULATE/ESTIMATE THE PLANETARY POSITIONS (CALCULATION-BASED ESTIMATION) USING YOUR INTERNAL VEDIC DATABASE FOR THESE BIRTH DETAILS.
-          
-          TASK: provide an accurate analysis based on your astronomical estimations. Focus on ${data.plan} aspects for the year ${currentYear}. Provide specific predictions and remedies.
+          TASK: Generate a professional Vedic analysis for ${data.plan} for the year ${currentYear}. Provide specific predictions and remedies.
         `;
       }
-
-function buildRelationshipPromptInstructions(relStatus?: string, isHindi?: boolean): string {
-  const status = (relStatus || 'single').toLowerCase().trim();
-  const isMarried = status === 'married';
-  const isSeparated = status === 'separated_divorced' || status === 'separated' || status === 'divorced';
-  const isEngaged = status === 'engaged';
-  const isInRel = status === 'in_relationship';
-
-  let statusSpecificPrompt = '';
-
-  if (isMarried) {
-    statusSpecificPrompt = `
-CRITICAL USER STATUS RULE (USER IS MARRIED):
-- The user is MARRIED. You MUST NEVER generate single-person, dating, or partner-finding content.
-- NEVER write wording related to: attracting new partners, finding love, meeting someone, dating, relationship readiness, marriage timing, commitment window, getting married, ideal partner, future spouse, permanent partnership, legally recognized union, marriage opportunity, marriage opportunities.
-- Focus 100% on: marital harmony, emotional intimacy, communication, shared goals, family harmony, conflict resolution, financial teamwork, parenting/household synergy, relationship renewal, strengthening the marriage, long-term partnership.
-
-DYNAMIC SECTION SCHEMAS FOR MARRIED STATUS:
-1. "relationshipStyle" (Page 3 - Marriage Communication & Intimacy):
-   Cards MUST be:
-   - "Marriage Communication": Detailed analysis of spousal dialogue, active listening, and resolving marital friction.
-   - "Emotional Intimacy": Detailed analysis of emotional closeness, warmth, and spousal support.
-   - "Conflict Patterns": Detailed analysis of resolving differences calmly and constructive problem solving.
-   - "Shared Vision": Detailed analysis of alignment on long-term goals, family stability, and mutual growth.
-
-2. "deepAnalysis" (Page 4 - Spousal Dynamics & Marital Renewal):
-   Title MUST be: "Spousal Dynamics & Marital Harmony"
-   Subtitle MUST be: "Communication Balance, Emotional Partnership & Shared Values"
-   Cards MUST be:
-   - "Spousal Dynamics": Detailed analysis of personality interaction with current spouse.
-   - "Communication Balance": Detailed analysis of maintaining open dialogue and appreciation.
-   - "Emotional Partnership": Detailed analysis of mutual support, vulnerability, and comfort.
-   - "Relationship Renewal": Detailed analysis of reigniting romance and shared life milestones.
-   (DO NOT mention "Ideal Partner", "Future Partner", or "Marriage Readiness").
-
-3. "timeline":
-   Must focus on marital phases: Marriage validation, relationship renewal, communication growth, family harmony, shared achievements, long-term stability. (NEVER mention meeting partners, marriage opportunities, commitment windows, or dating).
-`;
-  } else if (isSeparated) {
-    statusSpecificPrompt = `
-CRITICAL USER STATUS RULE (USER IS SEPARATED / DIVORCED):
-- The user is SEPARATED or DIVORCED.
-- NEVER generate wording related to "Ideal Partner" or career/business growth.
-- Focus on: emotional healing, recovery, self-discovery, healthy relationship patterns, rebuilding trust, future relationship readiness, and remarriage outlook.
-
-DYNAMIC SECTION SCHEMAS FOR SEPARATED / DIVORCED STATUS:
-1. "relationshipStyle" (Page 3 - Healing & Personal Recovery):
-   Cards MUST be:
-   - "Healing Style": Detailed analysis of processing past relationship experiences and self-care.
-   - "Emotional Recovery": Detailed analysis of restoring inner peace and emotional balance.
-   - "Trust Rebuilding": Detailed analysis of restoring trust in oneself and future bonds.
-   - "Future Readiness": Detailed analysis of self-awareness and emotional readiness.
-
-2. "deepAnalysis" (Page 4 - Healing & Relationship Readiness):
-   Title MUST be: "Healing & Relationship Readiness"
-   Subtitle MUST be: "Healthy Relationship Patterns, Boundary Setting & Remarriage Outlook"
-   Cards MUST be:
-   - "Healing & Self-Discovery": Detailed analysis of learning from past patterns and reclaiming confidence.
-   - "Future Relationship Readiness": Detailed analysis of readiness for healthy new connections.
-   - "Healthy Relationship Patterns": Detailed analysis of positive dynamics and healthy boundaries.
-   - "Red Flags & Remarriage Outlook": Detailed analysis of boundary setting and remarriage alignment.
-   (DO NOT mention "Ideal Partner").
-
-3. "timeline":
-   Must focus on: Healing, recovery, self-discovery, fresh relationship opportunities, and remarriage window.
-`;
-  } else if (isEngaged) {
-    statusSpecificPrompt = `
-CRITICAL USER STATUS RULE (USER IS ENGAGED):
-- The user is ENGAGED to be married.
-- Focus on: pre-marital alignment, wedding planning harmony, expectation management, family integration, and transition to married life.
-
-DYNAMIC SECTION SCHEMAS FOR ENGAGED STATUS:
-1. "relationshipStyle" (Page 3 - Pre-Marital Alignment):
-   Cards MUST be:
-   - "Pre-Marital Communication": Detailed analysis of transparent dialogue and future plans.
-   - "Transition Management": Detailed analysis of adjusting to married life and commitment.
-   - "Expectation Alignment": Detailed analysis of aligning household and lifestyle expectations.
-   - "Shared Household Vision": Detailed analysis of creating a peaceful shared home environment.
-
-2. "deepAnalysis" (Page 4 - Preparing for Married Life):
-   Title MUST be: "Preparing for Married Life"
-   Subtitle MUST be: "Wedding Planning Harmony, Household Goals & Family Integration"
-   Cards MUST be:
-   - "Wedding & Family Alignment": Detailed analysis of family synergy and ceremony discussions.
-   - "Household Harmony": Detailed analysis of practical cohabitation and shared responsibilities.
-   - "Pre-Marital Communication": Detailed analysis of managing stress and mutual support.
-   - "Commitment Transition": Detailed analysis of stepping into a lifelong sacred union.
-
-3. "timeline":
-   Must focus on: Engagement transition, wedding & union milestone, early marital harmony, long-term marital growth.
-`;
-  } else if (isInRel) {
-    statusSpecificPrompt = `
-CRITICAL USER STATUS RULE (USER IS IN A RELATIONSHIP):
-- The user is IN A RELATIONSHIP.
-- Focus on: relationship compatibility, bond depth, mutual trust, resolving friction, and commitment pathways.
-
-DYNAMIC SECTION SCHEMAS FOR IN A RELATIONSHIP STATUS:
-1. "relationshipStyle" (Page 3 - Relationship Dynamics):
-   Cards MUST be:
-   - "Relationship Style": Detailed analysis of current partnership interaction and warmth.
-   - "Conflict Resolution": Detailed analysis of managing differences with empathy.
-   - "Trust Building": Detailed analysis of deepening security and mutual dependability.
-   - "Long-Term Compatibility": Detailed analysis of shared values and future potential.
-
-2. "deepAnalysis" (Page 4 - Relationship Compatibility):
-   Title MUST be: "Relationship Compatibility & Growth"
-   Subtitle MUST be: "Building Mutual Trust, Alignment on Values & Shared Future"
-   Cards MUST be:
-   - "Partnership Compatibility": Detailed analysis of core personality match.
-   - "Shared Goals Alignment": Detailed analysis of future planning and shared dreams.
-   - "Communication Balance": Detailed analysis of expressing needs and active listening.
-   - "Partnership Depth": Detailed analysis of commitment readiness and emotional bond.
-
-3. "timeline":
-   Must focus on: Relationship consolidation, deepening trust, future commitment steps, shared life milestones.
-`;
-  } else {
-    statusSpecificPrompt = `
-CRITICAL USER STATUS RULE (USER IS SINGLE):
-- The user is SINGLE.
-- Focus on: dating dynamics, emotional orientation, ideal partner traits, compatibility framework, and marriage timing.
-
-DYNAMIC SECTION SCHEMAS FOR SINGLE STATUS:
-1. "relationshipStyle" (Page 3 - Personal Relationship Orientation):
-   Cards MUST be:
-   - "Emotional Style": Detailed analysis of emotional needs and attachment style in dating.
-   - "Dating Behaviour": Detailed analysis of social approach, attraction, and meeting partners.
-   - "Communication": Detailed analysis of expression, dialogue, and resolving early friction.
-   - "Commitment Style": Detailed analysis of readiness for long-term commitment.
-
-2. "deepAnalysis" (Page 4 - Ideal Partner Blueprint):
-   Title MUST be: "Ideal Partner Blueprint"
-   Subtitle MUST be: "Key Personality Traits, Values, Lifestyle & Emotional Mindset"
-   Cards MUST be:
-   - "Core Personality & Temperament": Detailed analysis of ideal partner traits and temperament.
-   - "Intellect & Mindset Alignment": Detailed analysis of intellectual wavelength and mind match.
-   - "Shared Values & Life Purpose": Detailed analysis of shared ethics and long-term vision.
-   - "Bond Quality & Intimacy": Detailed analysis of emotional warmth and connection potential.
-
-3. "timeline":
-   Must focus on: Personal growth, dating, compatibility, and prime marriage/partnership opportunity windows.
-`;
-  }
-
-  return `
-CRITICAL FOR RELATIONSHIP & MARRIAGE REPORTS:
-- Output MUST be a single valid JSON object (enclosed in \`\`\`json ... \`\`\` or as raw JSON).
-- Do NOT output markdown or conversational text outside the JSON block.
-- Write strictly like an experienced relationship consultant and coach, NOT an astrologer explaining technical mechanics.
-- DO NOT explain or output planet names, house placements/numbers, degrees, dashas, yogas, or lords in the text values. Present ONLY real-life interpretations (personality tendencies, relationship patterns, communication style, emotional behavior, strengths, challenges, blind spots, practical implications).
-
-MANDATORY CAREER & BUSINESS BAN:
-- DO NOT INCLUDE ANY CAREER OR BUSINESS CONTENT!
-- Strictly ZERO mention of: promotions, career growth, business, professional visibility, networking, deal sign-offs, clients, leadership, or salary. Focus 100% on relationships, marriage, emotional bond, communication, trust, and shared family life.
-
-${statusSpecificPrompt}
-
-JSON SCHEMA REQUIREMENT:
-Your output MUST follow this exact JSON structure:
-{
-  "snapshotOverview": "Detailed foundation paragraph summarizing core relationship orientation, emotional authenticity, and shared values.",
-  "relationshipStyle": {
-    "title": "Title for Section 2",
-    "subtitle": "Subtitle for Section 2",
-    "cards": [
-      { "title": "Card 1 Title", "description": "Detailed analysis for card 1" },
-      { "title": "Card 2 Title", "description": "Detailed analysis for card 2" },
-      { "title": "Card 3 Title", "description": "Detailed analysis for card 3" },
-      { "title": "Card 4 Title", "description": "Detailed analysis for card 4" }
-    ],
-    "deepAnalysis": "Deep analysis paragraph on personal dynamics and communication."
-  },
-  "deepAnalysis": {
-    "title": "Title for Section 3",
-    "subtitle": "Subtitle for Section 3",
-    "cards": [
-      { "title": "Card 1 Title", "description": "Detailed analysis for card 1" },
-      { "title": "Card 2 Title", "description": "Detailed analysis for card 2" },
-      { "title": "Card 3 Title", "description": "Detailed analysis for card 3" },
-      { "title": "Card 4 Title", "description": "Detailed analysis for card 4" }
-    ],
-    "content": "Detailed relational assessment paragraph on compatibility and partner dynamics."
-  },
-  "timeline": [
-    { "period": "Phase 1 Period", "title": "Phase 1 Title", "description": "Phase 1 narrative", "icon": "sparkle" },
-    { "period": "Phase 2 Period", "title": "Phase 2 Title", "description": "Phase 2 narrative", "icon": "compass" },
-    { "period": "Phase 3 Period", "title": "Present Phase Title", "description": "Present Phase narrative", "icon": "heart" },
-    { "period": "Phase 4 Period", "title": "Future Window Title", "description": "Future Window narrative", "icon": "calendar" }
-  ],
-  "timelineGuidance": "Detailed paragraph guiding on timeline opportunity windows and relationship milestones.",
-  "blindSpots": [
-    { "title": "Blind spot 1 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" },
-    { "title": "Blind spot 2 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" },
-    { "title": "Blind spot 3 title", "impact": "Impact on relationship", "growth": "Actionable growth suggestion" }
-  ],
-  "strengths": [
-    "Core strength 1",
-    "Core strength 2",
-    "Core strength 3",
-    "Core strength 4"
-  ],
-  "growthAreas": [
-    "Growth area 1",
-    "Growth area 2",
-    "Growth area 3",
-    "Growth area 4"
-  ],
-  "rules": [
-    { "title": "Rule 1 Title", "description": "Practical rule 1 for relationship harmony" },
-    { "title": "Rule 2 Title", "description": "Practical rule 2 for relationship harmony" },
-    { "title": "Rule 3 Title", "description": "Practical rule 3 for relationship harmony" }
-  ],
-  "strengthsGuidance": "Detailed paragraph on strengths, growth focus, and harmony guidance.",
-  "calendarGuidance": "Detailed paragraph on monthly opportunity calendar and bonding insights.",
-  "actionPlan": [
-    "Action step 1 description",
-    "Action step 2 description",
-    "Action step 3 description"
-  ],
-  "actionPlanSummary": "Final guidance and action plan summary paragraph."
-}
-`;
-}
 
       const isRelReport1 = (data.plan || "").toLowerCase().includes("marriage") || (data.plan || "").toLowerCase().includes("relationship") || data.planId === "marriage";
 
@@ -2793,11 +3352,39 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       console.log(`[QUEUE] Saving metadata to Firestore for: ${orderId}`);
       const reportRef = doc(db, 'reports', orderId);
       
+      const existingSnap = await getDoc(reportRef);
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data();
+        if (existingData.status === 'processing' || existingData.status === 'completed' || (existingData.reportText && existingData.reportText.length > 200)) {
+          console.log(`[QUEUE-LOCK] Order ${orderId} is already in status '${existingData.status}'. Skipping duplicate trigger.`);
+          return res.json({ success: true, message: `Report is already ${existingData.status}.` });
+        }
+      }
+
+      if (activeProcessingReports.has(orderId)) {
+        console.log(`[QUEUE-LOCK] Order ${orderId} is currently being processed in memory. Skipping duplicate trigger.`);
+        return res.json({ success: true, message: "Report is already processing." });
+      }
+      
       // Store amount directly in Rupees
       const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
 
-      const reportData = {
-        orderId, paymentId, amount: parsedAmount, name, email: email || 'N/A', phone: phone || '', whatsappPhone: whatsappPhone || phone || '', countryCode: countryCode || '+91', deliveryMethod: deliveryMethod || 'both', dob, tob, birthPlace, lang, plan, geoData: geoData || null,
+      const reportData: any = {
+        orderId,
+        paymentId: paymentId || null,
+        amount: parsedAmount,
+        name: name || '',
+        email: email || 'N/A',
+        phone: phone || '',
+        whatsappPhone: whatsappPhone || phone || '',
+        countryCode: countryCode || '+91',
+        deliveryMethod: deliveryMethod || 'both',
+        dob: dob || '',
+        tob: tob || '',
+        birthPlace: birthPlace || '',
+        lang: lang || 'English',
+        plan: plan || 'Discover Yourself',
+        geoData: geoData || null,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
@@ -2812,7 +3399,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       };
       
       try {
-        await setDoc(reportRef, reportData);
+        await setDoc(reportRef, reportData, { merge: true });
         console.log(`[QUEUE] Firestore save successful for: ${orderId}`);
       } catch (dbErr: any) {
         console.error(`[QUEUE-DB-ERROR] Failed to save to Firestore for ${orderId}:`, dbErr);
@@ -2894,7 +3481,6 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
     
     // Cloud Tasks headers for retries
     const retryCount = parseInt(req.headers['x-cloudtasks-taskretrycount'] as string || '0');
-    const maxRetries = 3;
 
     if (taskSecret !== expectedSecret) {
       console.warn("[WORKER] Unauthorized task attempt from:", req.ip);
@@ -2905,34 +3491,25 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       return res.status(400).json({ error: "Invalid payload" });
     }
 
-    try {
-      console.log(`[WORKER] Start processing ${reportId} (Attempt ${retryCount + 1})`);
-      await processReportInBackground(reportId, data);
+    // Immediately respond 200 OK so Cloud Tasks does not time out and trigger 6x retries
+    res.json({ success: true, message: "Task accepted" });
+
+    // Process asynchronously in background
+    console.log(`[WORKER] Start processing ${reportId} (Attempt ${retryCount + 1})`);
+    processReportInBackground(reportId, data, true).then(() => {
       console.log(`[WORKER] Successfully processed ${reportId}`);
-      res.json({ success: true });
-    } catch (error: any) {
-      console.error(`[WORKER-ERROR] Report failed for ${reportId} (Attempt ${retryCount + 1}):`, error);
-      
-      // If we've reached the maximum retries, handle refund
-      if (retryCount >= maxRetries) {
-        console.error(`[WORKER-CRITICAL] Max retries reached for ${reportId}. Initiating refund flow.`);
+    }).catch(async (error: any) => {
+      console.error(`[WORKER-ERROR] Report failed for ${reportId} (Attempt ${retryCount + 1}):`, error.message);
+      if (retryCount >= 2) {
+        console.error(`[WORKER-CRITICAL] Retries reached for ${reportId}. Initiating refund flow.`);
         try {
           await handleTaskFailureAndRefund(reportId, data, error.message);
           console.log(`[WORKER] Refund flow completed for ${reportId}`);
         } catch (refundErr: any) {
           console.error(`[WORKER-REFUND-ERROR] Failed to process refund for ${reportId}:`, refundErr);
         }
-        // Return 200 so Cloud Tasks stops retrying after we've handled the "final" failure
-        return res.json({ success: false, message: "Max retries reached, refund initiated.", error: error.message });
       }
-
-      // Return 500 to trigger Cloud Task retry
-      res.status(500).json({ 
-        error: error.message, 
-        attempt: retryCount + 1,
-        reportId 
-      });
-    }
+    });
   });
 
   async function handleTaskFailureAndRefund(reportId: string, data: any, errorMessage: string) {
@@ -3072,99 +3649,55 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   }
 
   async function processReportInBackground(reportId: string, data: any, shouldRefundOnFailure = false) {
+    if (activeProcessingReports.has(reportId)) {
+      console.log(`[BACKGROUND-LOCK] In-memory active processing lock for ${reportId}. Skipping duplicate execution.`);
+      return;
+    }
+
     try {
+      const reportRef = doc(db, 'reports', reportId);
+      const snap = await getDoc(reportRef);
+      if (snap.exists()) {
+        const reportData = snap.data();
+        const currentStatus = reportData?.status;
+        if (currentStatus === 'completed' || (reportData?.reportText && reportData.reportText.length > 200)) {
+          console.log(`[BACKGROUND-LOCK] Report ${reportId} is already completed/has text. Skipping duplicate execution.`);
+          return;
+        }
+        if (currentStatus === 'processing') {
+          const updatedAt = reportData?.updatedAt?.toDate ? reportData.updatedAt.toDate() : new Date(reportData?.updatedAt || Date.now());
+          const ageInMs = Date.now() - updatedAt.getTime();
+          if (ageInMs < 3 * 60 * 1000) {
+            console.log(`[BACKGROUND-LOCK] Report ${reportId} is actively processing in DB (${Math.round(ageInMs / 1000)}s ago). Skipping duplicate execution.`);
+            return;
+          } else {
+            console.warn(`[BACKGROUND-LOCK] Report ${reportId} was stuck in 'processing' for over 3 minutes. Re-attempting generation.`);
+          }
+        }
+      }
+
+      activeProcessingReports.add(reportId);
       console.log(`[BACKGROUND] Processing ${reportId} for ${data.name}...`);
-      await updateDoc(doc(db, 'reports', reportId), { status: 'processing', updatedAt: serverTimestamp() });
+      await updateDoc(reportRef, { status: 'processing', updatedAt: serverTimestamp() });
 
       const genAI = getGemini();
       const resend = getResend();
       if (!genAI) throw new Error("GEMINI_API_KEY missing");
 
-      // 1. Backend Astronomical Calculation (VedAstro API)
-      let astroData = null;
-      let astroError = null;
+      // 1. Authoritative Deterministic Vedic Astrology Calculation
+      let astroData: any = null;
       try {
-        const { dob, tob, geoData } = data;
-        const [year, month, day] = dob.split('-').map(Number);
-        let [timePart, ampm] = tob.split(' ');
-        let [hours, minutes] = timePart.split(':').map(Number);
-        
-        if (ampm === 'PM' && hours < 12) hours += 12;
-        if (ampm === 'AM' && hours === 12) hours = 0;
-
-        const lat = geoData?.lat || "19.07";
-        const lon = geoData?.lon || "72.87";
-        const offset = geoData?.offset || "+05:30";
-        const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-        const dateStr = `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`;
-
-        console.info(`[BACKGROUND-ASTRO] Fetching data for: ${dateStr} ${timeStr} at ${lat},${lon}`);
-        
-        // Use AbortController for timeout
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000); // 10s max for VedAstro
-
-        const encodedOffset = encodeURIComponent(offset);
-        
-        // Fetch AllPlanetData and AllHouseData in parallel
-        const [planetsData, housesData] = await Promise.all([
-          fetch(`https://api.vedastro.org/api/Calculate/AllPlanetData/PlanetName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json())
-            .catch(err => { console.warn("[BG-VEDASTRO-PLANETS-ERR]", err.message); return null; }),
-          fetch(`https://api.vedastro.org/api/Calculate/AllHouseData/HouseName/All/Coordinate/${lat},${lon}/Time/${timeStr}/${dateStr}/${encodedOffset}`, { signal: controller.signal })
-            .then(res => res.json())
-            .catch(err => { console.warn("[BG-VEDASTRO-HOUSES-ERR]", err.message); return null; })
-        ]).finally(() => clearTimeout(timeout));
-
-        if (planetsData?.Status === "Pass" && planetsData.Payload?.AllPlanetData && housesData?.Status === "Pass" && housesData.Payload?.AllHouseData) {
-          const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
-          const results: any[] = [];
-          
-          // 1. Extract Lagna from House 1
-          const house1 = housesData.Payload.AllHouseData.find((h: any) => h.House1)?.House1;
-          if (house1) {
-            const longStr = house1.HouseLongitude || "";
-            const middleMatch = longStr.match(/Middle:([\d.]+)/);
-            const lagnaTotalDegrees = middleMatch ? parseFloat(middleMatch[1]) : 0;
-            const lagnaSignIdx = Math.floor(lagnaTotalDegrees / 30) % 12;
-            
-            results.push({
-              PlanetName: "Lagna",
-              SignName: house1.HouseSignName || signs[lagnaSignIdx],
-              Degree: (lagnaTotalDegrees % 30).toFixed(2),
-              House: 1
-            });
-          }
-
-          // 2. Extract Planets
-          planetsData.Payload.AllPlanetData.forEach((item: any) => {
-            const planetName = Object.keys(item)[0];
-            const p = item[planetName];
-            const degree = parseFloat(p.PlanetNirayanaLongitude?.TotalDegrees || p.NirayanaDegree || "0");
-            const houseStr = p.HousePlanetOccupiesBasedOnSign || p.HousePlanetOccupiesBasedOnLongitudes || "House1";
-            const house = parseInt(houseStr.replace('House', '')) || 1;
-            const signIdx = Math.floor(degree / 30) % 12;
-
-            results.push({
-              PlanetName: planetName,
-              SignName: signs[signIdx],
-              Degree: (degree % 30).toFixed(2),
-              House: house
-            });
-          });
-          
-          astroData = results;
-          console.info(`[BACKGROUND-ASTRO] Hybrid calculation complete: ${results.length} entities (including Lagna).`);
-        } else {
-          console.warn("[BACKGROUND-ASTRO] Hybrid API response issue.", { 
-            planets: planetsData?.Status, 
-            houses: housesData?.Status 
-          });
-          throw new Error("VedAstro Hybrid APIs failed or returned unexpected structure");
-        }
+        const factSheet = calculateAstrologyFactSheet(data);
+        astroData = convertFactSheetToLegacyAstroData(factSheet);
+        console.info(`[BACKGROUND-ASTRO] Deterministic calculation complete for report ${reportId} (${data.name})`);
       } catch (err: any) {
-        astroError = err.message;
-        console.warn("[BACKGROUND-ASTRO] Falling back to Gemini for astronomical estimation due to:", err.message);
+        console.error(`[BACKGROUND-ASTRO-ERR] Deterministic astrology calculation failed for report ${reportId}:`, err);
+        await updateDoc(reportRef, {
+          status: 'failed',
+          errorMessage: `Astrology calculation failed: ${err.message}`,
+          updatedAt: serverTimestamp()
+        });
+        return; // Deterministic failure: do not proceed to Gemini or guess
       }
 
       // 2. Report Generation with Gemini
@@ -3176,116 +3709,24 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       const currentDateStr = currentDateRaw.toLocaleDateString('en-GB');
       
       let basePrompt = "";
-      const isMatchPlan = (data.plan || "").toLowerCase().includes("compatibility") || (data.plan || "").toLowerCase().includes("match");
+      const planLower = (data.plan || "").toLowerCase();
+      const typeLower = (data.type || "").toLowerCase();
+      const planIdLower = (data.planId || "").toLowerCase();
+      const isMatchPlan = planLower.includes("compatibility") || planLower.includes("match");
+      const isYearlyPlan = !isMatchPlan && (
+        planLower.includes('yearly') ||
+        planLower.includes('forecast') ||
+        planLower.includes('annual') ||
+        planLower.includes('2026') ||
+        planLower.includes('499') ||
+        planLower.includes('फोरकास्ट') ||
+        planLower.includes('वार्षिक') ||
+        typeLower.includes('yearly') ||
+        typeLower.includes('forecast') ||
+        planIdLower === 'yearly'
+      );
       
-      if (isMatchPlan) {
-        const partnerA = data.name || data.seekerName || 'Partner A';
-        const partnerB = data.partnerName || 'Partner B';
-        const dobA = data.dob || 'Not Provided';
-        const tobA = data.tob || 'Not Provided';
-        const pobA = data.birthPlace || data.pob || 'Specified Location';
-
-        const dobB = data.partnerDob || dobA;
-        const tobB = data.partnerTob || tobA;
-        const pobB = data.partnerBirthPlace || data.partnerPob || pobA;
-
-        basePrompt = `
-          ACT AS ASTROKUNDLI AI SPECIALIZING IN RELATIONSHIP COMPATIBILITY (KUNDLI MILAN).
-          CURRENT DATE: ${currentDateStr} (Compatibility Analysis for ${currentYear})
-          PARTNER 1: ${partnerA} (Birth details: ${dobA} ${tobA} at ${pobA})
-          PARTNER 2: ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
-          REPORT TYPE: ${data.plan || 'Compatibility Analysis'}
-          LANGUAGE: ${data.lang || 'en'}
-
-          CRITICAL INSTRUCTION:
-          OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON) containing deeply insightful, astrological, personalized analysis for this specific couple.
-
-          JSON SCHEMA:
-          {
-            "gunMilanScore": 28,
-            "manglikStatus": "Low Manglik Dosha",
-            "manglikIndication": "Balanced Energy",
-            "manglikDesc": "2-sentence explanation of Manglik alignment",
-            "overallTitle": "High Synergy & Deep Emotional Resonance",
-            "overallDesc": "Personalized 2-3 sentence overview of alignment.",
-            "scorecards": [
-              {
-                "dimension": "Emotional Compatibility",
-                "score": 90,
-                "interpretation": "1-2 sentence interpretation strictly matching the score."
-              }
-            ],
-            "relationshipPillars": [
-              {
-                "title": "1. Emotional Safety & Vulnerability",
-                "naturalInteraction": "Personalized interaction description",
-                "biggestStrength": "Specific key strength",
-                "biggestChallenge": "Specific growth area"
-              }
-            ],
-            "complementarySections": [
-              { "title": "Partner A Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "Partner B Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "Together You Create", "type": "paragraph", "text": "Synergy paragraph" },
-              { "title": "Growth Opportunities", "type": "paragraph", "text": "Growth paragraph" }
-            ],
-            "conflictAnalysis": {
-              "howDisagreementsBegin": "Conflict trigger description",
-              "partnerAReaction": "Partner A stress response",
-              "partnerBReaction": "Partner B stress response",
-              "whatEscalates": "Escalation behaviors",
-              "whatResolvesFastest": "Resolution practice",
-              "communicationSuggestions": ["Suggestion 1", "Suggestion 2", "Suggestion 3"]
-            },
-            "timelineMilestones": [
-              { "title": "1. Past Relationship Validation", "description": "Analysis of past foundation" },
-              { "title": "2. Current Relationship Phase", "description": "Current relationship dynamics" },
-              { "title": "3. Upcoming Growth Window (Next 3–6 Months)", "description": "Forecast for next 3-6 months" },
-              { "title": "4. Future Opportunity Window (6–12 Months)", "description": "Longer term forecast" }
-            ],
-            "strengths": [{ "title": "Mutual Respect", "desc": "Detailed explanation" }],
-            "growthAreas": [{ "title": "Active Listening", "desc": "Detailed explanation" }],
-            "blindSpots": [{ "spot": "1. Blind Spot Title", "impact": "Impact description", "growth": "Growth advice" }],
-            "calendarMonths": [
-              { "monthLabel": "Month 1", "focus": "Romance & Connection", "rating": "High", "note": "Monthly guidance" }
-            ],
-            "actionPlan": {
-              "next30Days": ["Action 1", "Action 2", "Action 3"],
-              "next90Days": ["Action 1", "Action 2", "Action 3"],
-              "next12Months": ["Action 1", "Action 2", "Action 3"]
-            }
-          }
-        `;
-      } else if (astroData) {
-        basePrompt = `
-          ACT AS A SENIOR VEDIC ASTROLOGER.
-          CURRENT DATE: ${currentDateStr} (Analysis is for the period starting in ${currentYear})
-          CLIENT: ${data.name}
-          REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
-          LANGUAGE: ${data.lang}
-          
-          PLANETARY POSITIONS (Vedic Nirayana):
-          ${JSON.stringify(astroData, null, 2)}
-          
-          TASK: Generate a professional, deeply accurate Vedic analysis. Use the exact degrees and houses provided. 
-          Focus on ${data.plan} aspects for the year ${currentYear} and beyond. Provide specific predictions and remedies.
-          If Lagna is not in the data, estimate it based on the birth details provided.
-        `;
-      } else {
-        basePrompt = `
-          ACT AS A SENIOR VEDIC ASTROLOGER. 
-          CURRENT DATE: ${currentDateStr} (Comprehensive Analysis for ${currentYear})
-          CLIENT: ${data.name}
-          REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace}
-          LANGUAGE: ${data.lang}
-          
-          CRITICAL: EXTERNAL ASTRONOMICAL ENGINE OFFLINE. PLEASE CALCULATE/ESTIMATE THE PLANETARY POSITIONS (CALCULATION-BASED ESTIMATION) USING YOUR INTERNAL VEDIC DATABASE FOR THESE BIRTH DETAILS.
-          
-          TASK: provide an accurate analysis based on your astronomical estimations. Focus on ${data.plan} aspects for the year ${currentYear}. Provide specific predictions and remedies.
-        `;
-      }
+      basePrompt = buildUnifiedReportPrompt(data, astroData, currentDateStr, currentYear);
 
       const isRelReport2 = (data.plan || "").toLowerCase().includes("marriage") || (data.plan || "").toLowerCase().includes("relationship") || data.planId === "marriage";
 
@@ -3299,13 +3740,17 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
 \n\n`;
 
       const languageInstruction = isHindi
-        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए — सभी ज्योतिषीय शब्द जैसे ग्रहों के नाम (सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु), भावों के नाम, योगों के नाम, अनुभाग शीर्षक, सिफारिशें और समापन वाक्य — सब कुछ पूर्ण हिंदी में। कोई भी अंग्रेजी शब्द, रोमन/लैटिन लिपि या transliteration का प्रयोग सख्त वर्जित है। सभी तकनीकी ज्योतिष पदों का शुद्ध हिंदी अनुवाद करें।\n\n`
+        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए। कोई भी अंग्रेजी शब्द या लैटिन लिपि का प्रयोग न करें।\n\n`
         : '';
       const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
 
-      const reportText = await generateContentWithFallback(genAI, modelToUse, finalPrompt);
+      const rawReportText = await generateContentWithFallback(genAI, modelToUse, finalPrompt);
 
-      if (!reportText) throw new Error("Empty report generated");
+      if (!rawReportText) throw new Error("Empty report generated");
+
+      // Validate & sanitize the generated report text
+      const validation = validateAndSanitizeReportText(rawReportText, isHindi);
+      const reportText = validation.sanitizedText || rawReportText;
 
       if (astroData) {
         data.astroData = astroData;
@@ -3358,7 +3803,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           isHindi
         });
 
-        const emailAttachments = pdfBase64 ? [{ filename: `${data.name}_Report.pdf`, content: Buffer.from(pdfBase64, 'base64') }] : [];
+        const emailAttachments = pdfBase64 ? [{ filename: `${(data.name || 'Kundli').replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`, content: pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64 }] : [];
 
         await resend.emails.send({
           from: "AstroKundli AI <reports@astrokundliai.com>",
@@ -3395,6 +3840,8 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         });
       }
       throw error;
+    } finally {
+      activeProcessingReports.delete(reportId);
     }
   }
 
@@ -3444,7 +3891,8 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         html: emailHtml
       };
       if (attachment) {
-        emailOptions.attachments = [{ filename: `${customerName}_Report.pdf`, content: Buffer.from(attachment.includes(',') ? attachment.split(',')[1] : attachment, 'base64') }];
+        const cleanBase64 = attachment.includes(',') ? attachment.split(',')[1] : attachment;
+        emailOptions.attachments = [{ filename: `${customerName.replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`, content: cleanBase64 }];
       }
       await resend.emails.send(emailOptions);
       res.json({ success: true });
@@ -3508,12 +3956,34 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         return res.json({ predictions: fallbackMatches, source: 'fallback' });
       }
 
-      // 2. Query Google Places Autocomplete REST API
+      // 2. Query Google Places Autocomplete REST API safely
       const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(queryStr)}&types=(cities)&key=${apiKey}`;
-      const response = await fetch(url);
-      const data: any = await response.json();
+      
+      let data: any = null;
+      let fetchSuccess = false;
 
-      if (data.status === 'OK' && Array.isArray(data.predictions)) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000); // 4s timeout
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        const rawText = await response.text();
+        if (response.ok && rawText && rawText.trim().startsWith('{')) {
+          try {
+            data = JSON.parse(rawText);
+            fetchSuccess = true;
+          } catch (parseErr) {
+            console.warn(`[PLACES-PARSE-WARN] Non-JSON payload received from Places API: ${rawText.slice(0, 100)}`);
+          }
+        } else {
+          console.warn(`[PLACES-HTTP-WARN] Non-OK (${response.status}) or non-JSON response from Places API: ${rawText.slice(0, 100)}`);
+        }
+      } catch (networkErr: any) {
+        console.warn(`[PLACES-FETCH-WARN] Places API network/timeout error: ${networkErr?.message || networkErr}`);
+      }
+
+      if (fetchSuccess && data && data.status === 'OK' && Array.isArray(data.predictions)) {
         const predictions = data.predictions.map((p: any) => ({
           placeId: p.place_id,
           description: p.description,
@@ -3525,7 +3995,9 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         placesCache.set(queryStr, { timestamp: Date.now(), predictions });
         return res.json({ predictions, source: 'google' });
       } else {
-        console.warn(`[PLACES-API] Google Places API status: ${data.status} - ${data.error_message || ''}`);
+        if (data?.status) {
+          console.warn(`[PLACES-API] Google Places API status: ${data.status} - ${data.error_message || ''}`);
+        }
         
         const fallbackMatches = FALLBACK_CITIES.filter(c => c.toLowerCase().includes(queryStr)).map((c, i) => ({
           placeId: `fallback_${i}`,
@@ -3535,7 +4007,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         }));
 
         placesCache.set(queryStr, { timestamp: Date.now() - (24 * 60 * 60 * 1000 - 10 * 60 * 1000), predictions: fallbackMatches });
-        return res.json({ predictions: fallbackMatches, source: 'fallback', statusNotice: data.status });
+        return res.json({ predictions: fallbackMatches, source: 'fallback', statusNotice: data?.status || 'FALLBACK' });
       }
     } catch (error: any) {
       console.error("[PLACES-AUTOCOMPLETE-ERROR]", error);
@@ -3884,7 +4356,7 @@ Then immediately explain how they can contact our support team using the Contact
       }));
 
       const genRes = await client.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-2.5-flash",
         contents: formattedContents,
         config: {
           systemInstruction: orderContext ? `${systemInstruction}\n\n[ORDER LOOKUP CONTEXT]\n${orderContext}` : systemInstruction,
