@@ -91,6 +91,7 @@ export interface CompatibilityProfile {
     factSheet: AstrologyFactSheet;
     lagnaSign: string;
     lagnaSignHi: string;
+    lagnaSignIdx: number;
     lagnaDegree: number;
     lagnaNakshatra: string;
     moonSign: string;
@@ -105,6 +106,7 @@ export interface CompatibilityProfile {
     mercurySign: string;
     jupiterSign: string;
     saturnSign: string;
+    housePlanets: Record<number, string[]>;
   };
   partnerB: {
     name: string;
@@ -114,6 +116,7 @@ export interface CompatibilityProfile {
     factSheet: AstrologyFactSheet;
     lagnaSign: string;
     lagnaSignHi: string;
+    lagnaSignIdx: number;
     lagnaDegree: number;
     lagnaNakshatra: string;
     moonSign: string;
@@ -128,6 +131,7 @@ export interface CompatibilityProfile {
     mercurySign: string;
     jupiterSign: string;
     saturnSign: string;
+    housePlanets: Record<number, string[]>;
   };
   ashtakoota: AshtakootaResult;
   manglik: ManglikCoupleAlignment;
@@ -204,6 +208,32 @@ export function cleanMarkdownText(text: string): string {
     .replace(/```[\s\S]*?```/g, '')
     .replace(/\[\/?(CARD|CALLOUT|SECTION|GRID)\]/gi, '')
     .trim();
+}
+
+export function extractHousePlanets(factSheet: AstrologyFactSheet): Record<number, string[]> {
+  const housePlanets: Record<number, string[]> = {};
+  const lagnaSignIdx = factSheet?.ascendant?.signIndex ?? 0;
+  const PLANET_CODES: Record<string, string> = {
+    Sun: 'Su',
+    Moon: 'Mo',
+    Mars: 'Ma',
+    Mercury: 'Me',
+    Jupiter: 'Ju',
+    Venus: 'Ve',
+    Saturn: 'Sa',
+    Rahu: 'Ra',
+    Ketu: 'Ke'
+  };
+  if (factSheet?.planets) {
+    Object.entries(factSheet.planets).forEach(([pName, pData]: [string, any]) => {
+      const hNum = pData.house || (((pData.signIndex - lagnaSignIdx + 12) % 12) + 1);
+      if (!housePlanets[hNum]) housePlanets[hNum] = [];
+      const code = PLANET_CODES[pName] || pName.substring(0, 2);
+      housePlanets[hNum].push(code);
+    });
+  }
+  if (!housePlanets[1]) housePlanets[1] = ['Lg'];
+  return housePlanets;
 }
 
 // -------------------------------------------------------------
@@ -645,8 +675,10 @@ export function deriveCompatibilityProfile(
       factSheet: factSheetA,
       lagnaSign: ascA.sign,
       lagnaSignHi: SIGNS_HI[ascA.signIndex],
+      lagnaSignIdx: ascA.signIndex,
       lagnaDegree: ascA.degreeInSign,
       lagnaNakshatra: `${ascA.nakshatra} (Pada ${ascA.pada})`,
+      housePlanets: extractHousePlanets(factSheetA),
       moonSign: moonA.sign,
       moonSignHi: SIGNS_HI[moonA.signIndex],
       moonDegree: moonA.degreeInSign,
@@ -668,8 +700,10 @@ export function deriveCompatibilityProfile(
       factSheet: factSheetB,
       lagnaSign: ascB.sign,
       lagnaSignHi: SIGNS_HI[ascB.signIndex],
+      lagnaSignIdx: ascB.signIndex,
       lagnaDegree: ascB.degreeInSign,
       lagnaNakshatra: `${ascB.nakshatra} (Pada ${ascB.pada})`,
+      housePlanets: extractHousePlanets(factSheetB),
       moonSign: moonB.sign,
       moonSignHi: SIGNS_HI[moonB.signIndex],
       moonDegree: moonB.degreeInSign,

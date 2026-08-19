@@ -24,10 +24,10 @@ export default function LiveSocialProofToast({ lang }: LiveSocialProofToastProps
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    // Initial delay before showing first social proof toast
+    // Initial delay before showing first social proof toast (allow user to explore first)
     const initialTimer = setTimeout(() => {
       setIsVisible(true);
-    }, 6000);
+    }, 22000);
 
     return () => clearTimeout(initialTimer);
   }, []);
@@ -35,17 +35,17 @@ export default function LiveSocialProofToast({ lang }: LiveSocialProofToastProps
   useEffect(() => {
     if (!isVisible) return;
 
-    // Show toast for 6.5 seconds, then hide for 14 seconds, then switch to next
+    // Show toast for 5.5 seconds, then hide for 28 seconds before next
     const hideTimer = setTimeout(() => {
       setIsVisible(false);
       
       const nextTimer = setTimeout(() => {
         setCurrentIdx((prev) => (prev + 1) % proofEvents.length);
         setIsVisible(true);
-      }, 14000);
+      }, 28000);
 
       return () => clearTimeout(nextTimer);
-    }, 6500);
+    }, 5500);
 
     return () => clearTimeout(hideTimer);
   }, [isVisible, currentIdx]);

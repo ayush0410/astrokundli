@@ -21,10 +21,17 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
   const faqs = [
     {
       category: 'accuracy',
-      qEn: 'How accurate are the Vedic Kundli calculations?',
-      qHi: 'वैदिक कुंडली की गणनाएं कितनी सटीक हैं?',
-      aEn: 'Our reports utilize high-precision planetary ephemeris algorithms combined with classical Brihat Parashara Hora Shastra principles. Calculations account for exact latitude, longitude, and timezone down to the second, achieving 99.8% mathematical precision.',
-      aHi: 'हमारी रिपोर्ट्स उच्च-सटीक प्लेनेटरी एफामेरिस एल्गोरिदम और शास्त्रीय बृहत् पराशर होरा शास्त्र के सिद्धांतों का उपयोग करती हैं। गणनाएं सेकंड तक सटीक अक्षांश, देशांतर और समय क्षेत्र पर आधारित होती हैं, जिससे 99.8% गणितीय सटीकता मिलती है।'
+      qEn: 'Why should I use AstroKundli AI instead of a general AI tool?',
+      qHi: 'मुझे सामान्य AI टूल के बजाय AstroKundli AI का उपयोग क्यों करना चाहिए?',
+      aEn: "General AI tools can answer astrology questions, but you still need to provide the right context, know what to ask, and make sense of the response. AstroKundli AI is designed specifically around Vedic astrology: your birth details are used to calculate your chart first, and the resulting astrological factors are then organized into a structured, personalized report. You don't need to know astrology or formulate detailed prompts.",
+      aHi: 'सामान्य AI टूल ज्योतिष संबंधी सवालों के जवाब दे सकते हैं, लेकिन आपको सही संदर्भ प्रदान करना होता है, यह जानना होता है कि क्या पूछना है, और उत्तर को समझना होता है। AstroKundli AI को विशेष रूप से वैदिक ज्योतिष के आधार पर तैयार किया गया है: पहले आपके जन्म विवरण से आपकी कुंडली की गणना की जाती है, और फिर प्राप्त ज्योतिषीय कारकों को एक संरचित, व्यक्तिगत रिपोर्ट में व्यवस्थित किया जाता है। आपको ज्योतिष जानने या विस्तृत प्रॉम्प्ट बनाने की आवश्यकता नहीं है।'
+    },
+    {
+      category: 'accuracy',
+      qEn: 'How are the Vedic Kundli calculations performed?',
+      qHi: 'वैदिक कुंडली की गणनाएं कैसे की जाती हैं?',
+      aEn: 'Our reports utilize high-precision planetary ephemeris algorithms combined with classical Brihat Parashara Hora Shastra principles. Calculations account for exact latitude, longitude, and timezone down to the second, calculating your Ascendant, houses, Nakshatras, and Vimshottari Dashas before AI interpretation.',
+      aHi: 'हमारी रिपोर्ट्स उच्च-सटीक प्लेनेटरी एफामेरिस एल्गोरिदम और शास्त्रीय बृहत् पराशर होरा शास्त्र के सिद्धांतों का उपयोग करती हैं। गणनाएं सेकंड तक सटीक अक्षांश, देशांतर और समय क्षेत्र पर आधारित होती हैं, जिससे AI व्याख्या से पहले आपके लग्न, भाव, नक्षत्र और विंशोत्तरी दशा की सटीक गणना की जाती है।'
     },
     {
       category: 'delivery',

@@ -594,7 +594,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
             : '"Your birth chart reveals innate potential and celestial timing. Your conscious choices and purposeful actions shape your path."'}
         </p>
         <div style="font-size: 11px; color: #94A3B8;">
-          <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; text-decoration: none; font-weight: 700;">https://astrokundliai.com</a>
+          <a href="https://astrokundliai.com" target="_blank" style="color: #B45309; text-decoration: none; font-weight: 700;">astrokundliai.com</a>
         </div>
       </div>
     </div>

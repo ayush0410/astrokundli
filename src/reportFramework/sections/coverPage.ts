@@ -125,7 +125,7 @@ export function renderCoverPageSection(
           ${getReportSvgIcon('authenticated', 14, '#059669')}
           <span>Confirmed & Authenticated by AstroKundli AI Computational Engine</span>
         </div>
-        <div>https://astrokundliai.com</div>
+        <div><a href="https://astrokundliai.com" target="_blank" style="color: inherit; text-decoration: none;">astrokundliai.com</a></div>
       </div>
 
     </div>

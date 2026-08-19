@@ -129,7 +129,7 @@ export function renderPageFooter(leftText = 'Confidential Career Advisory', curr
   return `
     <div class="page-footer-bar avoid-break">
       <span>${leftText}</span>
-      <span>https://astrokundliai.com</span>
+      <span><a href="https://astrokundliai.com" target="_blank" style="color: inherit; text-decoration: none;">astrokundliai.com</a></span>
       ${currentPage ? `<span>Page ${currentPage} ${totalPages ? `of ${totalPages}` : ''}</span>` : ''}
     </div>
   `;
@@ -188,7 +188,7 @@ export function renderCoverPageContainer(
 
         <!-- Footer Note -->
         <div style="text-align: center; font-size: 12.5px; color: ${DESIGN_TOKENS.colors.slate[600]}; font-weight: 500; margin-top: 4px;">
-          Privately Prepared by AstroKundli AI • https://astrokundliai.com
+          Privately Prepared by AstroKundli AI • <a href="https://astrokundliai.com" target="_blank" style="color: inherit; text-decoration: none; font-weight: 600;">astrokundliai.com</a>
         </div>
 
       </div>
@@ -282,7 +282,7 @@ export function renderReportClosingPage(options: ReportClosingPageOptions): stri
 
       <div style="border-top: 1px solid #E2E8F0; padding-top: 14px; font-size: 12px; color: #64748B; line-height: 1.4;">
         ${crossReportText}<br/>
-        <a href="${websiteUrl}" target="_blank" style="color: #B45309; font-size: 12.5px; text-decoration: none; font-weight: 700;">${websiteUrl}</a>
+        <a href="${websiteUrl}" target="_blank" style="color: #B45309; font-size: 12.5px; text-decoration: none; font-weight: 700;">astrokundliai.com</a>
       </div>
 
     </div>

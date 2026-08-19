@@ -27,6 +27,8 @@ import {
   X,
   ChevronRight,
   Compass,
+  Layers,
+  FileText,
   Menu,
   Headphones,
   Instagram,
@@ -73,7 +75,32 @@ const content: any = {
     hero: { tagline: "Instant AI Vedic Kundli", headline: "Your sun sign is just the headline. Here's your full story..", subheadline: "Within minutes you'll discover Why you think differently Why relationships repeat Your strongest life advantage Your biggest blind spot", cta: "Unlock My Destiny", getNow: "Get your free report now" },
     howItWorks: { title: "Flow of the Stars", steps: [ { title: "Fill Details", desc: "Name, Date, Time, and Place of birth. Select Hindi or English." }, { title: "AI Analysis", desc: "Our Vedic system & neural engine process your patterns instantly." }, { title: "Instant Delivery", desc: "Receive your PDF by Email within minutes." } ] },
     whatsInside: { title: "What's in your report?", items: [ "High-Precision Astronomical AI Hybrid", "Executive Summary of Your Destiny", "Career, Wealth & Health Deep Analysis", "Propitious Phases & Date Windows", "Specific Actions & Astro-Remedies" ], sampleCta: "View Sample Report", explorePremiumCta: "Explore Premium Kundlis" },
-    benefits: { title: "Why AstroKundliAI?", items: [ { icon: <Compass className="w-6 h-6 text-amber-600" />, title: "Precision Astro-Hybrid", desc: "Highly precise mathematical calculations based on Vedic mathematical algorithms and advanced AI models." }, { icon: <Zap className="w-6 h-6 text-amber-600" />, title: "24/7 Fast Delivery", desc: "No waiting for human astrologers. Instant reports delivered within minutes." }, { icon: <Globe className="w-6 h-6 text-amber-600" />, title: "Hindi + English", desc: "Get perfect clarity in the language you are most comfortable with." }, { icon: <ShieldCheck className="w-6 h-6 text-amber-600" />, title: "Private & Secure", desc: "Your birth data is used only for generation and is never shared with third parties." } ] },
+    benefits: { 
+      title: "Why AstroKundli AI?", 
+      subtitle: "Your chart is calculated first. AI helps interpret it.",
+      items: [ 
+        { 
+          icon: <Compass className="w-6 h-6 text-amber-600" />, 
+          title: "Calculated From Your Birth Chart", 
+          desc: "Your Ascendant, planets, houses, Nakshatras and timing cycles are calculated from your birth details using a dedicated Vedic astrology engine." 
+        }, 
+        { 
+          icon: <Layers className="w-6 h-6 text-amber-600" />, 
+          title: "Structured Vedic Analysis", 
+          desc: "You don't need to know what questions to ask. Each report follows a carefully designed framework focused on the area you want to understand." 
+        }, 
+        { 
+          icon: <Sparkles className="w-6 h-6 text-amber-600" />, 
+          title: "Personalized Guidance", 
+          desc: "AI interprets your calculated chart factors into clear, practical insights tailored to your career, relationships, finances or year ahead." 
+        }, 
+        { 
+          icon: <FileText className="w-6 h-6 text-amber-600" />, 
+          title: "A Report You Can Keep", 
+          desc: "Get a beautifully structured report in English or Hindi that you can read, revisit and print whenever you need it." 
+        } 
+      ] 
+    },
     pricing: { title: "Select Your Kundli", sub: "Choose from our complimentary starter service or dive into premium professional Vedic analyses.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", originalPrice: "₹398", desc: "Concise overview of personality & life traits, delivered as a complimentary planetary overview.", features: ["Personality overview", "Life tendencies", "Instant PDF"], cta: "Unlock My Destiny" }, { id: 'yearly', name: "2026 Life Forecast", price: "₹499", originalPrice: "₹998", desc: "A deeper look at the broader year ahead.", badge: "Recommended", features: ["Year overview", "Month windows", "Propitious phases"], cta: "Get Full Forecast" }, { id: 'match', name: "Compatibility Analysis", price: "₹399", originalPrice: "₹798", desc: "Horoscope Matching & Compatibility Report.", popular: true, badge: "Most Popular", features: ["Astagoota compatibility", "Couple Gun Milan points", "Relationship harmony remedies"], cta: "Analyze Compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: "₹299", originalPrice: "₹598", desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Unlock Relationship & Marriage Blueprint" }, { id: 'career', name: "Career & Wealth Blueprint", price: "₹199", originalPrice: "₹398", desc: "Deep dive into strengths & professional timing.", features: ["Career strengths", "Suitable fields", "Rough timing"], cta: "Unlock Prosperity Path" } ] },
     form: { title: "Vedic astrology needs your exact birth time & place to calculate your real planetary positions - that's what makes this more accurate than a sun-sign horoscope.", fields: { name: "Name", dob: "Date of Birth", tob: "Time of Birth", birthPlace: "Birth Place", lang: "Language", type: "Report Type", email: "Email Address", phone: "Contact Number" }, submit: "Proceed to Payment", processing: "Processing...", selectState: "Select State", contactNote: "* Optional: Provide an email to receive your report directly.", langEnglish: "English", langHindi: "Hindi", agreement: { title: "I understand:", items: [ "Reports are generated with high-precision mathematical models and AI synthesis.", "No refund shall be processed after successful report generation.", "In case of report generation failure, refund shall be automatically processed." ] }, accuracyNote: "High-Precision Astro Calculations" },
     result: {
@@ -91,7 +118,39 @@ const content: any = {
     alerts: { reportNotAvailable: "Report data is not available for download.", pdfFailed: "PDF generation failed.", shareNotSupported: "Sharing not supported.", contactRequired: "Please provide email or phone.", verifyFailed: "Payment Verification Failed!", verifyError: "Verification error.", paymentFailed: "Payment Failed: ", error: "Error: " },
     pdf: { page: "Page", of: "of", footer: "- AstroKundli - Peek Into Your Destiny", dateLabel: "DATE:" },
     common: { selectedPlan: "Selected:" },
-    faq: { title: "Common Inquiries", items: [ { q: "How accurate is the AI?", a: "Our AI is trained on centuries of Vedic data, providing high-precision mathematical calculations 24/7." }, { q: "Will I really get it in minutes?", a: "Yes, our automated systems generate and deliver your report via email almost instantly." }, { q: "Is my privacy protected?", a: "We only use your data for generation. No public profiles or shared data." }, { q: "I entered an incorrect email ID. How do I get my report?", a: "Reach out to the support team with your order id and the correct email address. They will manually extract your report and resend it to your correct email ID." }, { q: "Payment successful but I did not receive my report. What do I do?", a: "Reach out to the support team with your order id. They will verify your order and extract the report manually to send to you." }, { q: "What payment methods are supported?", a: "We support multiple secure payment options, including popular cards, UPI platforms, and net banking gateways." } ] },
+    faq: { 
+      title: "Common Inquiries", 
+      items: [ 
+        { 
+          q: "Why should I use AstroKundli AI instead of a general AI tool?", 
+          a: "General AI tools can answer astrology questions, but you still need to provide the right context, know what to ask, and make sense of the response. AstroKundli AI is designed specifically around Vedic astrology: your birth details are used to calculate your chart first, and the resulting astrological factors are then organized into a structured, personalized report. You don't need to know astrology or formulate detailed prompts." 
+        },
+        { 
+          q: "How are the Vedic calculations performed?", 
+          a: "Our reports are calculated first using dedicated Vedic mathematical algorithms based on your exact birth coordinates and time, with AI interpreting the resulting astrological factors into a structured report." 
+        }, 
+        { 
+          q: "Will I really get it in minutes?", 
+          a: "Yes, our automated systems generate and deliver your report via email almost instantly." 
+        }, 
+        { 
+          q: "Is my privacy protected?", 
+          a: "We only use your data for generation. No public profiles or shared data." 
+        }, 
+        { 
+          q: "I entered an incorrect email ID. How do I get my report?", 
+          a: "Reach out to the support team with your order id and the correct email address. They will manually extract your report and resend it to your correct email ID." 
+        }, 
+        { 
+          q: "Payment successful but I did not receive my report. What do I do?", 
+          a: "Reach out to the support team with your order id. They will verify your order and extract the report manually to send to you." 
+        }, 
+        { 
+          q: "What payment methods are supported?", 
+          a: "We support multiple secure payment options, including popular cards, UPI platforms, and net banking gateways." 
+        } 
+      ] 
+    },
     contact: { title: "Contact Us", fields: { name: "Your Name", contact: "Contact Details", orderId: "Order ID (Optional)", type: "Request Type", message: "Your Message" }, types: ["Complaint", "Query", "Feedback"], submit: "Send Message", success: "Message sent successfully!", successSub: "We will get back to you shortly." }
   },
   hi: {
@@ -99,7 +158,32 @@ const content: any = {
     hero: { tagline: "त्वरित AI वैदिक कुंडली", headline: "आपकी सूर्य राशि तो सिर्फ एक हेडलाइन है। यहाँ आपकी पूरी कहानी है...", subheadline: "उच्च-सटीक गणनाओं के साथ व्यक्तिगत वैदिक अंतर्दृष्टि प्राप्त करें। अंग्रेजी और हिंदी में 24/7 उपलब्ध।", cta: "अपना भाग्य अनलॉक करें", getNow: "अभी अपनी मुफ्त रिपोर्ट लें" },
     howItWorks: { title: "सितारों का प्रवाह", steps: [ { title: "विवरण भरें", desc: "नाम, जन्म तिथि, समय और जन्म स्थान। हिंदी या अंग्रेजी चुनें।" }, { title: "AI विश्लेषण", desc: "हमारा वैदिक सिस्टम और न्यूरल इंजन आपके पैटर्न को तुरंत प्रोसेस करता है।" }, { title: "त्वरित डिलीवरी", desc: "मिनटों के भीतर ईमेल द्वारा अपनी पीडीएफ प्राप्त करें।" } ] },
     whatsInside: { title: "आपकी रिपोर्ट में क्या है?", items: [ "अत्यधिक सटीक खगोलीय गणना और वैदिक मॉडल", "आपके भाग्य का विस्तृत सारांश", "करियर, धन और स्वास्थ्य का गहरा विश्लेषण", "शुभ समय और विशिष्ट तिथियां", "ज्योतिषीय उपाय और समाधान" ], sampleCta: "नमूना रिपोर्ट देखें", explorePremiumCta: "प्रीमियम कुंडली देखें" },
-    benefits: { title: "AstroKundliAI क्यों?", items: [ { icon: <Compass className="w-6 h-6 text-amber-600" />, title: "उच्च-सटीक वैदिक गणित", desc: "वैदिक गणितीय सिद्धांतों और उन्नत एआई एल्गोरिदम का उपयोग करके अत्यधिक सटीक गणना।" }, { icon: <Zap className="w-6 h-6 text-amber-600" />, title: "24/7 तेज़ डिलीवरी", desc: "मानव ज्योतिषी का इंतज़ार नहीं। मिनटों में अपनी रिपोर्ट प्राप्त करें।" }, { icon: <Globe className="w-6 h-6 text-amber-600" />, title: "हिंदी + अंग्रेजी", desc: "अपनी पसंदीदा भाषा में पूर्ण स्पष्टता प्राप्त करें।" }, { icon: <ShieldCheck className="w-6 h-6 text-amber-600" />, title: "सुरक्षित और निजी", desc: "आपका डेटा केवल रिपोर्ट बनाने के लिए उपयोग किया जाता है और किसी के साथ साझा नहीं किया जाता।" } ] },
+    benefits: { 
+      title: "AstroKundli AI क्यों?", 
+      subtitle: "पहले आपकी कुंडली की गणना की जाती है। AI उसका विश्लेषण करता है।",
+      items: [ 
+        { 
+          icon: <Compass className="w-6 h-6 text-amber-600" />, 
+          title: "आपकी जन्म कुंडली से गणना", 
+          desc: "आपके जन्म विवरण के आधार पर एक समर्पित वैदिक ज्योतिष इंजन द्वारा आपके लग्न, ग्रह, भाव, नक्षत्र और दशा चक्रों की सटीक गणना की जाती है।" 
+        }, 
+        { 
+          icon: <Layers className="w-6 h-6 text-amber-600" />, 
+          title: "संरचित वैदिक विश्लेषण", 
+          desc: "आपको यह जानने की आवश्यकता नहीं है कि क्या पूछना है। प्रत्येक रिपोर्ट उस क्षेत्र पर केंद्रित एक संरचित रूपरेखा का पालन करती है जिसे आप समझना चाहते हैं।" 
+        }, 
+        { 
+          icon: <Sparkles className="w-6 h-6 text-amber-600" />, 
+          title: "व्यक्तिगत मार्गदर्शन", 
+          desc: "AI आपके गणना किए गए कुंडली कारकों को आपके करियर, संबंधों, वित्त या आने वाले वर्ष के लिए स्पष्ट और व्यावहारिक अंतर्दृष्टि में व्याख्या करता है।" 
+        }, 
+        { 
+          icon: <FileText className="w-6 h-6 text-amber-600" />, 
+          title: "सहेजने योग्य संपूर्ण रिपोर्ट", 
+          desc: "अंग्रेजी या हिंदी में एक सुंदर संरचित रिपोर्ट प्राप्त करें जिसे आप जब चाहें पढ़ सकते हैं, दोबारा देख सकते हैं और प्रिंट कर सकते हैं।" 
+        } 
+      ] 
+    },
     pricing: { title: "अपनी कुंडली चुनें", sub: "हमारे मुफ़्त प्लान से शुरुआत करें या गहरी व्यावसायिक विश्लेषण रिपोर्ट्स प्राप्त करें।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", originalPrice: "₹398", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "त्वरित PDF"], cta: "अपना भाग्य अनलॉक करें" }, { id: 'yearly', name: "2026 लाइफ फोरकास्ट", price: "₹499", originalPrice: "₹998", desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["वर्ष का अवलोकन", "महीने दर महीने", "शुभ तिथियां"], cta: "रिपोर्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: "₹399", originalPrice: "₹798", desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "सबसे लोकप्रिय", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता का विश्लेषण करें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: "₹299", originalPrice: "₹598", desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट अनलॉक करें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: "₹199", originalPrice: "₹398", desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "समृद्धि पथ अनलॉक करें" } ] },
     form: { title: "वैदिक ज्योतिष को आपकी वास्तविक ग्रहों की स्थिति की गणना करने के लिए आपके सटीक जन्म समय और स्थान की आवश्यकता होती है - यही इसे केवल सूर्य-राशि (सन-साइन) राशिफल से अधिक सटीक बनाता है।", fields: { name: "नाम", dob: "जन्म तिथि", tob: "जन्म समय", birthPlace: "जन्म स्थान", lang: "भाषा", type: "रिपोर्ट प्रकार", email: "ईमेल पता", phone: "संपर्क नंबर" }, submit: "भुगतान के लिए आगे बढ़ें", processing: "प्रक्रिया जारी है...", selectState: "राज्य चुनें", contactNote: "* वकल्पक: अपनी रपोर्ट सीधे प्राप्त करने के लिए ईमेल प्रदान करें।", langEnglish: "अंग्रेज़ी", langHindi: "हिंदी", agreement: { title: "मैं समझता/समझती हूँ:", items: [ "रिपोर्ट उच्च-सटीक वैदिक गणित और एआई संश्लेषण के साथ तैयार की जाती हैं।", "सफल रिपोर्ट जनरेशन के बाद कोई रिफंड प्रक्रिया नहीं की जाएगी।", "रिपोर्ट जनरेशन विफलता के मामले में, रिफंड स्वचालित रूप से प्रोसेस किया जाएगा।" ] }, accuracyNote: "अत्यधिक सटीक वैदिक गणना" },
     result: {
@@ -117,7 +201,39 @@ const content: any = {
     alerts: { reportNotAvailable: "रिपोर्ट उपलब्ध नहीं है।", pdfFailed: "पीडीएफ विफल।", shareNotSupported: "शेयर समर्थित नहीं है।", contactRequired: "ईमेल या फोन दर्ज करें।", verifyFailed: "भुगतान सत्यापन विफल!", verifyError: "सत्यापन त्रुटि।", paymentFailed: "भुगतान विफल: ", error: "त्रुटि: " },
     pdf: { page: "पृष्ठ", of: "कुल", footer: "- AstroKundli - Peek Into Your Destiny", dateLabel: "दिनांक:" },
     common: { selectedPlan: "चयनित:" },
-    faq: { title: "अक्सर पूछे जाने वाले प्रश्न", items: [ { q: "AI कितना सटीक है?", a: "हमारा AI सदियों के वैदिक डेटा पर प्रशिक्षित है, जो 24/7 उच्च-सटीक गणना प्रदान करता है। " }, { q: "क्या वाकई मिनटों में रिपोर्ट मिलेगी?", a: "हाँ, हमारी स्वचालित प्रणाली लगभग तुरंत रिपोर्ट वितरित करती है।" }, { q: "क्या मेरी गोपनीयता सुरक्षित है?", a: "हम केवल रिपोर्ट बनाने के लिए डेटा का उपयोग करते हैं।" }, { q: "मैंने गलत ईमेल आईडी दर्ज कर दी है। मुझे मेरी रिपोर्ट कैसे मिलेगी?", a: "अपनी ऑर्डर आईडी और सही ईमेल पते के साथ सहायता टीम से संपर्क करें। वे आपके लिए आपकी रिपोर्ट मैन्युअल रूप से निकालकर आपके सही ईमेल पते पर भेज देंगे।" }, { q: "भुगतान सफल रहा लेकिन मुझे अपनी रिपोर्ट नहीं मिली। मैं क्या करूँ?", a: "अपनी ऑर्डर आईडी के साथ सहायता टीम से संपर्क करें। वे आपके ऑर्डर की पुष्टि करेंगे और आपको भेजने के लिए मैन्युअल रूप से रिपोर्ट निकाल लेंगे।" }, { q: "भुगतान के कौन से तरीके उपलब्ध हैं?", a: "हम यूपीआई (UPI), डेबिट/क्रेडिट कार्ड और प्रमुख भारतीय नेट बैंकिंग सहित सुरक्षित भुगतान विधियों का समर्थन करते हैं।" } ] }
+    faq: { 
+      title: "अक्सर पूछे जाने वाले प्रश्न", 
+      items: [ 
+        { 
+          q: "मुझे सामान्य AI टूल के बजाय AstroKundli AI का उपयोग क्यों करना चाहिए?", 
+          a: "सामान्य AI टूल ज्योतिष संबंधी सवालों के जवाब दे सकते हैं, लेकिन आपको सही संदर्भ प्रदान करना होता है, यह जानना होता है कि क्या पूछना है, और उत्तर को समझना होता है। AstroKundli AI को विशेष रूप से वैदिक ज्योतिष के आधार पर तैयार किया गया है: पहले आपके जन्म विवरण से आपकी कुंडली की गणना की जाती है, और फिर प्राप्त ज्योतिषीय कारकों को एक संरचित, व्यक्तिगत रिपोर्ट में व्यवस्थित किया जाता है। आपको ज्योतिष जानने या विस्तृत प्रॉम्प्ट बनाने की आवश्यकता नहीं है।" 
+        },
+        { 
+          q: "वैदिक गणनाएं कैसे की जाती हैं?", 
+          a: "हमारी रिपोर्ट पहले आपके सटीक जन्म निर्देशांक और समय के आधार पर समर्पित वैदिक गणितीय एल्गोरिदम का उपयोग करके गणना की जाती है, जिसके बाद AI प्राप्त ज्योतिषीय कारकों का संरचित रिपोर्ट में विश्लेषण करता है।" 
+        }, 
+        { 
+          q: "क्या वाकई मिनटों में रिपोर्ट मिलेगी?", 
+          a: "हाँ, हमारी स्वचालित प्रणाली लगभग तुरंत रिपोर्ट वितरित करती है।" 
+        }, 
+        { 
+          q: "क्या मेरी गोपनीयता सुरक्षित है?", 
+          a: "हम केवल रिपोर्ट बनाने के लिए डेटा का उपयोग करते हैं।" 
+        }, 
+        { 
+          q: "मैंने गलत ईमेल आईडी दर्ज कर दी है। मुझे मेरी रिपोर्ट कैसे मिलेगी?", 
+          a: "अपनी ऑर्डर आईडी और सही ईमेल पते के साथ सहायता टीम से संपर्क करें। वे आपके लिए आपकी रिपोर्ट मैन्युअल रूप से निकालकर आपके सही ईमेल पते पर भेज देंगे।" 
+        }, 
+        { 
+          q: "भुगतान सफल रहा लेकिन मुझे अपनी रिपोर्ट नहीं मिली। मैं क्या करूँ?", 
+          a: "अपनी ऑर्डर आईडी के साथ सहायता टीम से संपर्क करें। वे आपके ऑर्डर की पुष्टि करेंगे और आपको भेजने के लिए मैन्युअल रूप से रिपोर्ट निकाल लेंगे।" 
+        }, 
+        { 
+          q: "भुगतान के कौन से तरीके उपलब्ध हैं?", 
+          a: "हम यूपीआई (UPI), डेबिट/क्रेडिट कार्ड और प्रमुख भारतीय नेट बैंकिंग सहित सुरक्षित भुगतान विधियों का समर्थन करते हैं।" 
+        } 
+      ] 
+    }
   }
 };
 
@@ -1893,7 +2009,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <section className="relative pt-[105px] sm:pt-[120px] lg:pt-[160px] pb-24 px-6 overflow-hidden bg-[#03010a]">
+            <section className="relative pt-36 sm:pt-40 lg:pt-48 pb-12 sm:pb-20 px-5 sm:px-8 overflow-hidden bg-[#03010a]">
               {/* Beautiful background replicating the attached image */}
               <div className="absolute inset-0 z-0 select-none pointer-events-none overflow-hidden">
                 <img 
@@ -1906,15 +2022,15 @@ export default function App() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#03010a] via-transparent to-[#03010a]"></div>
               </div>
               <div className="max-w-7xl mx-auto relative z-10">
-                <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+                <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
                   <div className="flex flex-col items-start text-left mt-0 lg:mt-0">
                     <motion.div 
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
-                      className="flex items-center gap-4 mb-4"
+                      className="flex items-center gap-2.5 sm:gap-3.5 mb-3.5 sm:mb-4"
                     >
-                      <div className="h-[1px] w-8 bg-amber-500/50"></div>
-                      <p className="text-amber-400 font-bold uppercase tracking-[0.4em] text-[10px] drop-shadow-md">
+                      <div className="h-[1px] w-6 sm:w-8 bg-amber-500/60"></div>
+                      <p className="text-amber-400 font-bold uppercase tracking-[0.22em] sm:tracking-[0.35em] text-[10px] sm:text-xs drop-shadow-md">
                         {lang === 'en' ? 'PERSONALIZED VEDIC ASTROLOGY' : 'व्यक्तिगत वैदिक ज्योतिष'}
                       </p>
                     </motion.div>
@@ -1923,7 +2039,7 @@ export default function App() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.1 }}
-                      className="text-[36px] sm:text-[46px] lg:text-[52px] font-serif font-bold mb-4 text-white leading-[1.18] tracking-normal drop-shadow-lg"
+                      className="text-[32px] sm:text-[46px] lg:text-[54px] font-serif font-bold mb-5 sm:mb-6 text-white leading-[1.18] tracking-tight drop-shadow-lg"
                     >
                       {lang === 'en' ? (
                         <>
@@ -1942,9 +2058,9 @@ export default function App() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.2 }}
-                      className="mb-8 text-slate-300 max-w-xl text-left w-full"
+                      className="mb-8 sm:mb-10 text-slate-300 max-w-xl text-left w-full"
                     >
-                      <p className="text-[15px] md:text-[16px] leading-relaxed font-sans tracking-wide text-slate-300">
+                      <p className="text-[14px] sm:text-[16px] leading-[1.65] font-sans tracking-wide text-slate-300/90">
                         {lang === 'en' 
                           ? "Get personalized insights about your relationships, compatibility, career and the year ahead — based on your birth details."
                           : "अपने जन्म विवरण के आधार पर अपने संबंधों, अनुकूलता, करियर और आने वाले वर्ष के बारे में व्यक्तिगत अंतर्दृष्टि प्राप्त करें।"
@@ -1957,64 +2073,64 @@ export default function App() {
                       initial={{ opacity: 0, y: 15 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.25 }}
-                      className="flex flex-col items-start gap-3 w-full sm:w-auto mb-6"
+                      className="flex flex-col items-start gap-3 w-full sm:w-auto mb-7 sm:mb-8"
                     >
                       <button 
                         onClick={handleFreeReportClick}
-                        className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-4.5 rounded-full font-extrabold uppercase tracking-widest text-xs sm:text-sm hover:from-amber-600 hover:to-orange-600 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer border border-amber-400/30 w-full sm:w-auto"
+                        className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-4.5 rounded-full font-extrabold uppercase tracking-wider sm:tracking-widest text-xs sm:text-sm hover:from-amber-600 hover:to-orange-600 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer border border-amber-400/30 w-full sm:w-auto"
                       >
                         <span>{lang === 'en' ? "Get My Free Kundli →" : "मुफ़्त कुंडली प्राप्त करें →"}</span>
                         <Sparkles className="w-4 h-4 text-amber-200" />
                       </button>
 
                       {/* Small Trust Line under CTA */}
-                      <p className="text-xs text-slate-400 flex items-center gap-2 pt-1 font-sans">
+                      <p className="text-[11px] sm:text-xs text-slate-400 flex items-center gap-2 pt-0.5 font-sans">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0 inline-block" />
                         <span>
                           {lang === 'en' 
-                            ? "10,000+ Kundlis generated • Private & secure • Takes less than 1 minute" 
-                            : "10,000+ कुंडलियां बनाई गईं • निजी एवं सुरक्षित • 1 मिनट से भी कम समय"
+                            ? "10,000+ Generated • 100% Private • Instant Delivery" 
+                            : "10,000+ कुंडलियां • 100% सुरक्षित • त्वरित डिलीवरी"
                           }
                         </span>
                       </p>
                     </motion.div>
 
-                    {/* Trust badges */}
-                    <div className="mt-4 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-6 w-full">
-                      <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
+                    {/* Trust strip */}
+                    <div className="mt-2 sm:mt-6 pt-5 sm:pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 w-full">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
                           <ShieldCheck className="w-4 h-4 text-amber-400" />
                         </div>
-                        <div>
-                          <p className="text-[11px] font-bold text-white uppercase tracking-wider">{lang === 'en' ? '100% Secure' : '100% सुरक्षित'}</p>
-                          <p className="text-[10px] text-slate-400">{lang === 'en' ? '& Private' : 'और निजी'}</p>
+                        <div className="min-w-0">
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? '100% Secure' : '100% सुरक्षित'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? '& Private' : 'और निजी'}</p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
                           <Zap className="w-4 h-4 text-amber-400" />
                         </div>
-                        <div>
-                          <p className="text-[11px] font-bold text-white uppercase tracking-wider">{lang === 'en' ? 'Instant' : 'त्वरित'}</p>
-                          <p className="text-[10px] text-slate-400">{lang === 'en' ? 'AI Analysis' : 'AI विश्लेषण'}</p>
+                        <div className="min-w-0">
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Instant AI' : 'त्वरित AI'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'Analysis' : 'विश्लेषण'}</p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
                           <Compass className="w-4 h-4 text-amber-400" />
                         </div>
-                        <div>
-                          <p className="text-[11px] font-bold text-white uppercase tracking-wider">{lang === 'en' ? 'Authentic' : 'प्रामाणिक'}</p>
-                          <p className="text-[10px] text-slate-400">{lang === 'en' ? 'Vedic Astrology' : 'वैदिक ज्योतिष'}</p>
+                        <div className="min-w-0">
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Authentic' : 'प्रामाणिक'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'Vedic Astrology' : 'वैदिक ज्योतिष'}</p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
                           <Globe className="w-4 h-4 text-amber-400" />
                         </div>
-                        <div>
-                          <p className="text-[11px] font-bold text-white uppercase tracking-wider">{lang === 'en' ? 'Available in' : 'उपलब्ध है'}</p>
-                          <p className="text-[10px] text-slate-400">{lang === 'en' ? 'English & Hindi' : 'अंग्रेजी और हिंदी में'}</p>
+                        <div className="min-w-0">
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Available in' : 'उपलब्ध है'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'English & Hindi' : 'अंग्रेजी और हिंदी'}</p>
                         </div>
                       </div>
                     </div>
@@ -2184,6 +2300,11 @@ export default function App() {
             <section id="benefits" className="py-16 md:py-24 px-4 sm:px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
               <div className="max-w-7xl mx-auto text-center mb-10 md:mb-14">
                 <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.benefits.title}</h2>
+                {t.benefits.subtitle && (
+                  <p className="mt-3 text-slate-300 text-sm sm:text-base max-w-xl mx-auto font-medium">
+                    {t.benefits.subtitle}
+                  </p>
+                )}
               </div>
               <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 mb-12 md:mb-16">
                 {t.benefits.items.map((item: any, i: number) => (

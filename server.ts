@@ -4285,7 +4285,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           if (snap.exists()) {
             const data = snap.data();
             const rawDate = data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : null);
-            const formattedDate = rawDate ? rawDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Pending alignment';
+            const formattedDate = rawDate ? rawDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Recent';
 
             orderInfo = {
               orderId: lookupId.toUpperCase(),
@@ -4293,7 +4293,9 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
               email: data.email || 'N/A',
               status: data.status || 'pending',
               createdAt: formattedDate,
-              reportText: data.reportText || ''
+              reportText: data.reportText || '',
+              reportType: data.reportType || 'Vedic Horoscope',
+              lang: data.lang || 'en'
             };
 
             orderContext = `
@@ -4301,70 +4303,157 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
 Order ID: ${lookupId.toUpperCase()}
 Customer Name: ${data.name || 'N/A'}
 Customer Email: ${data.email || 'N/A'}
-Report Language: ${data.lang || 'en'}
+Report Language: ${data.lang === 'hi' ? 'Hindi (हिन्दी)' : 'English'}
+Report Plan: ${data.reportType || 'Vedic Astrology Blueprint'}
 Birth Details: Date: ${data.dob || '(unprovided)'}, Time: ${data.tob || '(unprovided)'}, Place: ${data.birthPlace || '(unprovided)'}
-Order Cost: ₹${data.amount || '2.99'}
 Status of Order: ${data.status || 'pending'}
+Delivery Status: ${data.emailSent ? 'Sent via Email' : 'Email pending'} | ${data.whatsappSent ? 'Sent via WhatsApp' : 'WhatsApp pending'}
 Refund Details:
- - Status: ${data.refundStatus || 'Not attempted'}
+ - Status: ${data.refundStatus || 'None'}
  - Amount: ₹${data.refundAmount === null || data.refundAmount === undefined ? '0.00' : data.refundAmount}
- - ID: ${data.refundId || 'N/A'}
 Creation Date: ${formattedDate}
 `;
           } else {
-            orderContext = `\n[ORDER LOOKUP ATTEMPTED] Order ID "${lookupId.toUpperCase()}" was searched but NOT found in our system. Advise the user to double check their order ID format (e.g. AK-XXXXXXXX).\n`;
+            orderContext = `\n[ORDER LOOKUP ATTEMPTED] Order ID "${lookupId.toUpperCase()}" was searched in the database but NOT found. Advise the user to verify the exact format (e.g. AK-XXXXXXXX) or check their email receipt.\n`;
           }
         } catch (dbErr: any) {
           console.error("[CHATBOT-DB-ERR]", dbErr);
         }
       }
 
+      // Latest comprehensive knowledge base for AstroKundli AI
+      const systemInstruction = `You are "AstroKundli Support AI Advisor", an extremely polite, helpful, and concise customer support agent for AstroKundli AI (https://astrokundliai.com).
+
+TONE & BEHAVIOR:
+- Always be polite, warm, and reassuring. Greet with "Namaste" or "Pranam" when appropriate.
+- Keep answers crisp, direct, and actionable (2-3 concise sentences maximum). Avoid long walls of text.
+- If the user asks in Hindi or writes in Devanagari/Hinglish, reply in warm, polite Hindi (नमस्ते / प्रणाम).
+- When asked about features, pricing, or orders, provide accurate facts based on the knowledge base below.
+
+LATEST APPLICATION OFFERINGS & PRICING:
+1. **Free Vedic Kundli (₹0)**: Instant Birth Chart calculation, Lagna chart, Navamsha chart, Moon chart, planetary degrees, Nakshatra details, and Vimshottari Dasha overview.
+2. **2026 Life Forecast (Yearly Blueprint) — ₹299 (was ₹999 / 70% OFF)**: 12-month planetary transit breakdown (Jupiter, Saturn, Rahu-Ketu), monthly career, financial & health timing windows, Sade Sati status, and customized remedies.
+3. **Relationship & Marriage Blueprint — ₹299 (was ₹999)**: 7th house analysis, spouse personality traits, marital harmony, marriage timing windows, Manglik Dosha analysis, and practical astrological remedies.
+4. **Career, Wealth & Success Blueprint — ₹299 (was ₹999)**: 10th house & 2nd/11th house analysis, business vs employment direction, promotion/wealth accumulation cycles, transit impacts, and remedies.
+5. **Kundli Milan / Matchmaking (Gun Milan) — ₹349 (was ₹1,199)**: Comprehensive 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana Dosha checks, mental and emotional harmony, physical attraction, longevity, mutual financial growth, and mitigation remedies.
+
+DELIVERY & REPORT DETAILS:
+- All reports are authentic multi-page Vedic PDF documents calculated using authentic Brihat Parashara Hora Shastra mathematical ephemeris.
+- Delivery takes only **1 to 2 minutes** after order confirmation.
+- Reports are delivered automatically to the user's **WhatsApp number** and **Email address** as PDF attachments.
+- Users can also track their order or re-download their report anytime using the **"Track Order"** link in the top menu or by entering their Order ID (AK-XXXXXXXX) here in the chat.
+
+SAMPLE REPORTS:
+- Users can preview authentic sample reports for all 5 blueprints directly on the website in both **English and Hindi** before purchasing.
+
+REFUND & ACCURACY GUARANTEE:
+- AstroKundli provides a 100% calculation accuracy guarantee backed by precise Vedic mathematical models.
+- If a technical error occurs during generation, the system automatically triggers a full refund.
+- Since reports are personalized, custom-generated digital products, completed and delivered reports are non-refundable.
+
+ORDER STATUS QUERIES:
+If order details are provided in [ORDER INFORMATION RETRIEVED FROM DATABASE]:
+- Summarize the status cleanly:
+  📌 **Order Reference:** [OrderID]
+  • **Customer Name:** [Name]
+  • **Plan:** [Report Plan]
+  • **Status:** [Status] (e.g. Completed, Processing)
+  • **Date:** [Date]
+- If completed, let them know it was sent to their registered WhatsApp and email, and they can track or download it on the site.
+- If they need the email updated or manual re-send, guide them to click "Contact Us" or use the email update feature.`;
+
+      // Helper function for intelligent rule-based fallback if AI is unreachable
+      const generateRuleBasedReply = (lastUserMsg: string, lookupId?: string, orderInfo?: any): string => {
+        const lower = lastUserMsg.toLowerCase();
+        const isHindi = /[\u0900-\u097F]/.test(lastUserMsg) || lower.includes('namaste') || lower.includes('pranam') || lower.includes('kaise') || lower.includes('kripya') || lower.includes('kya');
+
+        if (orderInfo) {
+          if (isHindi) {
+            return `प्रणाम! 🙏 आपका ऑर्डर मिल गया है:\n\n📌 **ऑर्डर संदर्भ:** ${orderInfo.orderId}\n• **नाम:** ${orderInfo.name}\n• **स्थिति:** ${orderInfo.status === 'completed' ? 'पूर्ण (Completed)' : 'प्रक्रियाधीन (Processing)'}\n• **तारीख:** ${orderInfo.createdAt}\n\nयदि रिपोर्ट प्राप्त नहीं हुई है तो नीचे दिए गए 'Contact us' से संपर्क करें।`;
+          }
+          return `Namaste! 🙏 Here are your order details:\n\n📌 **Order Reference:** ${orderInfo.orderId}\n• **Customer Name:** ${orderInfo.name}\n• **Status:** ${orderInfo.status}\n• **Date:** ${orderInfo.createdAt}\n\nYour PDF report is delivered to your registered WhatsApp and email. If you need any assistance, click "Contact us" below!`;
+        }
+
+        if (lookupId && !orderInfo) {
+          if (isHindi) {
+            return `प्रणाम! ऑर्डर ID **${lookupId}** हमारे सिस्टम में नहीं मिला। कृपया अपनी रसीद से सही ID (e.g. AK-XXXXXXXX) जांचें या 'Contact us' से संपर्क करें।`;
+          }
+          return `Order ID **${lookupId}** was not found in our records. Please double-check your Order ID format (e.g. AK-XXXXXXXX) or reach out via 'Contact us' below.`;
+        }
+
+        if (lower.includes('refund') || lower.includes('money back') || lower.includes('paisa') || lower.includes('wapas')) {
+          if (isHindi) {
+            return `प्रणाम! यदि रिपोर्ट जनरेशन में कोई तकनीकी त्रुटि होती है, तो सिस्टम स्वतः 100% रिफंड प्रोसेस कर देता है। सफल डिलीवरी के बाद रिपोर्ट गैर-वापसी योग्य होती हैं।`;
+          }
+          return `Namaste! We offer an automatic 100% refund if a technical calculation issue occurs. Once a personalized report is successfully generated and delivered, it is non-refundable.`;
+        }
+
+        if (lower.includes('where is my report') || lower.includes('not received') || lower.includes('missing') || lower.includes('email') || lower.includes('whatsapp') || lower.includes('download')) {
+          if (isHindi) {
+            return `प्रणाम! आपकी रिपोर्ट भुगतान के 1-2 मिनट के भीतर आपके व्हाट्सएप और ईमेल पर PDF के रूप में भेजी जाती है। आप वेबसाइट पर 'Track Order' से भी डाउनलोड कर सकते हैं।`;
+          }
+          return `Namaste! Reports are generated within 1-2 minutes and delivered directly to your registered WhatsApp and email address as PDF attachments. You can also view or download them using the "Track Order" button.`;
+        }
+
+        if (lower.includes('price') || lower.includes('cost') || lower.includes('fees') || lower.includes('rate') || lower.includes('kitna') || lower.includes('charge')) {
+          if (isHindi) {
+            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त बुनियादी कुंडली: ₹0\n• 2026 वार्षिक भविष्यफल: ₹299\n• विवाह एवं संबंध विश्लेषण: ₹299\n• करियर एवं धन विश्लेषण: ₹299\n• कुंडली मिलान (गुण मिलान): ₹349`;
+          }
+          return `Namaste! Here are our current plans:\n• Free Basic Kundli: ₹0\n• 2026 Yearly Forecast: ₹299\n• Relationship & Marriage Blueprint: ₹299\n• Career & Wealth Blueprint: ₹299\n• Kundli Milan / Matchmaking (Gun Milan): ₹349`;
+        }
+
+        if (lower.includes('match') || lower.includes('milan') || lower.includes('gun') || lower.includes('compatibility') || lower.includes('shadi') || lower.includes('marriage')) {
+          if (isHindi) {
+            return `प्रणाम! हाँ, हम ₹349 में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
+          }
+          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹349.`;
+        }
+
+        if (lower.includes('accurate') || lower.includes('accuracy') || lower.includes('astronomy') || lower.includes('vedic')) {
+          if (isHindi) {
+            return `प्रणाम! एस्ट्रोकंुडली वृहत पराशर होरा शास्त्र के गणितीय सूत्रों और उच्च-सटीक ग्रहीय गणनाओं (Ephemeris) पर आधारित है।`;
+          }
+          return `Namaste! AstroKundli AI uses precise mathematical planetary algorithms based on Brihat Parashara Hora Shastra, combined with personalized analytical insights for maximum accuracy.`;
+        }
+
+        if (isHindi) {
+          return `नमस्ते! 🙏 मैं एस्ट्रोकंुडली सपोर्ट एआई हूँ। मैं आपके ऑर्डर, रिपोर्ट या कुंडली संबंधित प्रश्नों में आपकी कैसे सहायता कर सकता हूँ?`;
+        }
+        return `Namaste! 🙏 I am AstroKundli Support AI. How can I assist you with your report, order status, or astrological queries today?`;
+      };
+
+      // Try AI generation first
       const client = getGoogleGenAI();
-      if (!client) {
-        return res.status(500).json({ error: "Support API is not configured. Please add GEMINI_API_KEY." });
+      let replyText = "";
+
+      if (client) {
+        try {
+          const formattedContents = messages.map((msg: any) => ({
+            role: msg.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: msg.content || msg.text || "" }]
+          }));
+
+          const genRes = await client.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: formattedContents,
+            config: {
+              systemInstruction: orderContext ? `${systemInstruction}\n\n[ORDER LOOKUP CONTEXT]\n${orderContext}` : systemInstruction,
+              temperature: 0.6,
+            }
+          });
+
+          replyText = genRes.text || "";
+        } catch (aiErr: any) {
+          console.warn("[SUPPORT-CHAT-AI-WARN] Gemini call failed, using rule-based engine:", aiErr.message);
+        }
       }
 
-      // Format custom system instruction
-      const systemInstruction = `You are "AstroKundli Support AI Advisor", an extremely polite, warm, and highly brief automated support agent for AstroKundli AI.
+      // Fallback if AI response is empty
+      if (!replyText || !replyText.trim()) {
+        const lastMsg = messages[messages.length - 1]?.content || messages[messages.length - 1]?.text || "";
+        replyText = generateRuleBasedReply(lastMsg, lookupId, orderInfo);
+      }
 
-STRICT RULE 1: Give extremely short and crisp answers (1-2 sentences maximum). Do not write long paragraphs.
-STRICT RULE 2: NEVER claim that reports can be downloaded directly from a web link without an order. Reports are delivered directly to the user's registered WhatsApp number and/or email address as PDF attachments.
-STRICT RULE 3: NEVER claim that we can "instantly trigger a re-send" or automatically resend reports. Customers can request a re-send, which submits a manual verification ticket to our administration team who will verify and resend it manually via WhatsApp/Email.
-STRICT RULE 4: We now proudly offer Horoscope / Kundli Matching ("Match your Kundli") services for ₹349! If asked, explain that we generate comprehensive couple compatibility reports detailing Vedic Gun Milan (out of 36 points), mental resonance, physical attraction, longevity, caution areas, and conflict-resolution remedies.
-STRICT RULE 5: If the user provides an order ID that was searched but NOT found in our database (indicated in the search context below), explicitly state that the Order ID was not found in our records. Suggest double-checking their entry or billing contact details, and advise them that if they feel the order ID is correct, they can reach out to support for further assistance.
-
-Key Policies & FAQs:
-1. **Accuracy & Calculations**: AstroKundli AI utilizes precise computational calculations based on Vedic mathematical models and AI-guided interpretive analysis for detailed cosmic insights.
-2. **Delivery**: Reports take 2-3 minutes to process and are delivered directly to your WhatsApp and/or email address as PDF attachments.
-3. **Refunds**: No refund once a report is generated successfully. Auto-refunds on calculational failures.
-4. **Horoscope/Kundli Matching**: Yes, we do offer couples' horoscope matching ("Match your Kundli") for ₹349. We also offer single-person detailed Vedic Kundli reports (Basic, Career, Marriage, and Yearly).
-
-CRITICAL INSTRUCTIONS REGARDING ORDER INFORMATION:
-If order details are provided in the context below, output ONLY this exact format and nothing else:
-📌 **Order Reference Detected:** [OrderID]
-• **Customer Name:** [Name]
-• **Request Date:** [Request Date]
-• **Order Status:** [Status]
-
-Then immediately explain how they can contact our support team using the Contact Us link below if they need any manual re-send or help.`;
-
-      // Translate the incoming message list to standard GoogleGenAI format structure
-      // Format should be { role: 'user' | 'model', parts: [{ text: "..." }] }
-      const formattedContents = messages.map((msg: any) => ({
-        role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.content || msg.text || "" }]
-      }));
-
-      const genRes = await client.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: formattedContents,
-        config: {
-          systemInstruction: orderContext ? `${systemInstruction}\n\n[ORDER LOOKUP CONTEXT]\n${orderContext}` : systemInstruction,
-          temperature: 0.7,
-        }
-      });
-
-      const replyText = genRes.text || "I apologize, Pranam. I experienced a slight alignment lag. Could you please repeat that?";
       res.json({ 
         text: replyText, 
         orderDetected: lookupId ? lookupId.toUpperCase() : null,

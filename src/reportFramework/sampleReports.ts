@@ -61,7 +61,7 @@ export const SAMPLE_REPORTS_METADATA: Record<SamplePlanId, SampleReportMetadata>
     titleHi: '2026 वार्षिक जीवन पूर्वानुमान ब्लूप्रिंट',
     subtitleEn: 'Quarter-by-quarter transit roadmap, dasha timeline, career & relationship transitions',
     subtitleHi: 'त्रैमासिक गोचर रोडमैप, दशा समय-चक्र, करियर और संबंध परिवर्तन',
-    pagesCount: 11,
+    pagesCount: 12,
     planId: 'yearly'
   },
   career: {
@@ -86,12 +86,107 @@ export const SAMPLE_REPORTS_METADATA: Record<SamplePlanId, SampleReportMetadata>
     id: 'match',
     titleEn: 'Vedic Compatibility & Matchmaking Blueprint',
     titleHi: 'वैदिक कुंडली मिलान एवं अनुकूलता ब्लूप्रिंट',
-    subtitleEn: '36-Guna Ashtakoota Milan, Manglik balance, dual dasha synergy & 11-page holistic harmony',
-    subtitleHi: '36-गुण अष्टकूट मिलान, मांगलिक संतुलन, द्वैत दशा तालमेल और 11-पृष्ठीय समग्र सामंजस्य',
-    pagesCount: 11,
+    subtitleEn: '36-Guna Ashtakoota Milan, Manglik balance, dual dasha synergy & 12-page holistic harmony',
+    subtitleHi: '36-गुण अष्टकूट मिलान, मांगलिक संतुलन, द्वैत दशा तालमेल और 12-पृष्ठीय समग्र सामंजस्य',
+    pagesCount: 12,
     planId: 'match'
   }
 };
+
+function injectSampleEnhancements(html: string, isHindi: boolean): string {
+  const watermarkText = isHindi ? 'SAMPLE REPORT • नमूना' : 'SAMPLE REPORT';
+  const enhancements = `
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+    <style id="sample-responsive-styles">
+      html, body {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        background-color: #1e1e24;
+      }
+      body.report-body {
+        padding: 10px 0 !important;
+        margin: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+      }
+      .report-paper {
+        position: relative !important;
+        transform-origin: top center;
+        transition: transform 0.15s ease-out;
+      }
+      .report-paper::after {
+        content: "${watermarkText}";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-32deg);
+        font-family: 'Cinzel', 'Noto Sans Devanagari', 'Plus Jakarta Sans', serif, sans-serif;
+        font-size: 54pt;
+        font-weight: 900;
+        color: rgba(180, 83, 9, 0.055);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        pointer-events: none;
+        z-index: 9999;
+        white-space: nowrap;
+        user-select: none;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    </style>
+    <script>
+      (function() {
+        var currentManualZoom = 0; // 0 means auto-fit
+        function applyScale() {
+          var screenWidth = window.innerWidth;
+          var paperWidth = 794; // approx A4 width in px (210mm)
+          var papers = document.querySelectorAll('.report-paper');
+          if (!papers.length) return;
+          
+          var scale = 1;
+          if (currentManualZoom > 0) {
+            scale = currentManualZoom;
+          } else if (screenWidth < 820) {
+            scale = Math.max(0.38, (screenWidth - 20) / paperWidth);
+          }
+
+          papers.forEach(function(p) {
+            if (scale !== 1) {
+              p.style.transform = 'scale(' + scale + ')';
+              p.style.transformOrigin = 'top center';
+              var fullH = p.offsetHeight || 1123;
+              var diff = Math.round(fullH * (1 - scale));
+              p.style.marginBottom = '-' + (diff - 16) + 'px';
+            } else {
+              p.style.transform = 'none';
+              p.style.marginBottom = '20px';
+            }
+          });
+        }
+
+        window.addEventListener('resize', applyScale);
+        window.addEventListener('DOMContentLoaded', applyScale);
+        window.addEventListener('load', applyScale);
+        setTimeout(applyScale, 50);
+        setTimeout(applyScale, 200);
+        setTimeout(applyScale, 600);
+
+        window.addEventListener('message', function(ev) {
+          if (ev.data && ev.data.type === 'SET_SAMPLE_ZOOM') {
+            currentManualZoom = Number(ev.data.zoom) || 0;
+            applyScale();
+          }
+        });
+      })();
+    </script>
+  `;
+
+  if (html.includes('</head>')) {
+    return html.replace('</head>', `${enhancements}\n</head>`);
+  }
+  return `${enhancements}\n${html}`;
+}
 
 /**
  * Generate authoritative sample report HTML using the exact production report generator.
@@ -102,10 +197,11 @@ export const SAMPLE_REPORTS_METADATA: Record<SamplePlanId, SampleReportMetadata>
  */
 export function generateSampleReportHTML(planId: string, isHindi: boolean = false): string {
   const normalizedPlan = (planId || 'basic').toLowerCase().trim();
+  let rawHtml: string;
 
   switch (normalizedPlan) {
     case 'basic':
-      return generateCompleteBasicReportHTML({
+      rawHtml = generateCompleteBasicReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -115,9 +211,10 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-BASIC-HI-1008' : 'SAMPLE-BASIC-EN-1008'
       });
+      break;
 
     case 'yearly':
-      return generateCompleteYearlyForecastReportHTML({
+      rawHtml = generateCompleteYearlyForecastReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -128,9 +225,10 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-YEARLY-HI-2026' : 'SAMPLE-YEARLY-EN-2026'
       });
+      break;
 
     case 'career':
-      return generateCompleteCareerReportHTML({
+      rawHtml = generateCompleteCareerReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -140,9 +238,10 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-CAREER-HI-1001' : 'SAMPLE-CAREER-EN-1001'
       });
+      break;
 
     case 'marriage':
-      return generateCompleteRelationshipReportHTML({
+      rawHtml = generateCompleteRelationshipReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -153,10 +252,11 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-MARRIAGE-HI-1001' : 'SAMPLE-MARRIAGE-EN-1001'
       });
+      break;
 
     case 'match':
     case 'compatibility':
-      return generateCompleteCompatibilityReportHTML({
+      rawHtml = generateCompleteCompatibilityReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -170,9 +270,10 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-MATCH-HI-1001' : 'SAMPLE-MATCH-EN-1001'
       });
+      break;
 
     default:
-      return generateCompleteBasicReportHTML({
+      rawHtml = generateCompleteBasicReportHTML({
         name: DUMMY_PERSON_A.name,
         seekerName: DUMMY_PERSON_A.name,
         dob: DUMMY_PERSON_A.dob,
@@ -182,5 +283,8 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         isHindi,
         orderId: isHindi ? 'SAMPLE-BASIC-HI-1008' : 'SAMPLE-BASIC-EN-1008'
       });
+      break;
   }
+
+  return injectSampleEnhancements(rawHtml, isHindi);
 }

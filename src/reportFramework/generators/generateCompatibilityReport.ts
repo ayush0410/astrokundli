@@ -15,6 +15,7 @@
 
 import { generateDesignSystemCss } from '../designSystem/styles';
 import { getReportSvgIcon } from '../designSystem/svgComponents';
+import { renderNorthIndianKundliSVG } from '../visualizationSystem';
 import {
   renderCard,
   renderCallout,
@@ -45,7 +46,7 @@ function renderPageWrapper(pageNum: number, pageTitle: string, contentHtml: stri
       <div style="min-height: 228mm; padding-top: 6px;">
         ${contentHtml}
       </div>
-      ${renderPageFooter('Confidential Relationship & Compatibility Consultation', pageNum, 11)}
+      ${renderPageFooter('Confidential Relationship & Compatibility Consultation', pageNum, 12)}
     </div>
   `;
 }
@@ -210,7 +211,69 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   );
 
   // =========================================================================
-  // PAGE 2: COUPLE PROFILE & VERIFIED ASTRONOMICAL COORDINATES
+  // PAGE 2: COUPLE PROFILE & NATAL BIRTH CHARTS (LAGNA KUNDLI)
+  // =========================================================================
+  const page2Html = `
+    <div style="text-align: center; margin-bottom: 8px;">
+      <div class="comp-badge comp-badge-info" style="margin-bottom: 3px;">
+        ${isHindi ? 'वैदिक संबंध परामर्श एवं अष्टकूट मिलान' : 'Vedic Compatibility & Relationship Blueprint'}
+      </div>
+      <h1 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 2px 0 3px 0; letter-spacing: -0.02em;">
+        ${escapeHtml(partnerA.name)} &amp; ${escapeHtml(partnerB.name)}
+      </h1>
+      <div style="font-size: 11px; color: #64748b;">
+        ${isHindi ? 'प्रमाणित जन्म कुंडली तुलना एवं शास्त्रीय अष्टकूट विश्लेषण' : 'Comparative Birth Chart Verification & Vedic Ashtakoota Analysis'}
+      </div>
+    </div>
+
+    <div class="comp-grid-2" style="margin-bottom: 8px;">
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center;">
+        <div style="font-size: 11.5px; font-weight: 700; color: #1e293b; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 5px; width: 100%; text-align: left;">
+          ${isHindi ? 'प्रथम पक्ष (Partner 1)' : 'Partner 1 (Partner A)'}: ${escapeHtml(partnerA.name)}
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 9.5px; color: #475569; width: 100%; margin-bottom: 6px;">
+          <div><strong>${isHindi ? 'जन्म' : 'DOB'}:</strong> ${escapeHtml(partnerA.dob)}</div>
+          <div><strong>${isHindi ? 'समय' : 'TOB'}:</strong> ${escapeHtml(partnerA.tob)}</div>
+          <div style="grid-column: span 2;"><strong>${isHindi ? 'स्थान' : 'POB'}:</strong> ${escapeHtml(partnerA.pob)}</div>
+          <div><strong>${isHindi ? 'लग्न' : 'Ascendant'}:</strong> ${isHindi ? partnerA.lagnaSignHi : partnerA.lagnaSign} (${partnerA.lagnaDegree.toFixed(2)}°)</div>
+          <div><strong>${isHindi ? 'चंद्र' : 'Moon'}:</strong> ${isHindi ? partnerA.moonSignHi : partnerA.moonSign} (${partnerA.moonDegree.toFixed(2)}°)</div>
+          <div><strong>${isHindi ? 'नक्षत्र' : 'Nakshatra'}:</strong> ${partnerA.moonNakshatra} (P${partnerA.moonPada})</div>
+          <div><strong>${isHindi ? 'दशा' : 'Dasha'}:</strong> ${partnerA.factSheet.currentDasha.activeMahadasha}–${partnerA.factSheet.currentDasha.activeAntardasha}</div>
+        </div>
+        <div style="width: 100%; display: flex; justify-content: center;">
+          ${renderNorthIndianKundliSVG(partnerA.lagnaSignIdx, partnerA.housePlanets, isHindi)}
+        </div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center;">
+        <div style="font-size: 11.5px; font-weight: 700; color: #1e293b; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 5px; width: 100%; text-align: left;">
+          ${isHindi ? 'द्वितीय पक्ष (Partner 2)' : 'Partner 2 (Partner B)'}: ${escapeHtml(partnerB.name)}
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 9.5px; color: #475569; width: 100%; margin-bottom: 6px;">
+          <div><strong>${isHindi ? 'जन्म' : 'DOB'}:</strong> ${escapeHtml(partnerB.dob)}</div>
+          <div><strong>${isHindi ? 'समय' : 'TOB'}:</strong> ${escapeHtml(partnerB.tob)}</div>
+          <div style="grid-column: span 2;"><strong>${isHindi ? 'स्थान' : 'POB'}:</strong> ${escapeHtml(partnerB.pob)}</div>
+          <div><strong>${isHindi ? 'लग्न' : 'Ascendant'}:</strong> ${isHindi ? partnerB.lagnaSignHi : partnerB.lagnaSign} (${partnerB.lagnaDegree.toFixed(2)}°)</div>
+          <div><strong>${isHindi ? 'चंद्र' : 'Moon'}:</strong> ${isHindi ? partnerB.moonSignHi : partnerB.moonSign} (${partnerB.moonDegree.toFixed(2)}°)</div>
+          <div><strong>${isHindi ? 'नक्षत्र' : 'Nakshatra'}:</strong> ${partnerB.moonNakshatra} (P${partnerB.moonPada})</div>
+          <div><strong>${isHindi ? 'दशा' : 'Dasha'}:</strong> ${partnerB.factSheet.currentDasha.activeMahadasha}–${partnerB.factSheet.currentDasha.activeAntardasha}</div>
+        </div>
+        <div style="width: 100%; display: flex; justify-content: center;">
+          ${renderNorthIndianKundliSVG(partnerB.lagnaSignIdx, partnerB.housePlanets, isHindi)}
+        </div>
+      </div>
+    </div>
+
+    ${renderCallout(
+      isHindi ? 'वैदिक लग्न कुण्डली तुलना' : 'Vedic Natal Chart Architecture',
+      isHindi
+        ? 'दोनों कुंडलियों का तुलनात्मक अध्ययन यह समझने का आधार है कि व्यक्तित्व, चंद्र मनःस्थिति और जीवन की प्राथमिकताओं में कैसा प्राकृतिक सामंजस्य है। लग्न दृष्टिकोण को दर्शाता है, जबकि चंद्रमा भावनात्मक प्रतिक्रियाओं को संचालित करता है।'
+        : 'The dual birth charts illustrate the foundational energetic architecture of both individuals, serving as the basis for analyzing psychological resonance, emotional pacing, and long-term relational synergy.'
+    )}
+  `;
+
+  // =========================================================================
+  // PAGE 3: VERIFIED ASTRONOMICAL COORDINATES & COMPARATIVE PLANETARY TABLE
   // =========================================================================
   const planetsA = partnerA.factSheet.planets;
   const planetsB = partnerB.factSheet.planets;
@@ -233,55 +296,11 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     `;
   }).join('');
 
-  const page2Html = `
-    <div style="text-align: center; margin-bottom: 12px;">
-      <div class="comp-badge comp-badge-info" style="margin-bottom: 4px;">
-        ${isHindi ? 'वैदिक संबंध परामर्श एवं अष्टकूट मिलान' : 'Vedic Compatibility & Relationship Blueprint'}
-      </div>
-      <h1 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 2px 0 4px 0; letter-spacing: -0.02em;">
-        ${escapeHtml(partnerA.name)} &amp; ${escapeHtml(partnerB.name)}
-      </h1>
-      <div style="font-size: 11px; color: #64748b;">
-        ${isHindi ? 'प्रमाणित जन्म कुंडली तुलना एवं शास्त्रीय अष्टकूट विश्लेषण' : 'Comparative Birth Chart Verification & Vedic Ashtakoota Analysis'}
-      </div>
-    </div>
-
-    <div class="comp-grid-2" style="margin-bottom: 12px;">
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 12px; font-weight: 700; color: #1e293b; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 6px;">
-          ${isHindi ? 'प्रथम पक्ष (Partner A)' : 'Partner 1 (Partner A)'}: ${escapeHtml(partnerA.name)}
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 10.5px; color: #475569;">
-          <div><strong>${isHindi ? 'जन्म तिथि' : 'DOB'}:</strong> ${escapeHtml(partnerA.dob)}</div>
-          <div><strong>${isHindi ? 'जन्म समय' : 'TOB'}:</strong> ${escapeHtml(partnerA.tob)}</div>
-          <div style="grid-column: span 2;"><strong>${isHindi ? 'जन्म स्थान' : 'POB'}:</strong> ${escapeHtml(partnerA.pob)}</div>
-          <div><strong>${isHindi ? 'लग्न' : 'Ascendant'}:</strong> ${isHindi ? partnerA.lagnaSignHi : partnerA.lagnaSign} (${partnerA.lagnaDegree.toFixed(2)}°)</div>
-          <div><strong>${isHindi ? 'चंद्र राशि' : 'Moon Sign'}:</strong> ${isHindi ? partnerA.moonSignHi : partnerA.moonSign} (${partnerA.moonDegree.toFixed(2)}°)</div>
-          <div><strong>${isHindi ? 'नक्षत्र' : 'Nakshatra'}:</strong> ${partnerA.moonNakshatra} (P${partnerA.moonPada})</div>
-          <div><strong>${isHindi ? 'सक्रिय दशा' : 'Active Dasha'}:</strong> ${partnerA.factSheet.currentDasha.activeMahadasha}–${partnerA.factSheet.currentDasha.activeAntardasha}</div>
-        </div>
-      </div>
-
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 12px; font-weight: 700; color: #1e293b; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 6px;">
-          ${isHindi ? 'द्वितीय पक्ष (Partner B)' : 'Partner 2 (Partner B)'}: ${escapeHtml(partnerB.name)}
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 10.5px; color: #475569;">
-          <div><strong>${isHindi ? 'जन्म तिथि' : 'DOB'}:</strong> ${escapeHtml(partnerB.dob)}</div>
-          <div><strong>${isHindi ? 'जन्म समय' : 'TOB'}:</strong> ${escapeHtml(partnerB.tob)}</div>
-          <div style="grid-column: span 2;"><strong>${isHindi ? 'जन्म स्थान' : 'POB'}:</strong> ${escapeHtml(partnerB.pob)}</div>
-          <div><strong>${isHindi ? 'लग्न' : 'Ascendant'}:</strong> ${isHindi ? partnerB.lagnaSignHi : partnerB.lagnaSign} (${partnerB.lagnaDegree.toFixed(2)}°)</div>
-          <div><strong>${isHindi ? 'चंद्र राशि' : 'Moon Sign'}:</strong> ${isHindi ? partnerB.moonSignHi : partnerB.moonSign} (${partnerB.moonDegree.toFixed(2)}°)</div>
-          <div><strong>${isHindi ? 'नक्षत्र' : 'Nakshatra'}:</strong> ${partnerB.moonNakshatra} (P${partnerB.moonPada})</div>
-          <div><strong>${isHindi ? 'सक्रिय दशा' : 'Active Dasha'}:</strong> ${partnerB.factSheet.currentDasha.activeMahadasha}–${partnerB.factSheet.currentDasha.activeAntardasha}</div>
-        </div>
-      </div>
-    </div>
-
-    <div style="font-size: 11px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">
+  const page3Html = `
+    <div style="font-size: 11px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
       ${isHindi ? 'ग्रह स्थिति तुलनात्मक सारणी (Lahiri Nirayana)' : 'Comparative Planetary Positions (Lahiri Nirayana Ephemeris)'}
     </div>
-    <table class="comp-table" style="margin-bottom: 10px;">
+    <table class="comp-table" style="margin-bottom: 14px;">
       <thead>
         <tr>
           <th>${isHindi ? 'ग्रह' : 'Planet'}</th>
@@ -312,7 +331,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   `;
 
   // =========================================================================
-  // PAGE 3: ASHTAKOOTA (GUNA MILAN) & MANGLIK DYNAMICS
+  // PAGE 4: ASHTAKOOTA (GUNA MILAN) & MANGLIK DYNAMICS
   // =========================================================================
   const kootaRows = ashtakoota.kootas.map(k => {
     const name = isHindi ? k.nameHi : k.nameEn;
@@ -334,7 +353,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     `;
   }).join('');
 
-  const page3Html = `
+  const page4Html = `
     <div class="comp-score-banner">
       <div>
         <div style="font-size: 11px; font-weight: 700; color: #92400e; text-transform: uppercase; letter-spacing: 0.05em;">
@@ -405,7 +424,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   `;
 
   // =========================================================================
-  // HELPER FOR SECTION PAGES (Pages 4 to 9)
+  // HELPER FOR SECTION PAGES (Pages 5 to 10)
   // =========================================================================
   function renderDimensionPage(factor: any, sectionTitle: string, cardTitle: string): string {
     const facts = isHindi ? factor.calculatedFactsHi : factor.calculatedFactsEn;
@@ -447,50 +466,50 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     `;
   }
 
-  // Page 4: Emotional Compatibility
-  const page4Html = renderDimensionPage(
+  // Page 5: Emotional Compatibility
+  const page5Html = renderDimensionPage(
     profile.emotionalCompatibility,
     isHindi ? 'भावनात्मक सामंजस्य एवं चंद्र प्रभाव' : 'Emotional Harmony & Lunar Dynamics',
     isHindi ? 'चंद्र राशि एवं नक्षत्रों का मनोवैज्ञानिक प्रभाव' : 'Lunar Dynamics & Emotional Vulnerability'
   );
 
-  // Page 5: Communication Compatibility
-  const page5Html = renderDimensionPage(
+  // Page 6: Communication Compatibility
+  const page6Html = renderDimensionPage(
     profile.communicationCompatibility,
     isHindi ? 'संवाद एवं बौद्धिक तालमेल' : 'Communication & Intellectual Alignment',
     isHindi ? 'बुध ग्रह एवं वैचारिक आदान-प्रदान' : 'Mercury Placements & Collaborative Decision-Making'
   );
 
-  // Page 6: Affection & Romance Compatibility
-  const page6Html = renderDimensionPage(
+  // Page 7: Affection & Romance Compatibility
+  const page7Html = renderDimensionPage(
     profile.affectionRomanceCompatibility,
     isHindi ? 'स्नेह, आत्मीयता एवं जीवन मूल्य' : 'Affection, Romance & Value Alignment',
     isHindi ? 'शुक्र एवं सप्तम भाव का प्रभाव' : 'Venus Placements & Love Language Synthesis'
   );
 
-  // Page 7: Conflict & Energy Compatibility
-  const page7Html = renderDimensionPage(
+  // Page 8: Conflict & Energy Compatibility
+  const page8Html = renderDimensionPage(
     profile.conflictEnergyCompatibility,
     isHindi ? 'ऊर्जा संतुलन एवं मतभेद निवारण' : 'Energy Dynamics & Constructive Conflict Resolution',
     isHindi ? 'मंगल स्थिति एवं शांतिपूर्ण समाधान' : 'Mars Placements & De-escalation Protocols'
   );
 
-  // Page 8: Family & Finance Compatibility
-  const page8Html = renderDimensionPage(
+  // Page 9: Family & Finance Compatibility
+  const page9Html = renderDimensionPage(
     profile.familyFinanceCompatibility,
     isHindi ? 'पारिवारिक सुख एवं आर्थिक तालमेल' : 'Family Harmony & Financial Teamwork',
     isHindi ? 'द्वितीय एवं अष्टम भाव का समन्वय' : '2nd & 8th House Dynamics & Domestic Stewardship'
   );
 
-  // Page 9: Long-Term Partnership & Shared Evolution
-  const page9Html = renderDimensionPage(
+  // Page 10: Long-Term Partnership & Shared Evolution
+  const page10Html = renderDimensionPage(
     profile.longTermPartnershipCompatibility,
     isHindi ? 'दीर्घकालिक साझेदारी एवं साझा विकास' : 'Long-Term Partnership & Shared Evolution',
     isHindi ? 'सप्तमेश, गुरु एवं शनि की स्थिरता' : '7th House Lord, Jupiter & Saturn Grounding'
   );
 
   // =========================================================================
-  // PAGE 10: DUAL DASHA TIMELINES & PRACTICAL RELATIONSHIP ACTION PLAN
+  // PAGE 11: DUAL DASHA TIMELINES & PRACTICAL RELATIONSHIP ACTION PLAN
   // =========================================================================
   const timingA = profile.timingA;
   const timingB = profile.timingB;
@@ -517,7 +536,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   const ap90 = isHindi ? ap.next90DaysHi : ap.next90DaysEn;
   const ap1Y = isHindi ? ap.next1YearHi : ap.next1YearEn;
 
-  const page10Html = `
+  const page11Html = `
     <div style="margin-bottom: 10px;">
       <h2 style="font-size: 14.5px; font-weight: 800; color: #0f172a; margin: 0 0 3px 0;">
         ${isHindi ? 'स्वतंत्र एवं संयुक्त दशा चक्र (Dual Dasha Timelines & Practical Roadmap)' : 'Dual Dasha Timelines & Practical Action Roadmap'}
@@ -611,7 +630,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   `;
 
   // =========================================================================
-  // PAGE 11: BALANCED COMPATIBILITY SUMMARY & CLOSING WISDOM (SHARED CLOSING)
+  // PAGE 12: BALANCED COMPATIBILITY SUMMARY & CLOSING WISDOM (SHARED CLOSING)
   // =========================================================================
   const strengths = isHindi ? profile.keyStrengthsHi : profile.keyStrengthsEn;
   const growths = isHindi ? profile.growthAreasHi : profile.growthAreasEn;
@@ -641,7 +660,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     isHindi
   });
 
-  const page11Html = `
+  const page12Html = `
     <div class="comp-grid-2" style="margin-bottom: 12px;">
       <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px;">
         <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
@@ -673,41 +692,44 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   `;
 
   // =========================================================================
-  // ASSEMBLE COMPLETE 11-PAGE HTML
+  // ASSEMBLE COMPLETE 12-PAGE HTML
   // =========================================================================
   const allPagesHtml = `
     <!-- Page 1: Cover -->
     ${coverHtml}
 
-    <!-- Page 2: Comparative Planetary Positions & Couple Profile -->
-    ${renderPageWrapper(2, isHindi ? '1. युगल विवरण एवं जन्म कुंडली सत्यापन' : '1. Couple Profile & Verified Chart Data', page2Html, orderId)}
+    <!-- Page 2: Couple Profile & Natal Birth Charts -->
+    ${renderPageWrapper(2, isHindi ? '1. युगल विवरण एवं जन्म कुंडली' : '1. Couple Profile & Natal Birth Charts', page2Html, orderId)}
 
-    <!-- Page 3: Vedic Ashtakoot Milan & Manglik Dynamics -->
-    ${renderPageWrapper(3, isHindi ? '2. वैदिक अष्टकूट मिलान एवं मांगलिक संतुलन' : '2. Vedic Ashtakoota Milan & Manglik Dynamics', page3Html, orderId)}
+    <!-- Page 3: Comparative Planetary Positions Table -->
+    ${renderPageWrapper(3, isHindi ? '2. खगोलीय निर्देशांक एवं ग्रह स्थिति सारणी' : '2. Verified Astronomical Coordinates & Planetary Matrix', page3Html, orderId)}
 
-    <!-- Page 4: Emotional Harmony & Lunar Dynamics -->
-    ${renderPageWrapper(4, isHindi ? '3. भावनात्मक सामंजस्य एवं चंद्र प्रभाव' : '3. Emotional Harmony & Lunar Dynamics', page4Html, orderId)}
+    <!-- Page 4: Vedic Ashtakoot Milan & Manglik Dynamics -->
+    ${renderPageWrapper(4, isHindi ? '3. वैदिक अष्टकूट मिलान एवं मांगलिक संतुलन' : '3. Vedic Ashtakoota Milan & Manglik Dynamics', page4Html, orderId)}
 
-    <!-- Page 5: Communication & Cognitive Synergy -->
-    ${renderPageWrapper(5, isHindi ? '4. संवाद एवं बौद्धिक तालमेल' : '4. Communication & Intellectual Alignment', page5Html, orderId)}
+    <!-- Page 5: Emotional Harmony & Lunar Dynamics -->
+    ${renderPageWrapper(5, isHindi ? '4. भावनात्मक सामंजस्य एवं चंद्र प्रभाव' : '4. Emotional Harmony & Lunar Dynamics', page5Html, orderId)}
 
-    <!-- Page 6: Affection, Romance & Value Alignment -->
-    ${renderPageWrapper(6, isHindi ? '5. स्नेह, आत्मीयता एवं प्रेम भाषा' : '5. Affection, Romance & Value Alignment', page6Html, orderId)}
+    <!-- Page 6: Communication & Cognitive Synergy -->
+    ${renderPageWrapper(6, isHindi ? '5. संवाद एवं बौद्धिक तालमेल' : '5. Communication & Intellectual Alignment', page6Html, orderId)}
 
-    <!-- Page 7: Energy Dynamics & Conflict Resolution -->
-    ${renderPageWrapper(7, isHindi ? '6. ऊर्जा संतुलन एवं मतभेद निवारण' : '6. Energy Dynamics & Constructive Conflict Resolution', page7Html, orderId)}
+    <!-- Page 7: Affection, Romance & Value Alignment -->
+    ${renderPageWrapper(7, isHindi ? '6. स्नेह, आत्मीयता एवं प्रेम भाषा' : '6. Affection, Romance & Value Alignment', page7Html, orderId)}
 
-    <!-- Page 8: Family Integration & Financial Teamwork -->
-    ${renderPageWrapper(8, isHindi ? '7. पारिवारिक सुख एवं आर्थिक तालमेल' : '7. Family Harmony & Financial Teamwork', page8Html, orderId)}
+    <!-- Page 8: Energy Dynamics & Conflict Resolution -->
+    ${renderPageWrapper(8, isHindi ? '7. ऊर्जा संतुलन एवं मतभेद निवारण' : '7. Energy Dynamics & Constructive Conflict Resolution', page8Html, orderId)}
 
-    <!-- Page 9: Long-Term Partnership & Shared Evolution -->
-    ${renderPageWrapper(9, isHindi ? '8. दीर्घकालिक साझेदारी एवं साझा विकास' : '8. Long-Term Partnership & Shared Evolution', page9Html, orderId)}
+    <!-- Page 9: Family Integration & Financial Teamwork -->
+    ${renderPageWrapper(9, isHindi ? '8. पारिवारिक सुख एवं आर्थिक तालमेल' : '8. Family Harmony & Financial Teamwork', page9Html, orderId)}
 
-    <!-- Page 10: Dual Dasha Timelines & Action Plan -->
-    ${renderPageWrapper(10, isHindi ? '9. दशा काल एवं व्यावहारिक संबंध कार्य योजना' : '9. Dual Dasha Timelines & Action Plan', page10Html, orderId)}
+    <!-- Page 10: Long-Term Partnership & Shared Evolution -->
+    ${renderPageWrapper(10, isHindi ? '9. दीर्घकालिक साझेदारी एवं साझा विकास' : '9. Long-Term Partnership & Shared Evolution', page10Html, orderId)}
 
-    <!-- Page 11: Holistic Summary & Closing Guidance -->
-    ${renderPageWrapper(11, isHindi ? '10. समग्र अनुकूलता सारांश एवं समापन संदेश' : '10. Balanced Compatibility Summary & Closing Wisdom', page11Html, orderId)}
+    <!-- Page 11: Dual Dasha Timelines & Action Plan -->
+    ${renderPageWrapper(11, isHindi ? '10. दशा काल एवं व्यावहारिक संबंध कार्य योजना' : '10. Dual Dasha Timelines & Action Plan', page11Html, orderId)}
+
+    <!-- Page 12: Holistic Summary & Closing Guidance -->
+    ${renderPageWrapper(12, isHindi ? '11. समग्र अनुकूलता सारांश एवं समापन संदेश' : '11. Balanced Compatibility Summary & Closing Wisdom', page12Html, orderId)}
   `;
 
   return `
