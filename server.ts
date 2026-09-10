@@ -1321,9 +1321,11 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
 
     const puppeteer = (await import('puppeteer')).default;
-    console.log('[PUPPETEER] Launching Chromium instance...');
+    console.log('[PUPPETEER] Launching Chromium instance (pipe mode, timeout 30s)...');
     const browser = await puppeteer.launch({
       headless: true,
+      pipe: true,
+      timeout: 30000,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
@@ -1361,17 +1363,17 @@ Keep the tone warm, positive, respectful, and helpful.`
     try {
       console.log('[PUPPETEER] Creating new page...');
       const page = await browser.newPage();
-      await page.setDefaultNavigationTimeout(35000);
+      await page.setDefaultNavigationTimeout(30000);
 
       console.log(`[PUPPETEER] Setting HTML content (length: ${htmlContent.length})...`);
-      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded', timeout: 35000 });
+      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded', timeout: 30000 });
 
       console.log('[PUPPETEER] Waiting for fonts/layout ready...');
       await page.evaluate(async () => {
         try {
           await Promise.race([
             document.fonts ? document.fonts.ready : Promise.resolve(),
-            new Promise((resolve) => setTimeout(resolve, 2500))
+            new Promise((resolve) => setTimeout(resolve, 2000))
           ]);
         } catch (e) {}
       });
@@ -2200,9 +2202,9 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
     const planIdLower = (data.planId || "").toLowerCase();
     const amountVal = Number(data.amount || 0);
 
-    const isCompatibilityReport = planLower.includes('compatibility') || planLower.includes('match') || planIdLower === 'match' || amountVal === 399;
-    const isCareerReport = !isCompatibilityReport && (planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity') || planIdLower === 'career' || amountVal === 199);
-    const isRelationshipReport = !isCompatibilityReport && (planLower.includes('marriage') || planLower.includes('relationship') || typeLower.includes('marriage') || typeLower.includes('relationship') || planIdLower === 'marriage' || amountVal === 299);
+    const isCompatibilityReport = planLower.includes('compatibility') || planLower.includes('match') || planLower.includes('अनुकूलता') || planIdLower === 'match' || amountVal === 399;
+    const isCareerReport = !isCompatibilityReport && (planLower.includes('career') || typeLower.includes('career') || planLower.includes('prosperity') || planLower.includes('करियर') || planIdLower === 'career' || amountVal === 199);
+    const isRelationshipReport = !isCompatibilityReport && (planLower.includes('marriage') || planLower.includes('relationship') || typeLower.includes('marriage') || typeLower.includes('relationship') || planLower.includes('मैरिज') || planLower.includes('रिलेशनशिप') || planLower.includes('विवाह') || planIdLower === 'marriage' || amountVal === 299);
     const isYearlyReport = !isCompatibilityReport && (
       planLower.includes('yearly') || 
       planLower.includes('forecast') || 
@@ -2216,7 +2218,18 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
       planIdLower === 'yearly' ||
       amountVal === 499
     );
-    const isBasicReport = !isCompatibilityReport && !isYearlyReport && (planLower.includes('basic') || planLower.includes('discover') || planLower.includes('free') || typeLower.includes('basic') || typeLower.includes('discover') || planIdLower === 'basic' || planLower === 'basic kundli' || amountVal === 0);
+    const isBasicReport = !isCompatibilityReport && !isYearlyReport && (
+      planLower.includes('basic') || 
+      planLower.includes('discover') || 
+      planLower.includes('free') || 
+      planLower.includes('खोजें') || 
+      planLower.includes('स्वयं') || 
+      typeLower.includes('basic') || 
+      typeLower.includes('discover') || 
+      planIdLower === 'basic' || 
+      planLower === 'basic kundli' || 
+      amountVal === 0
+    );
 
     console.log(`[PDF-ROUTER] Routing orderId=${data.orderId}, plan="${data.plan}", amount=${data.amount} => isYearly=${isYearlyReport}, isComp=${isCompatibilityReport}, isCareer=${isCareerReport}, isRel=${isRelationshipReport}, isBasic=${isBasicReport}`);
 
@@ -3491,14 +3504,13 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       return res.status(400).json({ error: "Invalid payload" });
     }
 
-    // Immediately respond 200 OK so Cloud Tasks does not time out and trigger 6x retries
-    res.json({ success: true, message: "Task accepted" });
-
-    // Process asynchronously in background
     console.log(`[WORKER] Start processing ${reportId} (Attempt ${retryCount + 1})`);
-    processReportInBackground(reportId, data, true).then(() => {
+    try {
+      // Keep worker connection open so Cloud Run maintains 100% CPU throughout PDF generation and email dispatch
+      await processReportInBackground(reportId, data, true);
       console.log(`[WORKER] Successfully processed ${reportId}`);
-    }).catch(async (error: any) => {
+      return res.status(200).json({ success: true, message: "Report processed successfully" });
+    } catch (error: any) {
       console.error(`[WORKER-ERROR] Report failed for ${reportId} (Attempt ${retryCount + 1}):`, error.message);
       if (retryCount >= 2) {
         console.error(`[WORKER-CRITICAL] Retries reached for ${reportId}. Initiating refund flow.`);
@@ -3508,8 +3520,12 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         } catch (refundErr: any) {
           console.error(`[WORKER-REFUND-ERROR] Failed to process refund for ${reportId}:`, refundErr);
         }
+        // Return 200 so Cloud Tasks acknowledges and stops retry loop once refund has occurred
+        return res.status(200).json({ success: false, error: error.message, refunded: true });
       }
-    });
+      // If retries remain (< 2), return 500 so Cloud Tasks can retry the task
+      return res.status(500).json({ error: error.message });
+    }
   });
 
   async function handleTaskFailureAndRefund(reportId: string, data: any, errorMessage: string) {
@@ -3769,8 +3785,16 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       let pdfBase64 = "";
       try {
         pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+        console.log(`[BACKGROUND-PDF] PDF generated successfully for ${reportId} (length: ${pdfBase64?.length || 0})`);
       } catch (pdfErr: any) {
         console.warn(`[BACKGROUND-PDF-WARN] PDF generation warning for ${reportId}:`, pdfErr.message);
+        try {
+          console.log(`[BACKGROUND-PDF] Attempting single immediate retry for ${reportId}...`);
+          pdfBase64 = await renderPdfWithPuppeteer(data, reportText, isHindi);
+          console.log(`[BACKGROUND-PDF] PDF retry succeeded for ${reportId} (length: ${pdfBase64?.length || 0})`);
+        } catch (retryErr: any) {
+          console.error(`[BACKGROUND-PDF-RETRY-ERR] PDF retry failed for ${reportId}:`, retryErr.message);
+        }
       }
 
       // 5. Coupon Auto-Generation & Email Dispatch
@@ -3803,7 +3827,12 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
           isHindi
         });
 
-        const emailAttachments = pdfBase64 ? [{ filename: `${(data.name || 'Kundli').replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`, content: pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64 }] : [];
+        const cleanBase64 = pdfBase64 && pdfBase64.length > 1000 ? (pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64) : null;
+        const emailAttachments = cleanBase64 ? [{
+          filename: `${(data.name || 'Kundli').replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`,
+          content: Buffer.from(cleanBase64, 'base64')
+        }] : [];
+        console.log(`[BACKGROUND] Dispatching email to ${data.email} with ${emailAttachments.length} attachment(s)...`);
 
         await resend.emails.send({
           from: "AstroKundli AI <reports@astrokundliai.com>",
@@ -3890,9 +3919,21 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         subject: emailSubject,
         html: emailHtml
       };
-      if (attachment) {
-        const cleanBase64 = attachment.includes(',') ? attachment.split(',')[1] : attachment;
-        emailOptions.attachments = [{ filename: `${customerName.replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`, content: cleanBase64 }];
+      let finalAttachment = attachment;
+      if (!finalAttachment && orderData.reportText) {
+        try {
+          console.log(`[DISPATCH] Generating PDF on-the-fly for dispatch of order ${orderId}...`);
+          finalAttachment = await renderPdfWithPuppeteer(orderData, orderData.reportText, hindiBool);
+        } catch (pdfErr: any) {
+          console.warn(`[DISPATCH-PDF-WARN] Failed on-the-fly PDF generation:`, pdfErr.message);
+        }
+      }
+      if (finalAttachment && finalAttachment.length > 1000) {
+        const cleanBase64 = finalAttachment.includes(',') ? finalAttachment.split(',')[1] : finalAttachment;
+        emailOptions.attachments = [{
+          filename: `${customerName.replace(/[^a-zA-Z0-9_-]/g, '_')}_Report.pdf`,
+          content: Buffer.from(cleanBase64, 'base64')
+        }];
       }
       await resend.emails.send(emailOptions);
       res.json({ success: true });
