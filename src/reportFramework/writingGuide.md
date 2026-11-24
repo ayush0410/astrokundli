@@ -1,122 +1,91 @@
 # AstroKundli AI — Premium Report Writing & Editorial Guide
 
-> **Core Mission**: Transform complex Vedic astrological calculations into empowering, high-precision strategic life briefs for modern individuals.
+> **Core Mission**: Transform Vedic astrological calculations into warm, clear, empowering, and easily understood life guidance for everyday people. The report should feel like a knowledgeable, trusted friend or family elder explaining the reader's life in simple, natural language — never like an astrology textbook or corporate business report.
 
 ---
 
-## 1. Voice
-- **Empowering & Strategic**: Speak as an esteemed, compassionate senior advisor or trusted life strategist.
-- **Authoritative yet Warm**: Combine scientific rigor and traditional Vedic mastery with empathetic clarity.
-- **Objective & Grounded**: Avoid sensationalism, fatalism, or mystical jargon. Treat planetary influences as energetic weather patterns that inform decision-making.
+## 1. Main Objective & Reader Experience
+- **Easy for Anyone to Understand**: Many readers do not know astrology. They should never need an astrologer or another person to explain their report.
+- **Explain What It Means in Everyday Life**: Readers want to know:
+  1. What the report says about them.
+  2. What a finding means in their everyday routine, work, relationships, or feelings.
+  3. What opportunities or challenges they may experience.
+  4. What practical, realistic steps they can take today.
+- **Warm & Reassuring Voice**: Kind, supportive, and grounded (*Pranaam* mindset). Avoid cold corporate distancing, clinical psychological terminology, and fatalistic mysticism.
 
 ---
 
-## 2. Tone
-- **Dignified & Professional**: Refined, calm, and respectful (*Pranaam* mindset).
-- **Constructive & Solution-Oriented**: Always pair any astrological challenge or obstacle with an actionable, positive path forward.
-- **Elevated Advisory**: Read like a bespoke executive advisory brief—never like a tabloid horoscope or sensational fortune-telling.
+## 2. Everyday Language Standard
+- **Simple English & Natural Hindi**: Use short, natural sentences. Keep vocabulary clear and conversational.
+- **Practical Examples**: Ground observations in real-life scenarios (e.g. daily team discussions, household budgeting, spending quiet time with a partner).
+- **No Unexplained Technical Jargon**: Keep Sanskrit and technical terms in dedicated calculation sections or chart tables. In interpretation and advice paragraphs, always explain the everyday meaning in plain language.
+- **No Corporate / Management-Consulting Jargon**: Do not replace Sanskrit jargon with equally complicated corporate buzzwords. Write naturally.
 
----
+### Words & Phrases to Avoid vs. Prefer
 
-## 3. Sentence Length & Rhythm
-- **Average Length**: 12 to 18 words per sentence.
-- **Rhythmic Variety**: Alternate short, punchy statements of fact (*"Jupiter activates your 10th house of career."*) with compound explanatory clauses (*"This alignment highlights a 14-month window ideal for seeking executive advancement or expanding business ventures."*).
-- **Maximum Length**: No single sentence should exceed 28 words to maintain effortless scannability.
-
----
-
-## 4. Reading Level
-- **Target Grade**: 8th to 10th-grade reading level (Flesch-Kincaid Grade Level 8.0–9.0).
-- **Vocabulary Standard**: Clear, refined English (or clean, natural Hindi). Avoid unnecessarily obscure words while maintaining a sophisticated, high-end advisory feel.
-
----
-
-## 5. How to Explain Astrology to Beginners
-- **Use the Weather Analogy**: Frame planets as cosmic climate and houses as life arenas (e.g., *"Saturn acts like a winter season in your financial house—demanding discipline, insulation, and long-term planning."*).
-- **Define Technical Terms Immediately**: When introducing Vedic terms (e.g., *Mahadasha*, *Sade Sati*, *Retrograde*), explain them in plain language on first mention:
-  - *Mahadasha* ➔ Major Life Chapter
-  - *Antardasha* ➔ Sub-Phase / Current Focus
-  - *Sade Sati* ➔ 7.5-Year Growth & Maturity Cycle
-  - *Retrograde* ➔ Period of Internal Review & Re-evaluation
-
----
-
-## 6. How to Avoid Fear & Anxiety
-- **No Fatalism**: Never state that an outcome is "doomed", "cursed", or "inevitable".
-- **Reframe Malefics as Growth Catalysts**:
-  - *Rahu/Ketu*: Ambition, unmapped growth, or spiritual redirection.
-  - *Saturn*: Discipline, mastery, endurance, and long-term security.
-  - *Mars*: Focus, drive, energy, and decisive courage.
-- **Rule of Reframe**: Every "challenging" planetary placement must be framed as a *focus area requiring conscious effort and specific remedies*.
-
----
-
-## 7. How to Explain Uncertainty & Free Will
-- **Astrology as Map, Free Will as Driver**: Emphasize that planetary alignments show *inclinations and timing windows*, but human choices, effort, and mindset drive the ultimate destination.
-- **Probabilistic Phrasing**:
-  - Prefer: *"This period strongly favors..."*, *"Conditions are ripe for..."*, *"You may experience heightened clarity around..."*
-  - Avoid: *"You will definitely..."*, *"You are guaranteed to..."*
-
----
-
-## 8. How to Give Advice
-- **Action-Oriented & Specific**: Give practical, real-world steps paired with traditional remedies.
-  - *Real-world*: *"Postpone major contractual commitments until after Mars completes its shift on August 14."*
-  - *Vedic remedy*: *"Recite the Gayatri Mantra or wear a natural yellow sapphire on Thursdays to strengthen Jupiter's supportive energy."*
-- **Clear Nuance**: Clearly separate timing windows (When to act) from strategy (How to act).
-
----
-
-## 9. Words to Avoid
-| Banned Word / Phrase | Why It's Banned |
+| Avoid (Corporate / Technical) | Prefer (Warm, Clear, Everyday) |
 | :--- | :--- |
-| *Doomed / Curse / Destruction* | Creates unhelpful fear and fatalism |
-| *Inevitable / Guaranteed* | Ignores free will and agency |
-| *Bad luck / Unlucky* | Unprofessional and unscientific |
-| *You will die / Illness* | Dangerous medical/fatalistic assertions |
-| *Supercharge / Empower / Magic* | Low-end SaaS / sensational marketing clichés |
+| *Strategic Expansion Phase* | A good time to grow and explore new opportunities |
+| *Capital Preservation* | Be careful with your money and avoid unnecessary spending |
+| *Emotional Rhythms* | Changes in how you may feel |
+| *Nervous System Regulation* | Managing stress and getting enough rest |
+| *Institutional Patience* | Be patient with workplace rules and processes |
+| *High-leverage initiatives* | Work that can bring meaningful results |
+| *Professional trajectory* | Career path |
+| *Financial accumulation* | Building savings and wealth |
+| *Relationship dynamics* | How you and your partner interact |
+| *Period of transformation* | A time of important changes |
+| *High-velocity execution* | Taking focused action and making steady progress |
+| *Operational vulnerabilities* | Challenges to watch out for |
+| *Tactical governance / Cadence* | Daily routine and clear communication |
+| *Liquidity reserves* | Emergency savings or buffer fund |
+| *Stakeholder alignment* | Working well with colleagues and decision-makers |
+| *Autonomous bandwidth* | Having room to work independently |
 
 ---
 
-## 10. Words to Prefer
-| Preferred Terms | Context |
-| :--- | :--- |
-| *Cosmic Alignment / Planetary Climate* | Replaces "astrological fate" |
-| *Window of Opportunity / Favored Period* | Replaces "lucky period" |
-| *Growth Catalyst / Constructive Challenge* | Replaces "bad luck / curse" |
-| *Strategic Focus / Auspicious Timing* | Replaces "horoscope prediction" |
-| *Remedial Measure / Energetic Balance* | Replaces "magic fix" |
+## 3. The 3-Step Practical Explanation Pattern
+Every finding or interpretation paragraph must follow this 3-step sequence:
+1. **What the chart suggests**: State the observation simply and clearly.
+2. **What it means in daily life**: Describe the concrete impact on career, money, relationships, feelings, or choices.
+3. **What the user can do**: Give a realistic, practical step they can consider.
+
+### Plain Language Example
+- **Instead of**: *"Saturn's influence on the tenth house Karma Bhava indicates delayed professional recognition and requires institutional patience."*
+- **Prefer**: *"You may have to work patiently to receive recognition in your career. Your efforts can take time to show results, but staying consistent can help you build a stable professional life. Focus on delivering quality work consistently rather than rushing for quick rewards."*
 
 ---
 
-## 11. How to Structure Paragraphs
-- **Maximum 3 to 4 Sentences**: Keep paragraphs under 70 words.
-- **The 3-Step Paragraph Architecture**:
-  1. **The Alignment**: State the planetary movement or chart feature clearly.
-  2. **The Impact**: Explain what this means for daily life, career, or relationships in plain terms.
-  3. **The Action**: Provide a clear recommendation or remedy.
+## 4. Natural Conversational Hindi Standards (सहज बोलचाल की हिंदी)
+- **Natural & Familiar**: Write in the warm, respectful language an Indian elder or family advisor would use (सहज, आत्मीय एवं व्यावहारिक हिंदी).
+- **Avoid Hyper-Sanskritized or Academic Language**: Do not force archaic or textbook words (like 'कालखंड', 'पारस्परिक संरेखण', 'संस्थागत संयम', 'पूंजी संरक्षण') when simple words communicate the idea much better.
+- **Everyday Loan Words are Welcome**: Commonly understood everyday words written in Devanagari are encouraged:
+  - करियर (career), सेविंग्स (savings), बजट (budget), प्लानिंग (planning), टीम (team), पार्टनर (partner), रिश्ते (relationships), सपोर्ट (support), गोल (goal), स्ट्रेस (stress), फोकस (focus).
+- **Tone**: आदरपूर्ण, स्पष्ट और भरोसा देने वाला (जैसे कोई अनुभवी शुभचिंतक जीवन की बातें समझा रहा हो).
 
 ---
 
-## 12. How to Explain Scores (e.g., Ashtakoot 36-Gun Score)
-- **Contextualize the Number**: Always explain what the number means functionally before stating the raw score.
-- **Score Tier Guidelines**:
-  - **28–36 (80–100%) — Exceptional Harmony**: Highest natural alignment; minimal friction.
-  - **18–27 (50–79%) — Balanced Potential**: Strong core foundation with specific areas for conscious communication.
-  - **Below 18 (<50%) — Special Remedies Recommended**: High complementary differences requiring intentional alignment and specific Vedic remedies.
+## 5. Explaining Astrological Factors to Beginners
+- **The Weather Analogy**: Frame planets as cosmic seasons or weather patterns. Rainy weather means carrying an umbrella and driving carefully; it does not mean staying locked indoors or being doomed.
+- **Vedic Terms in Plain Terms**:
+  - *Mahadasha* ➔ Major life chapter
+  - *Antardasha* ➔ Current focus window / sub-phase
+  - *Sade Sati* ➔ 7.5-year cycle of learning discipline, patience, and personal growth
+  - *Retrograde* ➔ Period to slow down, review past decisions, and double-check details
 
 ---
 
-## 13. How to Explain Charts (North Indian Diamond Kundli)
-- **Orient the Reader**: Briefly guide the eye before breaking down chart contents.
-  - Example: *"In the diamond Lagna chart above, the top-center box represents your 1st House (Self & Identity). Planets positioned here exert a direct influence on your personal drive and presence."*
-- **Focus on Meaning Over Mechanics**: Explain what the house placement implies for the reader's journey rather than getting bogged down in astronomical degree coordinates.
+## 6. Zero Fear & Free Will Standard
+- **No Fatalism**: Never state that an outcome is doomed, cursed, or hopeless.
+- **Never Predict Disasters or Guaranteed Events**: No absolute claims about divorce, death, bankruptcy, or guaranteed promotions.
+- **Empower Personal Agency**: Planetary alignments highlight inclinations and timing windows, but conscious choices, personal habits, and steady efforts shape the final outcome. Use encouraging phrases:
+  - *"This period offers good support for..."*
+  - *"You may find it helpful to focus on..."*
+  - *"Conditions are favorable for..."*
 
 ---
 
-## 14. How to Explain Planetary Effects
-- **Structure: Planet + Sign + House = Real Life Outcome**:
-  - *Planet*: The actor / type of energy (e.g., Mercury = Communication & Strategy).
-  - *Sign*: The personality / style (e.g., Virgo = Analytical, precise).
-  - *House*: The arena of life (e.g., 10th House = Career & Public Standing).
-  - *Translation*: *"Mercury in Virgo in your 10th house gives you exceptional precision in professional communications and strategic planning."*
+## 7. Paragraph Structure & Length
+- **Short & Scannable**: Keep paragraphs between 2 and 4 sentences (under 60 words).
+- **One Clear Idea per Sentence**: Avoid long sentences packed with multiple clauses.
+- **Balanced Guidance**: Pair any potential challenge or friction point immediately with a helpful, realistic remedy or action step.

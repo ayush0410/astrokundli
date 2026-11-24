@@ -86,29 +86,29 @@ function getSeedHash(str: string): number {
 function stripAstrologyTerms(text: string): string {
   if (!text) return '';
   return text
-    .replace(/\b(Lagna Lord|10th Lord|9th Lord|2nd Lord|11th Lord|7th Lord|5th Lord|House Lord|Bhava Lord)\b/gi, 'Primary Growth Indicator')
-    .replace(/\b(Lagna|Ascendant)\b/gi, 'Personal Life Alignment')
-    .replace(/\b(Bhava|Bhavas)\b/gi, 'Life Sector')
-    .replace(/\b(10th House|Tenth House|Karma Bhava)\b/gi, 'Career & Executive Sector')
-    .replace(/\b(1st House|First House)\b/gi, 'Core Personal Alignment')
-    .replace(/\b(2nd House|Second House)\b/gi, 'Financial & Asset Base')
-    .replace(/\b(5th House|Fifth House)\b/gi, 'Creative & Innovation Sector')
-    .replace(/\b(7th House|Seventh House)\b/gi, 'Partnership & Relationship Sector')
-    .replace(/\b(9th House|Ninth House)\b/gi, 'Higher Growth Window')
-    .replace(/\b(11th House|Eleventh House)\b/gi, 'Financial Gains Sector')
-    .replace(/\b(12th House|Twelfth House)\b/gi, 'Restructuring & Strategy Phase')
-    .replace(/\b(Vimshottari Dasha|Vimshottari|Mahadasha|Antardasha|Dasha|Dashas)\b/gi, 'Timing Phase')
-    .replace(/\b(Nakshatra|Nakshatras|Graha|Grahas)\b/gi, 'Personal Energy Factor')
-    .replace(/\b(Rahu)\b/gi, 'Innovation & Breakthrough Factor')
-    .replace(/\b(Ketu)\b/gi, 'Deep Focus & Specialization Factor')
-    .replace(/\b(Sun|Surya)\b/gi, 'Vitality & Leadership Driver')
-    .replace(/\b(Moon|Chandra)\b/gi, 'Emotional Mindset Indicator')
-    .replace(/\b(Mars|Mangal)\b/gi, 'Execution Energy Driver')
-    .replace(/\b(Mercury|Budha)\b/gi, 'Analytical & Communication Driver')
-    .replace(/\b(Jupiter|Guru)\b/gi, 'Expansion & Wisdom Driver')
-    .replace(/\b(Venus|Shukra)\b/gi, 'Harmony & Creative Driver')
-    .replace(/\b(Saturn|Shani)\b/gi, 'Structure & Discipline Driver')
-    .replace(/\b(Vedic|Horoscope|Kundli|Jyotish|Transit|Transits|Yogas|Yoga|Aspects|Aspect)\b/gi, 'Annual Life Strategy')
+    .replace(/\b(Lagna Lord|10th Lord|9th Lord|2nd Lord|11th Lord|7th Lord|5th Lord|House Lord|Bhava Lord)\b/gi, 'Personal strength and life indicator')
+    .replace(/\b(Lagna|Ascendant)\b/gi, 'Core personality & natural style')
+    .replace(/\b(Bhava|Bhavas)\b/gi, 'Life area')
+    .replace(/\b(10th House|Tenth House|Karma Bhava)\b/gi, 'Career & work life')
+    .replace(/\b(1st House|First House)\b/gi, 'Self & personal wellbeing')
+    .replace(/\b(2nd House|Second House)\b/gi, 'Money, savings & family resources')
+    .replace(/\b(5th House|Fifth House)\b/gi, 'Creativity, learning & ideas')
+    .replace(/\b(7th House|Seventh House)\b/gi, 'Relationships & partnership')
+    .replace(/\b(9th House|Ninth House)\b/gi, 'Higher growth, guidance & fortune')
+    .replace(/\b(11th House|Eleventh House)\b/gi, 'Income, rewards & social circle')
+    .replace(/\b(12th House|Twelfth House)\b/gi, 'Rest, reflection & planning')
+    .replace(/\b(Vimshottari Dasha|Vimshottari|Mahadasha|Antardasha|Dasha|Dashas)\b/gi, 'Life chapter')
+    .replace(/\b(Nakshatra|Nakshatras|Graha|Grahas)\b/gi, 'Personal strength factor')
+    .replace(/\b(Rahu)\b/gi, 'New ambitions & exploration')
+    .replace(/\b(Ketu)\b/gi, 'Deep focus & inner reflection')
+    .replace(/\b(Sun|Surya)\b/gi, 'Confidence & vitality')
+    .replace(/\b(Moon|Chandra)\b/gi, 'Mindset & feelings')
+    .replace(/\b(Mars|Mangal)\b/gi, 'Drive & action energy')
+    .replace(/\b(Mercury|Budha)\b/gi, 'Communication & analytical skills')
+    .replace(/\b(Jupiter|Guru)\b/gi, 'Wisdom & growth')
+    .replace(/\b(Venus|Shukra)\b/gi, 'Warmth, harmony & relationships')
+    .replace(/\b(Saturn|Shani)\b/gi, 'Patience, discipline & steady effort')
+    .replace(/\b(Vedic|Horoscope|Kundli|Jyotish|Transit|Transits|Yogas|Yoga|Aspects|Aspect)\b/gi, 'Personal life guidance')
     .trim();
 }
 
@@ -144,6 +144,431 @@ function parseYearlyReportAIContent(reportText: string): any {
   }
 }
 
+/**
+ * Dynamically derives annual Life Momentum, 6-Dimension Executive Dashboard,
+ * and 5-Area Deep Dive from seeker's birth chart, active Dasha, and annual planetary transits.
+ * Adheres to simple everyday conversational language with zero astrology jargon or corporate buzzwords.
+ */
+function deriveDynamicYearlyLifeAreas(factSheet: any, currentYear: number, isHindi: boolean, seed: number) {
+  const natalAscSignIdx = factSheet?.ascendant?.signIndex ?? 0;
+  const natalMoonSignIdx = factSheet?.moonProfile?.signIndex ?? 0;
+  const activeMahadasha = factSheet?.currentDasha?.activeMahadasha || 'Jupiter';
+  const activeAntardasha = factSheet?.currentDasha?.activeAntardasha || 'Saturn';
+
+  // Compute mid-year transits for currentYear
+  const transitCalc = calculateAstrologyFactSheetSafe({
+    name: 'Annual Transit',
+    dob: `${currentYear}-06-15`,
+    tob: '12:00 PM',
+    pob: 'New Delhi, India'
+  });
+  const transitPlanets = transitCalc.success ? transitCalc.factSheet.planets : null;
+  const jupSignIdx = transitPlanets?.Jupiter?.signIndex ?? 3;
+  const satSignIdx = transitPlanets?.Saturn?.signIndex ?? 11;
+  const rahuSignIdx = transitPlanets?.Rahu?.signIndex ?? 10;
+  const ketuSignIdx = transitPlanets?.Ketu?.signIndex ?? 4;
+
+  const jupHouseLagna = ((jupSignIdx - natalAscSignIdx + 12) % 12) + 1;
+  const satHouseLagna = ((satSignIdx - natalAscSignIdx + 12) % 12) + 1;
+  const rahuHouseLagna = ((rahuSignIdx - natalAscSignIdx + 12) % 12) + 1;
+  const ketuHouseLagna = ((ketuSignIdx - natalAscSignIdx + 12) % 12) + 1;
+
+  const jupHouseMoon = ((jupSignIdx - natalMoonSignIdx + 12) % 12) + 1;
+  const satHouseMoon = ((satSignIdx - natalMoonSignIdx + 12) % 12) + 1;
+
+  // 1. Life Momentum
+  let momentum: { type: string; titleEn: string; titleHi: string; descEn: string; descHi: string };
+  if ([1, 5, 9, 10, 11].includes(jupHouseLagna)) {
+    momentum = {
+      type: "Growth",
+      titleEn: "Rising Confidence & New Opportunities",
+      titleHi: "आत्मविश्वास और नए अवसर",
+      descEn: "A promising time to take thoughtful initiative, explore fresh opportunities, and build on your natural strengths.",
+      descHi: "सोच-समझकर नई पहल करने, नए अवसरों को तलाशने और अपनी खूबियों को निखारने का एक अच्छा समय।"
+    };
+  } else if ([1, 4, 7, 8, 10].includes(satHouseLagna)) {
+    momentum = {
+      type: "Stability",
+      titleEn: "Steady Foundation & Disciplined Growth",
+      titleHi: "मजबूत नींव और निरंतर प्रगति",
+      descEn: "A period focused on steady patience, building reliable routines, and strengthening your long-term security.",
+      descHi: "धैर्य बनाए रखने, दिनचर्या को व्यवस्थित करने और अपनी दीर्घकालिक सुरक्षा को मजबूत करने पर केंद्रित समय।"
+    };
+  } else if ([6, 10, 11].includes(rahuHouseLagna)) {
+    momentum = {
+      type: "Adaptability",
+      titleEn: "Active Exploration & Changing Horizons",
+      titleHi: "नए अनुभव और बदलाव की दिशा",
+      descEn: "An active phase for learning new skills, adapting to changing situations, and discovering fresh directions.",
+      descHi: "नई चीजें सीखने, बदलती परिस्थितियों में ढलने और नए रास्ते तलाशने का एक सक्रिय समय।"
+    };
+  } else {
+    momentum = {
+      type: "Balance",
+      titleEn: "Balanced Progress & Clarity",
+      titleHi: "संतुलित प्रगति और स्पष्टता",
+      descEn: "A steady year to balance your work, family, and personal goals while maintaining daily peace of mind.",
+      descHi: "दैनिक शांति बनाए रखते हुए अपने काम, परिवार और व्यक्तिगत लक्ष्यों में तालमेल बैठाने का एक स्थिर वर्ष।"
+    };
+  }
+
+  // 2. Biggest Opportunity, Challenge & Lesson
+  let biggestOpportunity: string;
+  if ([10, 11, 1].includes(jupHouseLagna)) {
+    biggestOpportunity = isHindi
+      ? "कार्यक्षेत्र में अपना प्रभाव बढ़ाना और ऐसी महत्वपूर्ण जिम्मेदारियों को संभालना जो आपकी खूबियों को सामने लाएं।"
+      : "Expanding your influence at work and stepping into meaningful responsibilities that showcase your strengths.";
+  } else if ([2, 5, 9, 11].includes(jupHouseLagna)) {
+    biggestOpportunity = isHindi
+      ? "बचत बढ़ाना, आमदनी के नए अवसर तलाशना और जीवन में काम आने वाले जरूरी हुनर सीखना।"
+      : "Growing your savings, discovering new earning opportunities, and learning valuable practical skills.";
+  } else if ([4, 7].includes(jupHouseLagna)) {
+    biggestOpportunity = isHindi
+      ? "पारिवारिक सामंजस्य को मजबूत करना, जीवनसाथी के साथ भरोसा गहरा करना और घर में शांति बनाए रखना।"
+      : "Strengthening family harmony, deepening trust with your partner, and creating a peaceful home environment.";
+  } else {
+    biggestOpportunity = isHindi
+      ? "दैनिक आदतों को अनुशासित करना और अपने निरंतर व भरोसेमंद काम के जरिए लोगों का विश्वास जीतना।"
+      : "Building steady daily disciplines and earning lasting appreciation through dependable, high-quality work.";
+  }
+
+  let biggestChallenge: string;
+  if ([10, 6, 1].includes(satHouseLagna)) {
+    biggestChallenge = isHindi
+      ? "कामकाज के व्यस्त दबाव को संभालते हुए अपनी सेहत और नींद पर कोई असर न पड़ने देना।"
+      : "Managing busy work responsibilities without letting mental pressure affect your physical health and sleep.";
+  } else if ([2, 8, 12].includes(satHouseLagna) || [2, 8].includes(rahuHouseLagna)) {
+    biggestChallenge = isHindi
+      ? "अचानक आने वाले घरेलू खर्चों पर नियंत्रण रखना और बिना सोचे-समझे किए जाने वाले पैसों के फैसलों से बचना।"
+      : "Keeping a tight handle on unexpected household expenses and avoiding hasty, speculative financial choices.";
+  } else if ([7, 4].includes(satHouseLagna) || [7, 4].includes(rahuHouseLagna)) {
+    biggestChallenge = isHindi
+      ? "पारिवारिक मतभेदों के दौरान धैर्य बनाए रखना और संवेदनशील मुद्दों पर शांत मन से बातचीत करना।"
+      : "Practicing patience during family disagreements and making sure sensitive matters are discussed calmly.";
+  } else {
+    biggestChallenge = isHindi
+      ? "कामकाज की भागदौड़ के बीच पर्याप्त विश्राम और अपनों के साथ सुकून के पलों का संतुलन बनाए रखना।"
+      : "Balancing workplace demands with quiet personal rest and quality time for loved ones.";
+  }
+
+  let biggestLesson: string;
+  if ([1, 10, 6].includes(satHouseLagna)) {
+    biggestLesson = isHindi
+      ? "सच्ची और स्थायी प्रगति जल्दबाजी के शॉर्टकट से नहीं, बल्कि शांत मन से रोज निरंतर मेहनत करने से मिलती है।"
+      : "True progress is built on quiet, daily consistency rather than rushing into quick, short-lived shortcuts.";
+  } else if ([1, 5, 9, 11].includes(jupHouseLagna)) {
+    biggestLesson = isHindi
+      ? "कई बिखरी हुई चीजों के पीछे भागने के बजाय कुछ खास प्राथमिकताओं पर ध्यान केंद्रित करना अधिक सफलता देता है।"
+      : "Focusing your energy on a few deeply meaningful priorities brings far greater fulfillment than scattering attention.";
+  } else {
+    biggestLesson = isHindi
+      ? "खुली बातचीत, आपसी सम्मान और धैर्य ही जीवन के हर बदलाव में सबसे बड़ा संबल बनते हैं।"
+      : "Open communication, mutual respect, and patience are the greatest anchors through life's changing phases.";
+  }
+
+  // 3. Top 5 Life Area Deep Dives (Page 4)
+  // Area 1: Career
+  let careerStatus = isHindi ? "तरक्की और नई पहचान" : "Growth & Recognition";
+  let careerSituation = isHindi
+    ? "कार्यक्षेत्र में आपका प्रभाव और साख मजबूत है; वरिष्ठ लोग आपके निरंतर प्रयासों और विश्वसनीयता को देख रहे हैं।"
+    : "Your credibility at work is solid; seniors and peers notice your steady efforts and dependability.";
+  let careerOpportunity = isHindi
+    ? "कोई नई जिम्मेदारी या प्रोजेक्ट जो आपको आगे बढ़ने और अपनी पहचान बनाने का अच्छा मौका देगा।"
+    : "A fresh project or new responsibility that gives you a genuine chance to step up and stand out.";
+  let careerAdvice = isHindi
+    ? "सिर्फ रोजमर्रा के काम निपटाने के बजाय उन नतीजों पर ध्यान दें जो भविष्य में सच में मायने रखते हैं।"
+    : "Focus on work that brings meaningful long-term results rather than just rushing through daily tasks.";
+  let careerTeamwork = isHindi
+    ? "दूसरों पर दबाव बनाने के बजाय शांति, स्पष्ट बातचीत और आपसी सहयोग से काम आगे बढ़ाएं।"
+    : "Lead with patience, clear communication, and teamwork rather than pushing people too hard.";
+
+  if ([10, 6].includes(satHouseLagna)) {
+    careerStatus = isHindi ? "कड़ी मेहनत और मजबूत नींव" : "Dedicated Effort & Stability";
+    careerSituation = isHindi
+      ? "कामकाज में जिम्मेदारियां बढ़ सकती हैं; निरंतर लगन और समयबद्धता से आप अपनी साख मजबूत करेंगे।"
+      : "Work responsibilities may feel demanding; steady dedication and punctuality will help you earn lasting trust.";
+    careerOpportunity = isHindi
+      ? "किसी जटिल काम में महारत हासिल करना जो आने वाले समय में आपको दूसरों से आगे रखेगा।"
+      : "Mastering an important workflow or technical skill that sets you apart in the long run.";
+    careerAdvice = isHindi
+      ? "दबाव में जल्दबाजी करने के बजाय काम की गुणवत्ता और बारीकियों पर पूरा ध्यान दें।"
+      : "Focus on high-quality work and attention to detail rather than rushing under pressure.";
+    careerTeamwork = isHindi
+      ? "सहकर्मियों के साथ धैर्य रखें और काम बांटते समय जिम्मेदारियों को स्पष्ट रूप से तय करें।"
+      : "Be patient with coworkers and define roles clearly when sharing tasks.";
+  } else if ([10, 6].includes(rahuHouseLagna)) {
+    careerStatus = isHindi ? "नए अवसर और बदलाव" : "Fresh Roles & Adaptability";
+    careerSituation = isHindi
+      ? "कार्यक्षेत्र में नए तौर-तरीके सीखने या किसी नई भूमिका में ढलने के अनुकूल अवसर बनेंगे।"
+      : "Opportunities arise to learn new tools, adapt to shifting team priorities, and expand your skill set.";
+    careerOpportunity = isHindi
+      ? "कोई नया काम शुरू करना या अपनी कार्यप्रणाली में आधुनिक तरीकों को अपनाना।"
+      : "Pitching creative ideas or applying modern methods to solve recurring bottlenecks.";
+    careerAdvice = isHindi
+      ? "कोई भी बड़ा फैसला लेने से पहले पूरी जानकारी जुटाएं और अनुभवी लोगों से सलाह लें।"
+      : "Verify facts thoroughly and seek experienced guidance before making major career moves.";
+    careerTeamwork = isHindi
+      ? "बातचीत में पूरी पारदर्शिता रखें ताकि किसी भी स्तर पर गलतफहमी की गुंजाइश न रहे।"
+      : "Communicate clearly and openly so expectations stay transparent across your team.";
+  }
+
+  // Area 2: Wealth
+  let wealthStatus = isHindi ? "स्थिर आय और बचत" : "Steady Income & Growth";
+  let wealthFlow = isHindi
+    ? "नियमित आय स्थिर रहेगी; किसी अतिरिक्त काम या हुनर से आमदनी के नए मौके मिल सकते हैं।"
+    : "Your regular income stays steady, with good potential for extra income from side projects or new skills.";
+  let wealthCaution = isHindi
+    ? "अच्छे समय में भी गैर-जरूरी बड़े खर्चों और जल्दबाजी में किए गए सौदों से बचें।"
+    : "Even in comfortable months, watch discretionary spending and avoid unverified investments.";
+  let wealthSavings = isHindi
+    ? "अतिरिक्त बचत को सुरक्षित और भरोसेमंद विकल्पों में लगाएं ताकि पूंजी सुरक्षित रहे।"
+    : "Put extra savings into reliable, low-risk options and make long-term financial security a priority.";
+  let wealthBuffer = isHindi
+    ? "मन की शांति के लिए कम से कम 4 से 6 महीने के खर्च जितना पैसा आसानी से उपलब्ध खाते में रखें।"
+    : "Keep 4 to 6 months of living expenses saved in an easily accessible emergency fund for peace of mind.";
+
+  if ([2, 8, 11, 12].includes(satHouseLagna)) {
+    wealthStatus = isHindi ? "बजट का अनुशासन" : "Disciplined Budgeting";
+    wealthFlow = isHindi
+      ? "आमदनी नियमित रहेगी लेकिन बचत बढ़ाने के लिए खर्चों पर निरंतर नियंत्रण जरूरी होगा।"
+      : "Income remains steady, but building savings requires conscious, day-to-day spending discipline.";
+    wealthCaution = isHindi
+      ? "साल के मध्य में अचानक आने वाले खर्चों के लिए तैयार रहें और किसी को बिना लिखा-पढ़ी उधार न दें।"
+      : "Prepare for unexpected maintenance or household costs and avoid informal lending without clear terms.";
+    wealthSavings = isHindi
+      ? "पुराने कर्जों को निपटाने और सुरक्षित सरकारी या बैंक योजनाओं में बचत करने को प्राथमिकता दें।"
+      : "Prioritize clearing high-interest debt and channel savings into secure, proven bank or government plans.";
+    wealthBuffer = isHindi
+      ? "आपातकालीन फंड को मजबूत करना आपकी सबसे बड़ी वित्तीय सुरक्षा और मानसिक शांति बनेगा।"
+      : "Strengthening your emergency buffer early in the year will be your biggest source of financial peace.";
+  }
+
+  // Area 3: Relationships
+  let relStatus = isHindi ? "आपसी समझ और निकटता" : "Warmth & Mutual Care";
+  let relFeel = isHindi
+    ? "परिवार और जीवनसाथी के साथ सामंजस्य अच्छा रहेगा; आपसी बातचीत से मन को सुकून मिलेगा।"
+    : "Family life and partnership enjoy warmth, mutual respect, and reassuring emotional comfort.";
+  let relQualityTime = isHindi
+    ? "सप्ताह में कुछ समय बिना फोन या काम की चिंता के सिर्फ एक-दूसरे के लिए निकालें।"
+    : "Set aside regular time each week without phones or work screens to truly connect with each other.";
+  let relDisagreements = isHindi
+    ? "बहस के समय तुरंत जवाब देने के बजाय थोड़ी देर रुकें और शांति से बात सुलझाएं।"
+    : "Pause before reacting during stressful moments; focus on finding a fair solution together.";
+  let relFuture = isHindi
+    ? "घर और जीवन से जुड़े फैसलों पर खुलकर चर्चा करें ताकि दोनों का मन एक हो।"
+    : "Talk openly about your shared dreams, travel plans, and home goals so you stay on the same page.";
+
+  if ([7, 4, 8].includes(satHouseLagna) || [7, 4].includes(rahuHouseLagna)) {
+    relStatus = isHindi ? "धैर्य और स्पष्ट बातचीत" : "Patience & Clear Communication";
+    relFeel = isHindi
+      ? "व्यस्त दिनचर्या और जिम्मेदारियों के कारण कभी-कभी बातचीत में थोड़ी दूरी महसूस हो सकती है।"
+      : "Demanding schedules or conflicting family duties may occasionally create temporary distance.";
+    relQualityTime = isHindi
+      ? "दिन में कम से कम एक बार साथ बैठकर चाय पीने या भोजन करने का नियम बनाएं।"
+      : "Make it a daily habit to share at least one quiet meal or evening tea together without distractions.";
+    relDisagreements = isHindi
+      ? "थके होने पर संवेदनशील मुद्दों पर बात करने से बचें; शांत मन से बात करने से बात सुलझेगी।"
+      : "Avoid discussing sensitive topics when exhausted; revisit them calmly after resting.";
+    relFuture = isHindi
+      ? "पारिवारिक जिम्मेदारियों को आपस में बांटें ताकि किसी एक पर सारा बोझ न पड़े।"
+      : "Share household chores and family duties fairly so neither person feels overburdened.";
+  }
+
+  // Area 4: Health (Physical vitality & mental peace)
+  const healthStatus = isHindi ? "संतुलित जीवनशैली" : "Balanced Routine & Vitality";
+  const healthPacing = isHindi
+    ? "लगातार बिना रुके काम करने के बजाय बीच-बीच में छोटे ब्रेक लें ताकि थकान न हो।"
+    : "Break up long working hours with brief pauses to stretch and give your eyes and mind a rest.";
+  const healthFresh = isHindi
+    ? "पर्याप्त पानी पिएं, समय पर पौष्टिक खाना खाएं और नियमित रूप से ताजी हवा में समय बिताएं।"
+    : "Drink plenty of water, eat wholesome home-cooked meals on time, and get regular fresh air.";
+  const healthHabits = isHindi
+    ? "चाय-कॉफी सीमित रखें और रोजाना 20 मिनट सुबह या शाम टहलने की आदत डालें।"
+    : "Keep caffeine reasonable and make a brisk 20-minute morning or evening walk part of your daily routine.";
+  const healthSleep = isHindi
+    ? "सोने से 45 मिनट पहले स्क्रीन बंद करने से दिमाग शांत रहेगा और गहरी नींद आएगी।"
+    : "Put away mobile phones and laptops 45 minutes before bedtime to enjoy deeper, restorative sleep.";
+
+  // Area 5: Personal Growth
+  let growthStatus = isHindi ? "हुनर निखारना और नया सीखना" : "Active Learning & Skills";
+  let growthAbility = isHindi
+    ? "नई चीजें और जरूरी हुनर सीखने के लिए आपका दिमाग बहुत उत्सुक और ग्रहणशील रहेगा।"
+    : "Your mind is sharp, curious, and receptive for mastering practical concepts and useful new skills.";
+  let growthSkills = isHindi
+    ? "बातचीत की कला, पैसों की समझ या अपने काम से जुड़ी नई तकनीकों को सीखें।"
+    : "Focus on learning things that help your everyday life—like public speaking, money management, or modern tools.";
+  let growthMindset = isHindi
+    ? "सब काम अकेले करने के बजाय दूसरों का सहयोग लेना और जिम्मेदारियां बांटना सीखें।"
+    : "Shift from trying to do every single task yourself to trusting colleagues and family with shared duties.";
+  let growthMilestone = isHindi
+    ? "साल खत्म होने से पहले कोई उपयोगी कोर्स पूरा करने या नई अच्छी आदत पक्की करने का लक्ष्य रखें।"
+    : "Aim to complete a meaningful certificate, finish a reading goal, or master a new healthy habit by year-end.";
+
+  if (![1, 5, 9, 3].includes(jupHouseLagna)) {
+    growthStatus = isHindi ? "धैर्य और आत्म-विकास" : "Self-Discipline & Focus";
+    growthAbility = isHindi
+      ? "गहन अध्ययन और किसी एक विषय में महारत हासिल करने के लिए यह समय बहुत अनुकूल है।"
+      : "Your ability to focus deeply on one subject at a time provides a big advantage for skill building.";
+    growthSkills = isHindi
+      ? "समय प्रबंधन, संगठनात्मक क्षमता और जटिल समस्याओं को सुलझाने के कौशल पर ध्यान दें।"
+      : "Focus on mastering time management, organization, and methodical problem-solving in your field.";
+    growthMindset = isHindi
+      ? "दूसरों से अपनी तुलना करने के बजाय अपनी खुद की दैनिक प्रगति पर ध्यान केंद्रित करें।"
+      : "Stop comparing your pace to others; measure your progress against your own past milestones.";
+    growthMilestone = isHindi
+      ? "किसी पुरानी अधूरी योजना या जरूरी प्रोजेक्ट को इस साल पूरी तरह समाप्त करने का संकल्प लें।"
+      : "Resolve to complete a major pending home project or professional credential before the year ends.";
+  }
+
+  const deepDiveAreas = [
+    {
+      areaKey: "Career",
+      title: isHindi ? "1. करियर और कामकाज" : "1. Career & Work Life",
+      status: careerStatus,
+      fields: [
+        { label: isHindi ? "वर्तमान स्थिति:" : "Current Situation:", value: careerSituation },
+        { label: isHindi ? "छिपा हुआ अवसर:" : "Hidden Opportunity:", value: careerOpportunity },
+        { label: isHindi ? "आगे बढ़ने की सलाह:" : "Growth Advice:", value: careerAdvice },
+        { label: isHindi ? "साथ काम करने का तरीका:" : "Working With Others:", value: careerTeamwork }
+      ]
+    },
+    {
+      areaKey: "Wealth",
+      title: isHindi ? "2. धन, बचत और आर्थिक स्थिति" : "2. Money, Savings & Financial Flow",
+      status: wealthStatus,
+      fields: [
+        { label: isHindi ? "आय का रुझान:" : "Income Flow:", value: wealthFlow },
+        { label: isHindi ? "पैसे की सावधानी:" : "Spending Watch-out:", value: wealthCaution },
+        { label: isHindi ? "बचत और निवेश:" : "Savings & Investments:", value: wealthSavings },
+        { label: isHindi ? "इमरजेंसी फंड:" : "Emergency Fund:", value: wealthBuffer }
+      ]
+    },
+    {
+      areaKey: "Relationships",
+      title: isHindi ? "3. रिश्ते, परिवार और दांपत्य जीवन" : "3. Relationships, Partner & Family",
+      status: relStatus,
+      fields: [
+        { label: isHindi ? "रिश्ते का हाल:" : "How Things Feel:", value: relFeel },
+        { label: isHindi ? "साथ समय बिताना:" : "Quality Time:", value: relQualityTime },
+        { label: isHindi ? "गलतफहमी दूर करना:" : "Handling Disagreements:", value: relDisagreements },
+        { label: isHindi ? "भविष्य की योजनाएं:" : "Looking Ahead Together:", value: relFuture }
+      ]
+    },
+    {
+      areaKey: "Health",
+      title: isHindi ? "4. सेहत, ऊर्जा और दिनचर्या" : "4. Health, Energy & Daily Wellbeing",
+      status: healthStatus,
+      fields: [
+        { label: isHindi ? "काम और आराम की गति:" : "Work & Rest Pace:", value: healthPacing },
+        { label: isHindi ? "तरोताजा रहने का उपाय:" : "Staying Fresh:", value: healthFresh },
+        { label: isHindi ? "दैनिक आदतें:" : "Daily Habits:", value: healthHabits },
+        { label: isHindi ? "अच्छी नींद:" : "Good Sleep:", value: healthSleep }
+      ]
+    },
+    {
+      areaKey: "PersonalGrowth",
+      title: isHindi ? "5. व्यक्तिगत विकास और नया सीखना" : "5. Learning, Skills & Personal Growth",
+      status: growthStatus,
+      fields: [
+        { label: isHindi ? "सीखने की क्षमता:" : "Learning Ability:", value: growthAbility },
+        { label: isHindi ? "नया हुनर:" : "Skills to Build:", value: growthSkills },
+        { label: isHindi ? "मानसिक सोच:" : "Mindset Shift:", value: growthMindset },
+        { label: isHindi ? "साल का लक्ष्य:" : "Yearly Milestone:", value: growthMilestone }
+      ]
+    }
+  ];
+
+  // 4. Executive Dashboard (6 Dimensions for Page 3)
+  // Dynamic 6th dimension depending on active house activations
+  let dim6Key = "DomesticHarmony";
+  let dim6Label = isHindi ? "गृह शांति और पारिवारिक सुख" : "Home Peace & Household Comfort";
+  let dim6Status = isHindi ? "घरेलू स्थिरता" : "Comfort & Anchor";
+  let dim6Interp = isHindi
+    ? "घर का माहौल पूरे साल आपको मानसिक संबल देगा; पारिवारिक मामलों को मिलकर सुलझाएं।"
+    : "Your home environment serves as a comforting haven and emotional anchor throughout the year.";
+
+  if ([9, 5].includes(jupHouseLagna)) {
+    dim6Key = "HigherLearning";
+    dim6Label = isHindi ? "उच्च ज्ञान और मार्गदर्शन" : "Higher Learning & Guidance";
+    dim6Status = isHindi ? "ज्ञान अर्जन" : "Curious Exploration";
+    dim6Interp = isHindi
+      ? "अनुभवी लोगों से मार्गदर्शन लेने और गहरी समझ विकसित करने के लिए यह वर्ष बहुत फलदायी है।"
+      : "Seeking advice from experienced mentors and exploring deeper knowledge brings meaningful clarity.";
+  } else if ([11].includes(jupHouseLagna) || [11].includes(satHouseLagna) || [11].includes(rahuHouseLagna)) {
+    dim6Key = "Friendships";
+    dim6Label = isHindi ? "सामाजिक मेलजोल और मित्र" : "Friendships & Connections";
+    dim6Status = isHindi ? "सकारात्मक जुड़ाव" : "Supportive Circle";
+    dim6Interp = isHindi
+      ? "अच्छे मित्रों और शुभचिंतकों का साथ आपको नई दिशा और भावनात्मक सहारा देगा।"
+      : "Supportive friends and genuine well-wishers offer encouragement and fresh perspectives.";
+  } else if ([3].includes(rahuHouseLagna) || [3].includes(jupHouseLagna)) {
+    dim6Key = "CreativeCourage";
+    dim6Label = isHindi ? "साहस और नई पहल" : "Creative Courage & Initiative";
+    dim6Status = isHindi ? "सक्रिय पहल" : "Bold Initiative";
+    dim6Interp = isHindi
+      ? "अपनी योजनाओं पर खुद भरोसा करके कदम आगे बढ़ाने से नए रास्ते खुलेंगे।"
+      : "Trusting your own ideas and taking constructive initiative opens up exciting new pathways.";
+  }
+
+  const formattedDimensions = [
+    {
+      key: "Career",
+      label: isHindi ? "करियर और कामकाज की दिशा" : "Career & Work Direction",
+      status: careerStatus,
+      interpretation: isHindi
+        ? "कार्यक्षेत्र में निरंतरता, लगन और स्पष्ट संवाद से आपके प्रभाव और पहचान में लगातार वृद्धि होगी।"
+        : "Steady consistency, punctuality, and open teamwork will continue to strengthen your professional reputation."
+    },
+    {
+      key: "Money",
+      label: isHindi ? "धन और आर्थिक सुरक्षा" : "Money & Financial Security",
+      status: wealthStatus,
+      interpretation: isHindi
+        ? "नियमित बचत और बजट के अनुशासन पर ध्यान देने से आपकी आर्थिक स्थिति सुरक्षित और मजबूत बनेगी।"
+        : "Consistent budgeting and directing surplus into reliable savings keeps your financial footing resilient."
+    },
+    {
+      key: "Relationships",
+      label: isHindi ? "रिश्ते और पारिवारिक सामंजस्य" : "Relationships & Family Harmony",
+      status: relStatus,
+      interpretation: isHindi
+        ? "आपसी बातचीत, साथ समय बिताने और एक-दूसरे की बात सुनने से परिवार में प्यार और विश्वास बढ़ेगा।"
+        : "Uninterrupted quality time, active listening, and patience will deepen warmth and trust with loved ones."
+    },
+    {
+      key: "Health",
+      label: isHindi ? "दैनिक स्वास्थ्य और ऊर्जा" : "Daily Health & Vitality",
+      status: healthStatus,
+      interpretation: isHindi
+        ? "कामकाज के साथ नियमित आराम, पौष्टिक भोजन और रोजाना सैर से शरीर में स्फूर्ति और मन शांत रहेगा।"
+        : "Balancing work hours with regular rest, nutritious meals, and daily walks keeps your energy renewed."
+    },
+    {
+      key: "PersonalGrowth",
+      label: isHindi ? "व्यक्तिगत विकास और नया सीखना" : "Personal Growth & Skills",
+      status: growthStatus,
+      interpretation: isHindi
+        ? "नई उपयोगी चीजें सीखने और अपनी प्राथमिकताओं पर टिके रहने से आपका आत्मविश्वास और मजबूत होगा।"
+        : "Learning practical new skills and staying dedicated to your chosen goals builds lasting confidence."
+    },
+    {
+      key: dim6Key,
+      label: dim6Label,
+      status: dim6Status,
+      interpretation: dim6Interp
+    }
+  ];
+
+  return {
+    momentum,
+    biggestOpportunity,
+    biggestChallenge,
+    biggestLesson,
+    formattedDimensions,
+    deepDiveAreas
+  };
+}
+
 export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) {
   const seekerName = data.seekerName || data.name || 'Valued Seeker';
   const pob = data.pob || data.birthPlace || 'Location';
@@ -174,238 +599,52 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
   const ascendantSignIdx = astroData?.ascendantSignIdx ?? 0;
   const signName = isHindi ? SIGNS_HI[ascendantSignIdx] : SIGNS_EN[ascendantSignIdx];
 
-  // 1. Life Momentum Types (Measured, consultative framing)
-  const momentumOptions = [
-    {
-      type: "Rising",
-      titleEn: "Rising Execution Focus",
-      titleHi: "उभरती हुई निष्पादन ऊर्जा",
-      descEn: "A constructive phase for steady operational progress, clear strategic direction, and focused personal milestones.",
-      descHi: "निरंतर परिचालन प्रगति, स्पष्ट रणनीतिक दिशा और व्यक्तिगत लक्ष्यों पर केंद्रित एक रचनात्मक चरण।"
-    },
-    {
-      type: "Expansion",
-      titleEn: "Strategic Expansion Focus",
-      titleHi: "रणनीतिक विस्तार चरण",
-      descEn: "A constructive period for broadening professional reach, reviewing financial assets, and executing thoughtful initiatives.",
-      descHi: "पेशेवर पहुंच बढ़ाने, वित्तीय योजना की समीक्षा करने और सुविचारित पहलों को आगे बढ़ाने के लिए एक उपयोगी अवधि।"
-    },
-    {
-      type: "Consolidation",
-      titleEn: "Structural Consolidation Focus",
-      titleHi: "सुदृढ़ एवं स्थिर संरचनात्मक चरण",
-      descEn: "A period focused on fortifying existing foundations, streamlining operating habits, and maintaining capital stability.",
-      descHi: "मौजूदा नींव को मजबूत करने, दिनचर्या को अनुकूलित करने और दीर्घकालिक स्थिरता सुरक्षित करने पर केंद्रित अवधि।"
-    },
-    {
-      type: "Transformation",
-      titleEn: "Pivotal Shift & Realignment",
-      titleHi: "परिवर्तनकारी बदलाव एवं पुनर्संरेखण",
-      descEn: "A reflective year encouraging the release of outdated habits, restructuring key commitments, and cultivating steady leadership presence.",
-      descHi: "पुरानी आदतों को छोड़ने, प्राथमिकताओं को पुनर्गठित करने और शांत नेतृत्व क्षमता विकसित करने का एक महत्वपूर्ण वर्ष।"
-    },
-    {
-      type: "Renewal",
-      titleEn: "Strategic Reset & Skill Mastery",
-      titleHi: "रणनीतिक रीसेट एवं दक्षता",
-      descEn: "A productive chapter centered on reviewing strategic priorities, mental clarity, and refining specialized skills.",
-      descHi: "प्राथमिकताओं की समीक्षा, मानसिक स्पष्टता और विशेष दक्षता के निर्माण पर केंद्रित एक उपयोगी अध्याय।"
-    }
-  ];
+  // Derive dynamic yearly life areas, executive dashboard dimensions, and life momentum
+  // based on seeker's birth chart, active dasha, and annual planetary transits
+  const dynamicEngineResult = deriveDynamicYearlyLifeAreas(factSheet, currentYear, isHindi, seed);
+  const { momentum, biggestOpportunity, biggestChallenge, biggestLesson, formattedDimensions, deepDiveAreas } = dynamicEngineResult;
 
-  const momentum = momentumOptions[seed % momentumOptions.length];
-
-  // Executive Summary Highlights (Measured, responsible consultative guidance)
-  const opportunitiesCatalog = [
-    {
-      en: "Opportunities to focus on professional leadership development, clear communication, and building dependable workplace alliances.",
-      hi: "पेशेवर नेतृत्व विकास, स्पष्ट संवाद और कार्यक्षेत्र में विश्वसनीय सहयोगियों को जोड़ने के रचनात्मक अवसर।"
-    },
-    {
-      en: "The chart suggests a constructive phase for reviewing financial planning, evaluating long-term assets, and organizing resource allocation.",
-      hi: "वित्तीय योजना की समीक्षा करने, दीर्घकालिक परिसंपत्तियों का मूल्यांकन करने और संसाधनों को व्यवस्थित करने के लिए अनुकूल समय।"
-    },
-    {
-      en: "A supportive phase for deepening family understanding, establishing healthy boundaries, and fostering patient, empathetic communication.",
-      hi: "पारिवारिक समझ को गहरा करने, स्वस्थ सीमाएं तय करने और धैर्यपूर्ण संवाद को बढ़ावा देने के लिए एक सहायक चरण।"
-    }
-  ];
-
-  const challengesCatalog = [
-    {
-      en: "Balancing professional commitments with personal pacing and restorative routines to maintain steady energy.",
-      hi: "ऊर्जा बनाए रखने के लिए व्यावसायिक जिम्मेदारियों को व्यक्तिगत गति और विश्राम के साथ संतुलित करना।"
-    },
-    {
-      en: "Practicing patience during review periods when external feedback, approvals, or third-party coordination take time.",
-      hi: "समीक्षा अवधियों के दौरान धैर्य बनाए रखना जब बाहरी प्रतिक्रिया, अनुमोदन या समन्वय में समय लग सकता है।"
-    },
-    {
-      en: "Maintaining clear boundaries between workplace responsibilities and personal/family life.",
-      hi: "कार्यक्षेत्र की जिम्मेदारियों और व्यक्तिगत/पारिवारिक जीवन के बीच स्पष्ट सीमाएं बनाए रखना।"
-    }
-  ];
-
-  const lessonsCatalog = [
-    {
-      en: "Progress often develops most sustainably when structured patience is paired with consistent, thoughtful execution.",
-      hi: "प्रगति तब अधिक स्थायी रूप से विकसित होती है जब अनुशासित धैर्य को निरंतर और सुविचारित कार्य के साथ जोड़ा जाता है।"
-    },
-    {
-      en: "Prioritizing high-leverage core objectives provides greater stability than spreading attention across too many fragmented pursuits.",
-      hi: "प्रमुख प्राथमिकताओं पर ध्यान केंद्रित करना कई बिखरे हुए कार्यों में ऊर्जा लगाने की तुलना में अधिक स्थिरता देता है।"
-    },
-    {
-      en: "Investing in genuine relationship trust and emotional grounding provides steady balance through shifting workloads.",
-      hi: "पारस्परिक विश्वास और भावनात्मक संतुलन में निवेश करना बदलते कार्यभार के दौरान निरंतर स्थिरता प्रदान करता है।"
-    }
-  ];
-
-  const biggestOpportunity = opportunitiesCatalog[seed % opportunitiesCatalog.length][isHindi ? 'hi' : 'en'];
-  const biggestChallenge = challengesCatalog[(seed + 1) % challengesCatalog.length][isHindi ? 'hi' : 'en'];
-  const biggestLesson = lessonsCatalog[(seed + 2) % lessonsCatalog.length][isHindi ? 'hi' : 'en'];
-
-  // 3. Life Dashboard (Qualitative Strategic Priority & Alignment Focus — Measured Consultative Tone)
-  const allDimensionsCatalog = [
-    { key: "Career", labelEn: "Career & Professional Development", labelHi: "करियर एवं पेशेवर विकास", statusEn: "Primary Strategic Focus", statusHi: "प्राथमिक रणनीतिक फोकस", interpEn: "The chart suggests greater emphasis on professional development, structured planning, and steady execution.", interpHi: "चार्ट पेशेवर विकास, संरचित योजना और निरंतर निष्पादन पर अधिक ध्यान देने का सुझाव देता है।" },
-    { key: "Business", labelEn: "Commercial Planning & Operations", labelHi: "व्यावसायिक योजना एवं परिचालन", statusEn: "Operational Focus", statusHi: "परिचालन फोकस", interpEn: "Consider focusing on operational efficiency, prudent budgeting, and careful cash flow management.", interpHi: "परिचालन दक्षता, विवेकपूर्ण बजट और नकदी प्रवाह प्रबंधन पर ध्यान केंद्रित करना उपयोगी हो सकता है।" },
-    { key: "Money", labelEn: "Financial Inflow & Liquidity", labelHi: "धन एवं आय प्रवाह", statusEn: "Disciplined Budgeting", statusHi: "अनुशासित बजट", interpEn: "A constructive period to review spending, maintain emergency liquidity, and monetize core skills.", interpHi: "खर्चों की समीक्षा करने, आपातकालीन तरलता बनाए रखने और मुख्य कौशल से लाभ उठाने के लिए एक रचनात्मक समय।" },
-    { key: "Investments", labelEn: "Capital Assets & Long-Term Planning", labelHi: "पूंजीगत संपत्ति एवं दीर्घकालिक नियोजन", statusEn: "Capital Preservation", statusHi: "पूंजी संरक्षण", interpEn: "Focus on disciplined financial research, prudent risk management, and avoiding speculative decisions.", interpHi: "अनुशासित वित्तीय अनुसंधान, विवेकपूर्ण जोखिम प्रबंधन और जल्दबाजी के सट्टा निर्णयों से बचने पर ध्यान दें।" },
-    { key: "Relationships", labelEn: "Relationships & Partnership Trust", labelHi: "संबंध एवं साझेदारी का विश्वास", statusEn: "Relational Harmony", statusHi: "संबंध सामंजस्य", interpEn: "A supportive phase for deepening mutual understanding and cultivating clear, patient communication.", interpHi: "पारस्परिक समझ को गहरा करने और स्पष्ट, धैर्यपूर्ण संवाद विकसित करने के लिए एक सहायक चरण।" },
-    { key: "Marriage", labelEn: "Spousal Bonding & Family Future", labelHi: "दांपत्य संबंध एवं भविष्य निर्माण", statusEn: "Deepening Trust", statusHi: "गहराता विश्वास", interpEn: "Deepening emotional presence and dedicating uninterrupted time restores warmth and shared alignment.", interpHi: "भावनात्मक उपस्थिति और निर्बाध समय समर्पित करने से संबंध में मधुरता और साझा तालमेल बढ़ता है।" },
-    { key: "Family", labelEn: "Domestic Harmony & Household Stability", labelHi: "पारिवारिक सामंजस्य एवं गृह स्थिरता", statusEn: "Grounded Foundation", statusHi: "स्थिर आधार", interpEn: "The home environment can serve as a supportive sanctuary and emotional anchor throughout the year.", interpHi: "घर का माहौल पूरे वर्ष एक सहायक और भावनात्मक संबल का काम कर सकता है।" },
-    { key: "Health", labelEn: "Sustainable Daily Wellbeing", labelHi: "दैनिक स्वास्थ्य एवं जीवनशैली संतुलन", statusEn: "Rest & Pacing Focus", statusHi: "विश्राम एवं गति संतुलन", interpEn: "Emphasizes proactive stress management, regular rest cycles, and balanced daily habits.", interpHi: "सक्रिय तनाव प्रबंधन, नियमित विश्राम चक्र और संतुलित दैनिक आदतों पर बल देता है।" },
-    { key: "Emotional Wellbeing", labelEn: "Mental Clarity & Peace", labelHi: "मानसिक स्पष्टता एवं आंतरिक शांति", statusEn: "Clarity & Balance", statusHi: "स्पष्टता एवं संतुलन", interpEn: "Mental clarity is supported by establishing healthy work-life boundaries and realistic expectations.", interpHi: "कार्य और जीवन के बीच स्वस्थ सीमाएं और यथार्थवादी अपेक्षाएं तय करने से मानसिक शांति को बढ़ावा मिलता है।" },
-    { key: "Personal Growth", labelEn: "Personal Mastery & Character", labelHi: "व्यक्तिगत दक्षता एवं चरित्र निर्माण", statusEn: "Skill Development", statusHi: "कौशल विकास", interpEn: "A constructive period for mastering new competencies, reading, and refining personal disciplines.", interpHi: "नई क्षमताओं में दक्षता प्राप्त करने, अध्ययन और व्यक्तिगत अनुशासन को निखारने के लिए अनुकूल।" },
-    { key: "Learning", labelEn: "Specialized Skill Acquisition", labelHi: "विशेषज्ञता एवं कौशल विकास", statusEn: "Active Learning", statusHi: "सक्रिय अध्ययन", interpEn: "Well-suited for structured professional study, specialized reading, and methodical learning.", interpHi: "संरचित पेशेवर अध्ययन, केंद्रित वाचन और व्यवस्थित ज्ञान अर्जन के लिए उपयुक्त।" },
-    { key: "Public Reputation", labelEn: "Professional Presence & Recognition", labelHi: "पेशेवर उपस्थिति एवं सम्मान", statusEn: "Steady Visibility", statusHi: "स्थिर प्रतिष्ठा", interpEn: "A constructive period to let consistent work, integrity, and thoughtful communication speak for themselves.", interpHi: "निरंतर कार्य, सत्यनिष्ठा और विचारशील संवाद के माध्यम से अपनी पहचान को सुदृढ़ करने का समय।" }
-  ];
-
-  // Pick 6 varied dimensions deterministically
-  const selectedDimensions: typeof allDimensionsCatalog = [];
-  const startIdx = seed % allDimensionsCatalog.length;
-  for (let i = 0; i < 6; i++) {
-    const idx = (startIdx + i * 2) % allDimensionsCatalog.length;
-    const item = allDimensionsCatalog[idx];
-    selectedDimensions.push({
-      ...item,
-      labelEn: item.labelEn,
-      labelHi: item.labelHi,
-      statusEn: item.statusEn,
-      statusHi: item.statusHi,
-      interpEn: item.interpEn,
-      interpHi: item.interpHi
-    });
-  }
-
-  // Format selectedDimensions for renderer
-  const formattedDimensions = selectedDimensions.map(d => ({
-    key: d.key,
-    label: isHindi ? d.labelHi : d.labelEn,
-    status: isHindi ? d.statusHi : d.statusEn,
-    interpretation: isHindi ? d.interpHi : d.interpEn
-  }));
-
-  // 4. Life Area Deep Dive (Top 5 Life Areas with CUSTOM fields per area, grounded in strategic lifestyle)
-  const deepDiveAreas = [
-    {
-      areaKey: "Career",
-      title: isHindi ? "1. करियर एवं कार्यकारी नेतृत्व" : "1. Career & Executive Elevation",
-      status: isHindi ? "मुख्य रणनीतिक क्षेत्र" : "Core Strategic Sector",
-      fields: [
-        { label: isHindi ? "वर्तमान स्थिति:" : "Current Situation:", value: isHindi ? "आपकी पेशेवर साख में वृद्धि हो रही है; आपका काम प्रमुख अधिकारियों का ध्यान आकर्षित कर रहा है।" : "Your professional credibility is firmly established; your output is gaining senior management notice." },
-        { label: isHindi ? "छिपा हुआ अवसर:" : "Hidden Opportunity:", value: isHindi ? "एक रणनीतिक परियोजना या नई जिम्मेदारी का नेतृत्व जो आपकी परिचालन भूमिका को मजबूत करेगा।" : "A strategic initiative or cross-functional responsibility that elevates your operational authority." },
-        { label: isHindi ? "पदोन्नति रणनीति:" : "Promotion Strategy:", value: isHindi ? "केवल दैनिक निष्पादन के बजाय दीर्घकालिक व्यावसायिक परिणामों पर ध्यान केंद्रित करें।" : "Focus on high-leverage organizational outcomes rather than purely tracking daily task completion." },
-        { label: isHindi ? "नेतृत्व परामर्श:" : "Leadership Advice:", value: isHindi ? "अधिकार जताने के स्थान पर सहयोग और स्पष्ट संवाद द्वारा अपनी बात मनवाएं।" : "Command authority through clear expectations and calm composure rather than micromanagement." }
-      ]
-    },
-    {
-      areaKey: "Wealth",
-      title: isHindi ? "2. वित्तीय प्रवाह एवं पूंजी प्रबंधन" : "2. Financial Inflow & Capital Strategy",
-      status: isHindi ? "पूंजी अनुशासन" : "Capital Discipline",
-      fields: [
-        { label: isHindi ? "आय का रुझान:" : "Inflow Trajectory:", value: isHindi ? "प्राथमिक आय स्थिर बनी रहेगी; परामर्श या अतिरिक्त परियोजनाओं से द्वितीयक लाभ संभव है।" : "Primary income remains reliable with secondary revenue openings appearing from specialized advisory." },
-        { label: isHindi ? "तरलता का जोखिम:" : "Liquidity Risk:", value: isHindi ? "मध्य वर्ष के दौरान अनावश्यक बड़े खर्चों और जल्दबाजी में किए गए अनुबंधों से बचें।" : "Mid-year capital outflows require careful budgeting; avoid unverified speculative asset purchases." },
-        { label: isHindi ? "पूंजी आवंटन:" : "Capital Allocation:", value: isHindi ? "दीर्घकालिक सुरक्षित परिसंपत्तियों और ऋण चुकाने को प्राथमिकता दें।" : "Direct excess liquidity into tangible wealth-building instruments and debt consolidation." },
-        { label: isHindi ? "वित्तीय अनुशासन:" : "Financial Discipline:", value: isHindi ? "अगले 6 महीनों के लिए 3-6 महीने का आपातकालीन रिजर्व फंड बनाए रखें।" : "Maintain a 3-to-6 month liquidity buffer to ensure complete peace of mind during transitions." }
-      ]
-    },
-    {
-      areaKey: "Relationships",
-      title: isHindi ? "3. व्यक्तिगत संबंध एवं दांपत्य जीवन" : "3. Relationships & Spousal Harmony",
-      status: isHindi ? "पारस्परिक विश्वास" : "Relational Trust",
-      fields: [
-        { label: isHindi ? "भावनात्मक पैटर्न:" : "Emotional Pattern:", value: isHindi ? "पारस्परिक समझ गहरी हो रही है, लेकिन व्यस्त समय सारणी के कारण संवाद में कमी आ सकती है।" : "Mutual respect is strong, though heavy workload risks creating temporary communication gaps." },
-        { label: isHindi ? "विश्वास निर्माण:" : "Trust Building:", value: isHindi ? "सप्ताह में बिना किसी तकनीकी व्यवधान के गुणवत्तापूर्ण समय बिताने की आदत डालें।" : "Establish dedicated weekly technology-free time to foster authentic emotional presence." },
-        { label: isHindi ? "संघर्ष निवारण:" : "Conflict Mitigation:", value: isHindi ? "तनावपूर्ण क्षणों में तत्काल प्रतिक्रिया देने के बजाय थोड़ी देर रुककर विचार करें।" : "Pause before responding during tense discussions; focus on shared problem-solving over winning." },
-        { label: isHindi ? "सकारात्मक अभ्यास:" : "Growth Practice:", value: isHindi ? "साझा भावी योजनाओं पर खुलकर चर्चा करें जिससे दोनों का दृष्टिकोण एक हो।" : "Engage in joint long-term visioning for home and personal travel goals." }
-      ]
-    },
-    {
-      areaKey: "Health",
-      title: isHindi ? "4. दैनिक स्वास्थ्य एवं विश्राम संतुलन" : "4. Sustainable Wellbeing & Rest Discipline",
-      status: isHindi ? "संतुलित जीवनशैली" : "Sustainable Lifestyle",
-      fields: [
-        { label: isHindi ? "कार्य-विश्राम गति:" : "Pacing Pattern:", value: isHindi ? "तीव्र कार्य चक्रों के दौरान निरंतर काम करने के बजाय नियमित अंतराल पर छोटे विश्राम लें।" : "Structure daily work into focused blocks with short restorative intervals to prevent mental fatigue." },
-        { label: isHindi ? "पुनर्प्राप्ति केंद्र:" : "Recovery Focus:", value: isHindi ? "सप्ताह में कम से कम दो बार पूर्ण विश्राम, पर्याप्त जल सेवन और हल्की शारीरिक गतिविधियों को अपनाएं।" : "Prioritize structured weekly physical recovery, evening hydration, and consistent rest intervals." },
-        { label: isHindi ? "जीवनशैली दिनचर्या:" : "Daily Routine Habits:", value: isHindi ? "कैफीन के अत्यधिक सेवन से बचें और दिनचर्या में सुबह या शाम पैदल चलने का अभ्यास शामिल करें।" : "Moderate caffeine reliance and integrate brisk daily outdoor walks to refresh mental clarity." },
-        { label: isHindi ? "नींद एवं शांति:" : "Sleep Rhythm:", value: isHindi ? "सोने से 1 घंटे पहले डिजिटल स्क्रीन बंद करने से मानसिक शांति और विश्राम में सुधार होगा।" : "Implement a strict digital wind-down 60 minutes before bed to protect deep restful recovery." }
-      ]
-    },
-    {
-      areaKey: "PersonalGrowth",
-      title: isHindi ? "5. व्यक्तिगत दक्षता एवं बौद्धिक विकास" : "5. Personal Growth & Skill Mastery",
-      status: isHindi ? "दक्षता निर्माण" : "Mastery Focus",
-      fields: [
-        { label: isHindi ? "बौद्धिक क्षमता:" : "Intellectual Edge:", value: isHindi ? "जटिल अवधारणाओं को तेजी से सीखने और लागू करने की आपकी क्षमता चरम पर है।" : "Your capacity for absorbing high-level concepts and applying strategic solutions is heightened." },
-        { label: isHindi ? "कौशल लक्ष्य:" : "Skill Acquisition:", value: isHindi ? "डिजिटल तकनीकों, वित्तीय साक्षरता या सार्वजनिक नेतृत्व कौशल को निखारें।" : "Focus on mastering strategic negotiation, executive presentation, or specialized domain tools." },
-        { label: isHindi ? "मानसिक बदलाव:" : "Mindset Shift:", value: isHindi ? "सभी कार्यों को स्वयं नियंत्रित करने की प्रवृत्ति छोड़कर प्रतिनिधिमंडल पर भरोसा करें।" : "Transition from 'doing everything myself' to 'building reliable execution systems'." },
-        { label: isHindi ? "सफलता की कसौटी:" : "Mastery Benchmark:", value: isHindi ? "वर्ष के अंत तक एक नई ठोस क्षमता या पेशेवर प्रमाणन हासिल करने का लक्ष्य रखें।" : "Complete a tangible certification or launch an independent strategic initiative by Q4." }
-      ]
-    }
-  ];
-
-  // 5. 4-Quarter Strategic Roadmap
+  // 5. 4-Quarter Practical Roadmap
   const quarters = [
     {
       quarter: "Q1 (Jan – Mar)",
-      titleEn: "Q1: Foundation & Strategic Setup",
-      titleHi: "प्रथम तिमाही: नींव एवं रणनीतिक तैयारी",
-      primaryTheme: isHindi ? "आंतरिक प्रक्रियाओं का ऑडिट, बजट निर्धारण और आधारशिला की मजबूती।" : "Internal audit of operating systems, budgeting, and establishing structural goals.",
-      majorOpportunity: isHindi ? "पुरानी अकुशलता समाप्त करना और प्रमुख हितधारकों के साथ सहमति बनाना।" : "Eliminating legacy friction and securing organizational alignment for annual objectives.",
-      potentialChallenge: isHindi ? "शुरुआती चरण में अत्यधिक महत्वाकांक्षी समय-सीमा तय करने की प्रवृत्ति।" : "Setting overly compressed project timelines before operational resources are fully in place.",
-      bestDecisions: isHindi ? "प्रक्रियाओं का दस्तावेजीकरण करें और मुख्य प्राथमिकताओं पर ध्यान केंद्रित करें।" : "Formalize project scope agreements, clarify team responsibilities, and protect capital buffers.",
-      thingsToAvoid: isHindi ? "बिना पूर्ण शोध के अचानक करियर या व्यावसायिक बदलाव करने से बचें।" : "Avoid rushing into unverified vendor contracts or committing capital without thorough review."
+      titleEn: "Q1: Planning & Setting Foundations",
+      titleHi: "प्रथम तिमाही: योजना और शुरुआती तैयारी",
+      primaryTheme: isHindi ? "साल की योजना बनाना, बजट संभालना और जरूरी प्राथमिकताओं को तय करना।" : "Setting your main priorities, organizing your budget, and laying solid groundwork.",
+      majorOpportunity: isHindi ? "पुरानी उलझनों को सुलझाना और परिवार व सहयोगियों के साथ एक राय बनाना।" : "Clearing up pending matters and getting family and colleagues aligned on the year's goals.",
+      potentialChallenge: isHindi ? "शुरुआत में ही एक साथ बहुत सारे काम हाथ में लेने की जल्दबाजी।" : "Trying to take on too much at once before your daily routine is settled.",
+      bestDecisions: isHindi ? "केवल 2 या 3 मुख्य लक्ष्यों पर ध्यान लगाएं और खर्चों पर नजर रखें।" : "Focus on 2 or 3 clear priorities, write down your budget, and keep extra money in reserve.",
+      thingsToAvoid: isHindi ? "बिना सोचे-समझे जल्दबाजी में कोई बड़ा फैसला करने से बचें।" : "Avoid rushing into unverified commitments or spending money on things you do not yet need."
     },
     {
       quarter: "Q2 (Apr – Jun)",
-      titleEn: "Q2: High-Velocity Execution & Scaling",
-      titleHi: "द्वितीय तिमाही: तीव्र निष्पादन एवं विस्तार",
-      primaryTheme: isHindi ? "अपनी योजनाओं को सार्वजनिक मंच पर लाना, नेटवर्क बढ़ाना और मुख्य परिणाम हासिल करना।" : "Launching key initiatives, expanding professional visibility, and driving peak execution.",
-      majorOpportunity: isHindi ? "शीर्ष नेतृत्व का ध्यान आकर्षित करना और मूल्यवान नई साझेदारियों पर हस्ताक्षर करना।" : "Capturing market attention, securing executive approval, and closing strategic agreements.",
-      potentialChallenge: isHindi ? "अत्यधिक काम हाथ में लेने से उत्पन्न निर्णय थकान और शारीरिक तनाव।" : "Operational overload caused by taking on too many simultaneous projects without delegation.",
-      bestDecisions: isHindi ? "मुख्य कार्यों को दूसरों को सौंपें और अपनी ऊर्जा को उच्च-प्रभाव निर्णयों पर लगाएं।" : "Delegate routine operations, focus exclusively on high-value client tasks, and protect rest.",
-      thingsToAvoid: isHindi ? "शारीरिक स्वास्थ्य की उपेक्षा करना या व्यक्तिगत संबंधों में रूखा व्यवहार।" : "Ignoring warning signs of physical fatigue or allowing work stress to seep into home life."
+      titleEn: "Q2: Taking Action & Making Progress",
+      titleHi: "द्वितीय तिमाही: कदम उठाना और आगे बढ़ना",
+      primaryTheme: isHindi ? "अपनी योजनाओं पर अमल करना, लोगों से मिलना और काम में तेजी लाना।" : "Putting plans into action, meeting helpful people, and making visible progress in your work.",
+      majorOpportunity: isHindi ? "अपनी मेहनत का असर दिखाना और काम में नई जिम्मेदारियां या मौके पाना।" : "Gaining recognition for your reliable work and securing helpful agreements or project leads.",
+      potentialChallenge: isHindi ? "ज्यादा काम का बोझ और आराम न मिलने से चिड़चिड़ापन।" : "Feeling worn out if you say yes to every request without taking enough time to rest.",
+      bestDecisions: isHindi ? "जरूरी कामों को प्राथमिकता दें, छोटे काम दूसरों को सौंपें और सेहत का ध्यान रखें।" : "Share smaller tasks with colleagues or family, focus on what matters most, and protect your sleep.",
+      thingsToAvoid: isHindi ? "काम के चक्कर में सेहत और परिवार को नजरअंदाज करना।" : "Letting work stress spill over into family time or skipping meals and rest."
     },
     {
       quarter: "Q3 (Jul – Sep)",
-      titleEn: "Q3: Mid-Year Audit & Course Correction",
-      titleHi: "तृतीय तिमाही: मध्य-वर्षीय समीक्षा एवं दिशा सुधार",
-      primaryTheme: isHindi ? "प्रगति का मूल्यांकन करना, वित्तीय अनुशासन मजबूत करना और रणनीतियों को निखारना।" : "Auditing operational metrics, tightening financial controls, and optimizing current workflows.",
-      majorOpportunity: isHindi ? "पुरानी गलतियों को सुधारना और व्यावसायिक प्रक्रियाओं को अधिक कुशल बनाना।" : "Refining product/service quality, renegotiating terms, and eliminating unnecessary overhead.",
-      potentialChallenge: isHindi ? "बाहरी स्वीकृतियों या प्रशासनिक प्रक्रियाओं में अपेक्षा से अधिक समय लगना।" : "Navigating temporary delays in third-party approvals or slow client decision cycles.",
-      bestDecisions: isHindi ? "धैर्यपूर्वक बातचीत करें और आंतरिक प्रणालियों को सुदृढ़ बनाने पर काम करें।" : "Practice diplomatic patience, refine backend infrastructure, and consolidate existing gains.",
-      thingsToAvoid: isHindi ? "अस्थायी देरी से हताश होकर बनी-बनाई रणनीतियों को समय से पहले बदलना।" : "Making drastic knee-jerk strategy pivots simply due to brief external lag times."
+      titleEn: "Q3: Mid-Year Review & Adjustments",
+      titleHi: "तृतीय तिमाही: साल के बीच में समीक्षा और सुधार",
+      primaryTheme: isHindi ? "अब तक की प्रगति देखना, गलतियों को सुधारना और बजट को दुरुस्त रखना।" : "Taking stock of what is working, adjusting your approach where needed, and keeping spending sensible.",
+      majorOpportunity: isHindi ? "पुरानी कमियों को दूर करना और अपने काम को अधिक आसान और व्यवस्थित बनाना।" : "Improving quality, renegotiating unfair terms, and organizing your daily routines better.",
+      potentialChallenge: isHindi ? "दूसरों से जवाब या सरकारी/दफ्तरी मंजूरी मिलने में थोड़ा वक्त लगना।" : "Dealing with minor delays or waiting on decisions from other people.",
+      bestDecisions: isHindi ? "धैर्य रखें, जरूरी कागजात व्यवस्थित करें और अपने काम को मजबूत बनाएं।" : "Be patient with delays, keep your savings safe, and use quiet time to polish your skills.",
+      thingsToAvoid: isHindi ? "थोड़ी सी देरी से घबराकर बनी-बनाई योजना को अचानक छोड़ देना।" : "Getting discouraged by short delays and abandoning a plan that just needs a little time."
     },
     {
       quarter: "Q4 (Oct – Dec)",
-      titleEn: "Q4: Annual Harvest & Future Blueprint",
-      titleHi: "चतुर्थ तिमाही: वार्षिक परिणाम एवं भविष्य का खाका",
-      primaryTheme: isHindi ? "वार्षिक लक्ष्यों की प्राप्ति, वित्तीय लाभ सुरक्षित करना और अगले वर्ष का दृष्टिकोण।" : "Consolidating annual deliverables, securing financial rewards, and long-term planning.",
-      majorOpportunity: isHindi ? "वर्ष भर की मेहनत का लाभ उठाना, सम्मान पाना और पारिवारिक उत्सव मनाना।" : "Harvesting professional recognition, locking in year-end bonuses, and celebrating milestones.",
-      potentialChallenge: isHindi ? "वर्ष के अंत में थकान और अगले वर्ष की चिंता में वर्तमान का आनंद न ले पाना।" : "Year-end mental exhaustion and allowing future uncertainty to overshadow present wins.",
-      bestDecisions: isHindi ? "सफलता का जश्न मनाएं, परिजनों के साथ समय बिताएं और नए वर्ष की रूपरेखा बनाएं।" : "Formalize year-end asset gains, conduct a structured personal review, and enjoy family time.",
-      thingsToAvoid: isHindi ? "सफलता के उत्साह में अनुचित वित्तीय जोखिम उठाना या अहंकार दिखाना।" : "Overcommitting financial reserves for the upcoming year prematurely."
+      titleEn: "Q4: Results, Celebration & Looking Ahead",
+      titleHi: "चतुर्थ तिमाही: नतीजे, खुशियां और आगे की योजना",
+      primaryTheme: isHindi ? "साल भर की मेहनत के नतीजे पाना, परिवार के साथ खुशियां मनाना और अगले साल की रूपरेखा।" : "Enjoying the fruits of your hard work, wrapping up major tasks, and spending warm time with family.",
+      majorOpportunity: isHindi ? "काम में सम्मान और लाभ पाना और अपने करीबी लोगों के साथ उत्सव मनाना।" : "Earning appreciation at work, enjoying financial rewards, and celebrating important milestones.",
+      potentialChallenge: isHindi ? "साल के अंत की भागदौड़ में थकान और आने वाले कल की अनावश्यक चिंता।" : "Feeling year-end fatigue and worrying too much about the future instead of enjoying the moment.",
+      bestDecisions: isHindi ? "सफलता का आनंद लें, परिजनों के साथ वक्त बिताएं और अगले साल के लिए नई उमंग जगाएं।" : "Celebrate your wins, spend time with loved ones, and outline simple, sensible goals for next year.",
+      thingsToAvoid: isHindi ? "उत्साह में आकर जरूरत से ज्यादा फिजूलखर्ची करना।" : "Overspending your savings during festivities or taking risky bets right at the year's end."
     }
   ];
 
@@ -414,18 +653,18 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
   const monthNamesHi = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 
   const monthConfigs = [
-    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Strategic Setup & Planning", themeHi: "रणनीतिक तैयारी एवं योजना", oppEn: "Audit workflows and lock in annual commitments.", oppHi: "प्रक्रियाओं का ऑडिट करें और वार्षिक लक्ष्य तय करें।", avoidEn: "Unplanned impulsive expenses.", avoidHi: "अप्रतिबंधित जल्दबाजी के खर्चों से बचें।", moveEn: "Set 3 non-negotiable yearly priorities.", moveHi: "वर्ष की 3 मुख्य प्राथमिकताएं निर्धारित करें।", whyEn: "Your career sector is receiving disciplined structural aspects favoring long-term setup.", whyHi: "आपका करियर क्षेत्र दीर्घकालिक तैयारी का समर्थन करने वाले अनुशासित प्रभाव प्राप्त कर रहा है।" },
-    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Financial Growth & Negotiations", themeHi: "वित्तीय वृद्धि एवं बातचीत", oppEn: "Negotiate terms, pitch ideas, or ask for higher responsibility.", oppHi: "वार्ता करें, विचार प्रस्तुत करें या नई जिम्मेदारी मांगें।", avoidEn: "Hesitation when presented with clear options.", avoidHi: "स्पष्ट अवसर सामने आने पर संकोच करने से बचें।", moveEn: "Schedule high-stakes meetings mid-month.", moveHi: "महीने के मध्य में महत्वपूर्ण बैठकें आयोजित करें।", whyEn: "Communication and wealth indicators are in strong harmonious alignment.", whyHi: "संवाद और धन संकेतक अत्यंत सामंजस्यपूर्ण स्थिति में हैं।" },
-    { badge: "Peak Velocity", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Operational Acceleration", themeHi: "कार्यात्मक गतिशीलता एवं विस्तार", oppEn: "Launch key deliverables and expand public reach.", oppHi: "मुख्य परियोजनाएं शुरू करें और अपनी पहुंच बढ़ाएं।", avoidEn: "Micromanaging capable colleagues.", avoidHi: "सक्षम सहयोगियों के काम में अत्यधिक हस्तक्षेप न करें।", moveEn: "Delegate routine logistics completely.", moveHi: "दैनिक नियमित कार्यों को दूसरों को सौंपें।", whyEn: "Execution drivers are at peak strength in your sector of leadership.", whyHi: "नेतृत्व के क्षेत्र में निष्पादन ऊर्जा अपने उच्चतम स्तर पर है।" },
-    { badge: "Mindful Pacing", bg: "#FFFBEB", border: "#FDE68A", color: "#92400E", themeEn: "Resource Optimization", themeHi: "संसाधन अनुकूलन एवं समीक्षा", oppEn: "Tighten operational efficiency and cut overhead.", oppHi: "आंतरिक दक्षता बढ़ाएं और अनावश्यक खर्च घटाएं।", avoidEn: "Signing unverified long-term contracts.", avoidHi: "बिना पूर्ण जांच के दीर्घकालिक अनुबंध न करें।", moveEn: "Re-evaluate vendor costs and recurring bills.", moveHi: "विक्रेता लागतों और खर्चों का पुनर्मूल्यांकन करें।", whyEn: "Retrograde influences call for meticulous review before signing new terms.", whyHi: "नये अनुबंधों पर हस्ताक्षर करने से पहले सूक्ष्म समीक्षा की आवश्यकता है।" },
-    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Personal & Relational Expansion", themeHi: "व्यक्तिगत विकास एवं संबंध मधुरता", oppEn: "Strengthen ties with mentors and family members.", oppHi: "मार्गदर्शकों और परिजनों के साथ संबंध मजबूत करें।", avoidEn: "Allowing work tension to enter home discussions.", avoidHi: "काम का तनाव घर की चर्चाओं में न आने दें।", moveEn: "Host a family gathering or mentorship session.", moveHi: "पारिवारिक मिलन या मार्गदर्शन सत्र आयोजित करें।", whyEn: "Harmony and wisdom indicators converge in your supportive sector.", whyHi: "सद्भाव और ज्ञान के संकेतक आपके सहायक क्षेत्र में एकत्रित हो रहे हैं।" },
-    { badge: "Patience Phase", bg: "#FEF2F2", border: "#FECACA", color: "#B91C1C", themeEn: "Consolidation & Stress Mgmt", themeHi: "समेकन एवं तनाव प्रबंधन", oppEn: "Refine existing projects rather than launching new ones.", oppHi: "नई शुरुआत के बजाय मौजूदा परियोजनाओं को निखारें।", avoidEn: "Over-exertion and skipping rest.", avoidHi: "शारीरिक क्षमता से अधिक काम करने से बचें।", moveEn: "Protect weekend downtime rigorously.", moveHi: "वीकेंड पर पूर्ण विश्राम को प्राथमिकता दें।", whyEn: "Restructuring influences require slowing down to prevent physical fatigue.", whyHi: "शारीरिक थकान से बचने के लिए गति धीमी करने की आवश्यकता है।" },
-    { badge: "Strategic Reflection", bg: "#F3E8FF", border: "#DDD6FE", color: "#6B21A8", themeEn: "Mid-Year Audit & Visioning", themeHi: "मध्य-वर्षीय समीक्षा एवं दूरदर्शिता", oppEn: "Assess Q1-Q2 progress against real data.", oppHi: "वास्तविक आंकड़ों के आधार पर प्रगति का आकलन करें।", avoidEn: "Harsh self-criticism over delayed goals.", avoidHi: "विलंबित लक्ष्यों को लेकर अत्यधिक आत्म-आलोचना न करें।", moveEn: "Adjust Q3-Q4 targets based on current reality.", moveHi: "वर्तमान स्थिति के अनुसार शेष वर्ष के लक्ष्य समायोजित करें।", whyEn: "Introspective energy favors deep strategic recalibration.", whyHi: "आत्म-निरीक्षण की ऊर्जा गहन रणनीतिक पुनर्मूल्यांकन का समर्थन करती है।" },
-    { badge: "Peak Velocity", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Career Breakthrough & Recognition", themeHi: "करियर ब्रेकथ्रू एवं प्रतिष्ठा", oppEn: "Present major outcomes to senior leadership.", oppHi: "वरिष्ठ नेतृत्व के सामने अपने मुख्य परिणाम प्रस्तुत करें।", avoidEn: "Modesty when sharing documented achievements.", avoidHi: "अपनी प्रमाणित उपलब्धियों को बताने में संकोच न करें।", moveEn: "Publish or present your key project results.", moveHi: "अपनी परियोजना के परिणामों को सार्वजनिक रूप से साझा करें।", whyEn: "Your sector of public honor is activated by powerful transit support.", whyHi: "सार्वजनिक सम्मान का आपका क्षेत्र शक्तिशाली ग्रहों के समर्थन से सक्रिय है।" },
-    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Skill Enhancement & Knowledge", themeHi: "कौशल वृद्धि एवं ज्ञान अर्जन", oppEn: "Enroll in specialized training or masterclass.", oppHi: "विशेषज्ञ प्रशिक्षण या कोर्स में दाखिला लें।", avoidEn: "Distracting multi-tasking across unrelated fields.", avoidHi: "असंबंधित क्षेत्रों में ध्यान भटकाने से बचें।", moveEn: "Dedicating 5 hours weekly to skill practice.", moveHi: "प्रतिसप्ताह 5 घंटे नए कौशल अभ्यास के लिए निकालें।", whyEn: "Intellectual absorption indicators are at annual peak efficiency.", whyHi: "बौद्धिक दक्षता के संकेतक अपने वार्षिक उच्चतम स्तर पर हैं।" },
-    { badge: "High Alignment", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Wealth Accumulation & Real Estate", themeHi: "धन संचय एवं संपत्ति नियोजन", oppEn: "Evaluate long-term property or equity investments.", oppHi: "दीर्घकालिक संपत्ति या निवेश के अवसरों का मूल्यांकन करें।", avoidEn: "Speculative short-term trading.", avoidHi: "सट्टा या जोखिम भरे व्यापारिक सौदों से बचें।", moveEn: "Consult a trusted financial advisor.", moveHi: "अनुभवी वित्तीय सलाहकार से परामर्श लें।", whyEn: "Asset formation sector receives protective, expanding aspects.", whyHi: "संपत्ति निर्माण क्षेत्र सुरक्षात्मक और विस्तारवादी प्रभाव प्राप्त कर रहा है।" },
-    { badge: "Consolidation", bg: "#F8FAFC", border: "#CBD5E1", color: "#334155", themeEn: "Network Consolidation & Alliances", themeHi: "नेटवर्किंग एवं दीर्घकालिक गठबंधन", oppEn: "Solidify partnerships for the upcoming calendar year.", oppHi: "आगामी वर्ष के लिए साझेदारियों को अंतिम रूप दें।", avoidEn: "Neglecting old loyal professional contacts.", avoidHi: "पुराने भरोसेमंद पेशेवर संपर्कों की उपेक्षा न करें।", moveEn: "Reach out to top 5 valued industry peers.", moveHi: "उद्योग जगत के अपने 5 प्रमुख साथियों से संपर्क करें।", whyEn: "Social alignment house supports long-term relational value.", whyHi: "सामाजिक क्षेत्र दीर्घकालिक रणनीतिक संबंधों का समर्थन करता है।" },
-    { badge: "Renewal", bg: "#FFFDF5", border: "#FDE68A", color: "#78350F", themeEn: "Annual Harvest & Family Joy", themeHi: "वार्षिक उत्सव एवं पारिवारिक प्रसन्नता", oppEn: "Celebrate achievements and share rewards with loved ones.", oppHi: "उपलब्धियों का जश्न मनाएं और प्रियजनों के साथ खुशियां बांटें।", avoidEn: "Carrying work anxieties into holiday time.", avoidHi: "छुट्टियों में काम की चिंताओं को साथ न ले जाएं।", moveEn: "Plan an uninterrupted family vacation.", moveHi: "बिना किसी व्यवधान के पारिवारिक यात्रा की योजना बनाएं।", whyEn: "Closing cycle aligns with restorative domestic happiness and peace.", whyHi: "वार्षिक समापन चक्र पारिवारिक सुख और शांति के साथ संरेखित है।" }
+    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Planning & Simple Habits", themeHi: "योजना और अच्छी आदतें", oppEn: "Organize your workspace and set 2-3 clear priorities.", oppHi: "काम की जगह व्यवस्थित करें और 2-3 स्पष्ट लक्ष्य तय करें।", avoidEn: "Impulsive shopping and big spending.", avoidHi: "जल्दबाजी में फिजूलखर्ची करने से बचें।", moveEn: "Write down your 3 most important goals for the year.", moveHi: "इस साल के अपने 3 सबसे जरूरी लक्ष्य लिखकर रखें।", whyEn: "Planetary positions favor patient preparation and organizing your daily routine.", whyHi: "ग्रहों की स्थिति धैर्यपूर्वक तैयारी करने और दिनचर्या को व्यवस्थित करने में मददगार है।" },
+    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Money Talks & Opportunities", themeHi: "बातचीत और आमदनी के मौके", oppEn: "Have honest conversations about work, pay, or new ideas.", oppHi: "काम, वेतन या नए विचारों को लेकर खुलकर बात करें।", avoidEn: "Hesitating when a clear, good opportunity appears.", avoidHi: "जब कोई अच्छा मौका सामने आए तो संकोच न करें।", moveEn: "Schedule important discussions around the middle of the month.", moveHi: "महीने के बीच में जरूरी बातचीत या मुलाकातें तय करें।", whyEn: "Communication and finance indicators are in a harmonious, helpful position.", whyHi: "बातचीत और धन से जुड़े ग्रह शुभ स्थिति में हैं।" },
+    { badge: "Peak Velocity", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Energy & Action", themeHi: "ऊर्जा और काम में तेजी", oppEn: "Put your plans into action and finish pending tasks.", oppHi: "योजनाओं पर काम शुरू करें और अटके हुए काम पूरे करें।", avoidEn: "Trying to do everything alone without asking for help.", avoidHi: "सब कुछ खुद करने की जिद में दूसरों की मदद लेने से न कतराएं।", moveEn: "Share everyday routine chores with family or teammates.", moveHi: "रोजमर्रा के छोटे काम परिवार या सहयोगियों के साथ बांटें।", whyEn: "Your energy and drive are strong, making this a great time to get things done.", whyHi: "आपकी ऊर्जा और लगन मजबूत है, जिससे काम तेजी से आगे बढ़ेंगे।" },
+    { badge: "Mindful Pacing", bg: "#FFFBEB", border: "#FDE68A", color: "#92400E", themeEn: "Review & Budget Check", themeHi: "खर्चों पर नजर और समीक्षा", oppEn: "Check your monthly expenses and cut down on waste.", oppHi: "मासिक खर्चों की जांच करें और गैर-जरूरी खर्च कम करें।", avoidEn: "Signing contracts or agreeing to deals in a rush.", avoidHi: "बिना सोचे-समझे किसी कागज या सौदे पर हामी न भरें।", moveEn: "Review your recurring subscriptions and bills.", moveHi: "अपने गैर-जरूरी सब्सक्रिप्शन और बिलों की समीक्षा करें।", whyEn: "Planetary cycles suggest double-checking details before making new commitments.", whyHi: "ग्रहों की चाल नए वादे करने से पहले हर बात की दोबारा जांच करने की सलाह देती है।" },
+    { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Family & Heartfelt Connections", themeHi: "परिवार और आत्मीय संबंध", oppEn: "Spend quality time with family, mentors, and good friends.", oppHi: "परिवार, बड़े-बुजुर्गों और अच्छे दोस्तों के साथ समय बिताएं।", avoidEn: "Bringing office frustration into home discussions.", avoidHi: "दफ्तर का गुस्सा या तनाव घर की बातचीत में न लाएं।", moveEn: "Plan a simple dinner or outing with loved ones.", moveHi: "परिजनों के साथ एक सादा डिनर या छोटी यात्रा की योजना बनाएं।", whyEn: "The planets favor warmth, mutual understanding, and family harmony.", whyHi: "ग्रहों का प्रभाव घर में सुख, शांति और आपसी प्रेम बढ़ाने वाला है।" },
+    { badge: "Patience Phase", bg: "#FEF2F2", border: "#FECACA", color: "#B91C1C", themeEn: "Rest & Stress Relief", themeHi: "आराम और सेहत की संभाल", oppEn: "Finish current work quietly instead of starting big new things.", oppHi: "नया काम शुरू करने के बजाय पुराने काम निपटाने पर ध्यान दें।", avoidEn: "Skipping meals or staying up too late working.", avoidHi: "देर रात तक जागने और खानपान में लापरवाही से बचें।", moveEn: "Keep weekends free for rest, quiet walks, and proper sleep.", moveHi: "सप्ताहांत में भरपूर नींद, हल्की सैर और आराम को प्राथमिकता दें।", whyEn: "Planetary movements indicate a need to rest your body and recharge your mind.", whyHi: "ग्रहों के संकेत बताते हैं कि शरीर को थकान से बचाना और आराम देना जरूरी है।" },
+    { badge: "Strategic Reflection", bg: "#F3E8FF", border: "#DDD6FE", color: "#6B21A8", themeEn: "Mid-Year Reflection", themeHi: "साल के बीच का आत्ममंथन", oppEn: "Look back at what worked well in the first half of the year.", oppHi: "देखें कि साल की पहली छमाही में क्या अच्छा रहा और क्या सीखा।", avoidEn: "Feeling bad about goals that took a little longer.", avoidHi: "जो काम समय पर पूरे नहीं हुए, उन पर निराश न हों।", moveEn: "Adjust your goals for the rest of the year based on where you are.", moveHi: "अपनी आज की स्थिति के अनुसार आने वाले महीनों के लक्ष्य तय करें।", whyEn: "Reflective planetary energy helps you see things clearly and plan wisely.", whyHi: "ग्रहों की शांत ऊर्जा आपको सही समझ और समझदारी से सोचने में मदद करती है।" },
+    { badge: "Peak Velocity", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Progress & Recognition", themeHi: "पहचान और काम में सराहना", oppEn: "Share your good work and discuss your future growth with seniors.", oppHi: "अपने अच्छे काम को सबके सामने लाएं और वरिष्ठों से बात करें।", avoidEn: "Being shy about your real achievements and hard work.", avoidHi: "अपनी वास्तविक मेहनत और उपलब्धियों को बताने में संकोच न करें।", moveEn: "Showcase a finished project or share your key results.", moveHi: "अपने पूरे हुए काम या प्रोजेक्ट को आत्मविश्वास के साथ साझा करें।", whyEn: "Planetary support in your career area brings respect and appreciation.", whyHi: "करियर भाव में ग्रहों का सहयोग सम्मान और सराहना दिलाने में सहायक है।" },
+    { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Learning & New Skills", themeHi: "नया सीखना और हुनर बढ़ाना", oppEn: "Read useful books, take a course, or learn a practical skill.", oppHi: "अच्छी किताबें पढ़ें, कोई कोर्स करें या कोई व्यावहारिक हुनर सीखें।", avoidEn: "Scattering your focus on too many hobbies at the same time.", avoidHi: "एक साथ बहुत सारी चीजों में हाथ डालकर ध्यान न भटकाएं।", moveEn: "Dedicate 3 to 4 hours each week to practice your new skill.", moveHi: "हर हफ्ते 3-4 घंटे नए हुनर के अभ्यास के लिए जरूर निकालें।", whyEn: "Your mind is sharp and receptive, making it very easy to learn.", whyHi: "आपका मन एकाग्र और सीखने के लिए तैयार है, जिससे नई बातें जल्दी समझ आएंगी।" },
+    { badge: "High Alignment", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Savings & Long-Term Security", themeHi: "बचत और भविष्य की सुरक्षा", oppEn: "Look into safe ways to invest or build your family savings.", oppHi: "परिवार की सुरक्षा के लिए सुरक्षित बचत और निवेश के विकल्प देखें।", avoidEn: "Get-rich-quick schemes or gambling on risky bets.", avoidHi: "जल्दी अमीर बनने के चक्कर में किसी जोखिम भरे सौदे में न पड़ें।", moveEn: "Put aside an extra portion of income into your emergency savings.", moveHi: "अपनी कमाई का एक अतिरिक्त हिस्सा इमरजेंसी फंड में डालें।", whyEn: "Favorable aspects support building stable, lasting assets for your family.", whyHi: "ग्रहों का शुभ प्रभाव परिवार के लिए स्थायी और सुरक्षित बचत का समर्थन करता है।" },
+    { badge: "Consolidation", bg: "#F8FAFC", border: "#CBD5E1", color: "#334155", themeEn: "Friends & Helpful Alliances", themeHi: "मित्रता और आपसी सहयोग", oppEn: "Reconnect with old friends and dependable colleagues.", oppHi: "पुराने दोस्तों और भरोसेमंद साथियों से दोबारा संपर्क साधें।", avoidEn: "Taking good friends and reliable helpers for granted.", avoidHi: "पुराने सच्चे दोस्तों और मददगारों की अनदेखी न करें।", moveEn: "Call or meet 3 people who have always supported your journey.", moveHi: "उन 3 लोगों को फोन करें जिन्होंने हमेशा आपका साथ दिया है।", whyEn: "Planets in your social area strengthen friendship and mutual support.", whyHi: "सामाजिक भाव में ग्रहों की स्थिति मित्रता और आपसी सहयोग को मजबूत करती है।" },
+    { badge: "Renewal", bg: "#FFFDF5", border: "#FDE68A", color: "#78350F", themeEn: "Celebration & Family Joy", themeHi: "खुशियां और पारिवारिक आनंद", oppEn: "Celebrate the year's milestones and spend warm days with loved ones.", oppHi: "साल भर की उपलब्धियों का आनंद लें और अपनों के साथ खुशियां बांटें।", avoidEn: "Letting work stress spoil holidays and celebrations.", avoidHi: "छुट्टियों और त्योहारों के समय काम की चिंता अपने सिर पर न रखें।", moveEn: "Take a few days off completely to rest and recharge.", moveHi: "कुछ दिन पूरी तरह काम से छुट्टी लेकर मानसिक शांति का आनंद लें।", whyEn: "The closing planetary cycle brings warmth, comfort, and peaceful family time.", whyHi: "साल का समापन चक्र घर में शांति, सुकून और खुशियों का वातावरण बनाता है।" }
   ];
 
   const monthlyCalendar = monthNamesEn.map((mEn, idx) => {
@@ -444,92 +683,92 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     };
   });
 
-  // 7. Opportunity Windows (Mapped to deterministic timing cycles and seasonal execution phases)
+  // 7. Opportunity Windows (Mapped to timing cycles and everyday life)
   const oppPool = [
     {
-      title: isHindi ? "1. प्राथमिक रणनीतिक एवं विश्लेषणात्मक निष्पादन खिड़की" : "1. Primary Strategic & Analytical Execution Window",
-      period: isHindi ? `1 जनवरी – 27 नवंबर, ${currentYear} (बृहस्पति-बुध सक्रिय चरण)` : `January 1 – November 27, ${currentYear} (Jupiter–Mercury Active Phase)`,
-      whySupportive: isHindi ? "आपकी ज्योतिषीय समयरेखा में बुध अंतर्दशा की सक्रियता बौद्धिक स्पष्टता, रणनीतिक संचार और व्यावसायिक संवाद को सुगम बनाती है।" : "Active Jupiter Mahadasha and Mercury Antardasha support clear intellectual judgment, effective negotiation, and high-impact project execution.",
-      howToMaximize: isHindi ? "वार्षिक डिलिवरेबल्स को गति दें, मुख्य समझौतों का दस्तावेजीकरण करें और अपनी प्राथमिक पहलों को ठोस आकार दें।" : "Advance primary deliverables, formalize key agreements, and structure disciplined operating workflows while this phase is active.",
-      carefulAbout: isHindi ? "सहकर्मियों से संवाद में अत्यधिक आलोचनात्मक होने से बचें; अपनी बातों को स्पष्टता और तथ्यों के साथ रखें।" : "Avoid spreading attention across too many fragmented tasks; protect focused deep-work blocks."
+      title: isHindi ? "1. काम में प्रगति और साफ बातचीत का समय" : "1. Best Window for Progress & Clear Communication",
+      period: isHindi ? `1 जनवरी – 27 नवंबर, ${currentYear} (बृहस्पति-बुध सक्रिय समय)` : `January 1 – November 27, ${currentYear} (Jupiter–Mercury Active Period)`,
+      whySupportive: isHindi ? "आपकी कुंडली में इस समय सक्रिय ग्रह आपके दिमाग को शांत और बातचीत को प्रभावशाली बनाने में मदद कर रहे हैं।" : "Active Jupiter and Mercury cycles support clear thinking, thoughtful communication, and steady progress in your projects.",
+      howToMaximize: isHindi ? "अपने जरूरी प्रोजेक्ट्स को आगे बढ़ाएं, बातचीत साफ रखें और रोज के काम समय पर निपटाएं।" : "Focus on your most important work, keep your communication honest and clear, and establish steady daily routines.",
+      carefulAbout: isHindi ? "एक साथ बहुत सारे कामों में उलझने से बचें; जो काम हाथ में है, उसे पहले पूरा करें।" : "Avoid scattering your attention across too many tasks at once; finish what you start."
     },
     {
-      title: isHindi ? "2. प्रथम छमाही संरचनात्मक तैयारी एवं आधारशिला" : "2. Foundation Setup & Operational Acceleration",
+      title: isHindi ? "2. साल की शुरुआत में तैयारी और तेजी" : "2. Opening Months: Getting Organized & Making Strides",
       period: isHindi ? `प्रथम छमाही (जनवरी – जून ${currentYear})` : `First Half (January – June ${currentYear})`,
-      whySupportive: isHindi ? "वर्ष का प्रथम भाग संरचनात्मक अनुशासन और परिचालन गतिशीलता का सामंजस्यपूर्ण संयोग प्रस्तुत करता है।" : "The opening half provides strong operational stability for setting annual milestones, securing stakeholder alignment, and launching core initiatives.",
-      howToMaximize: isHindi ? "शुरुआती महीनों में 3 मुख्य गैर-परक्राम्य लक्ष्य स्थापित करें और प्रशासनिक कार्यों का समुचित प्रतिनिधिमंडल सुनिश्चित करें।" : "Lock in top 3 yearly strategic priorities early, establish operational standards, and delegate routine logistics.",
-      carefulAbout: isHindi ? "बिना पूर्ण शोध के अचानक करियर या वित्तीय दिशा बदलने से बचें।" : "Avoid over-committing resources before project scope and team bandwidth are fully confirmed."
+      whySupportive: isHindi ? "साल की शुरुआत में योजनाएं बनाने और उन पर कदम उठाने के लिए बहुत अनुकूल ऊर्जा मौजूद है।" : "The early months give you solid ground to set annual goals, connect with helpful people, and get things moving.",
+      howToMaximize: isHindi ? "2-3 मुख्य प्राथमिकताओं को तय करें और छोटे काम परिवार या टीम के साथ साझा करें।" : "Pick your top 2 or 3 priorities early, keep your expenses in check, and share smaller tasks with others.",
+      carefulAbout: isHindi ? "बिना सोचे-समझे जल्दबाजी में कोई बड़ा फैसला लेने से बचें।" : "Avoid rushing into big financial commitments before you understand all the details."
     },
     {
-      title: isHindi ? "3. मध्य-वर्षीय प्रणाली अनुकूलन एवं समीक्षा खिड़की" : "3. Mid-Year Optimization & Systems Review",
+      title: isHindi ? "3. साल के बीच में समीक्षा और व्यवस्था" : "3. Mid-Year: Review, Tweak & Save",
       period: isHindi ? `तृतीय तिमाही (जुलाई – सितंबर ${currentYear})` : `Q3 (July – September ${currentYear})`,
-      whySupportive: isHindi ? "मध्य वर्ष का चरण प्रगति का निष्पक्ष मूल्यांकन करने, वर्कफ़्लो को परिष्कृत करने और प्रक्रियाओं को मानकीकृत करने के लिए अनुकूल है।" : "Mid-year operational alignment favors auditing performance metrics, refining execution systems, and reinforcing financial buffers.",
-      howToMaximize: isHindi ? "आंतरिक प्रक्रियाओं का मानकीकरण करें, बजट आवंटन की समीक्षा करें और 3-6 महीने का तरलता बफर बनाए रखें।" : "Audit operational workflows against concrete data, standardize successful methods, and fortify financial reserves.",
-      carefulAbout: isHindi ? "यदि बाहरी अनुमोदन मिलने में समय लगे तो अधीर न हों; रणनीतिक धैर्य बनाए रखें।" : "Maintain composure if institutional reviews or third-party sign-offs take longer than anticipated."
+      whySupportive: isHindi ? "साल का मध्य यह देखने के लिए बेहतरीन है कि क्या ठीक चल रहा है और कहां थोड़ा सुधार चाहिए।" : "This period is ideal for seeing what is working, fixing small mistakes, and keeping your savings safe.",
+      howToMaximize: isHindi ? "अपने बजट की दोबारा जांच करें, जो काम अच्छा चल रहा है उसे मजबूत करें और मन को शांत रखें।" : "Review your monthly spending, simplify your routines, and build up an emergency savings cushion.",
+      carefulAbout: isHindi ? "यदि दूसरों से जवाब मिलने में थोड़ी देरी हो, तो धैर्य बनाए रखें और जल्दबाजी न करें।" : "Stay patient if people take longer than expected to reply; use the quiet time to get organized."
     },
     {
-      title: isHindi ? "4. रणनीतिक चक्र संक्रमण एवं आंतरिक समेकन" : "4. Strategic Cycle Transition & Consolidation Window",
-      period: isHindi ? `27 नवंबर – 31 दिसंबर, ${currentYear} (बृहस्पति-केतु संक्रमण)` : `November 27 – December 31, ${currentYear} (Jupiter–Ketu Transition)`,
-      whySupportive: isHindi ? "वर्ष के अंत में केतु अंतर्दशा का आरंभ आंतरिक गहराई, अनुसंधान, गुणवत्ता नियंत्रण और आत्म-समीक्षा को प्राथमिकता देता है।" : "The incoming Ketu Antardasha naturally shifts energetic focus toward strategic depth, quality control, backend optimization, and milestone consolidation.",
-      howToMaximize: isHindi ? "27 नवंबर से पहले खुले समझौतों को पूर्ण करें; दिसंबर का उपयोग अनुसंधान, कौशल विकास और अगले वर्ष की योजना के लिए करें।" : "Conclude active negotiations prior to late November; utilize December for process review, skill specialization, and sustainable planning.",
-      carefulAbout: isHindi ? "संक्रमण के समय अचानक अनियोजित जोखिम लेने से बचें; स्थिरता और समेकन को प्राथमिकता दें।" : "Avoid rushing into unvetted new ventures right at the cycle pivot; prioritize structural stability."
+      title: isHindi ? "4. साल के अंत में शांति, सुकून और नई योजना" : "4. Year-End: Rest, Review & Looking Ahead",
+      period: isHindi ? `27 नवंबर – 31 दिसंबर, ${currentYear} (बृहस्पति-केतु समय)` : `November 27 – December 31, ${currentYear} (Jupiter–Ketu Transition)`,
+      whySupportive: isHindi ? "साल का अंतिम समय भागदौड़ कम करने, परिवार के साथ बैठने और मानसिक शांति पाने के लिए बहुत अच्छा है।" : "This closing timing cycle encourages you to slow down, reflect on what you learned, and enjoy quiet time with family.",
+      howToMaximize: isHindi ? "जरूरी काम 27 नवंबर तक पूरे कर लें; दिसंबर का समय आराम, नया सीखने और परिवार के साथ बिताने में लगाएं।" : "Wrap up big deadlines before late November; use December to recharge, read, and plan gently for the coming year.",
+      carefulAbout: isHindi ? "साल के अंत में बिना तैयारी के कोई नया जोखिम न लें; जो हासिल किया है, उसे संभालें।" : "Avoid taking sudden risks or overspending right at the year's end; focus on peace of mind."
     }
   ];
 
-  // 8. Challenges & Preparation (3 Personal human situations)
+  // 8. Challenges & Preparation (Personal human situations)
   const challenges = [
     {
-      title: isHindi ? "1. कार्यक्षेत्र की महत्वाकांक्षा बनाम पारिवारिक समय" : "1. Ambition Acceleration vs. Personal Presence",
-      whyArises: isHindi ? "तीव्र पेशेवर प्रगति के दौरान घर पर पर्याप्त समय न दे पाने से उत्पन्न सूक्ष्म भावनात्मक दूरी।" : "High professional demands temporarily compressing domestic presence and emotional availability.",
-      earlyWarnings: isHindi ? "थकान के कारण चिड़चिड़ापन और परिजनों द्वारा समय न देने की शिकायत।" : "Feeling chronically rushed, irritable during evening family meals, or missing domestic milestones.",
-      howToPrepare: isHindi ? "सप्ताह में कम से कम 2 शामें बिना लैपटॉप/मोबाइल के केवल परिवार के लिए सुरक्षित रखें।" : "Block 2 strict non-negotiable family evenings weekly in your calendar early in the quarter.",
-      minimizeImpact: isHindi ? "पारिवारिक मामलों में गुणवत्तापूर्ण समय बिताएं और अपनी व्यस्तता के बारे में स्पष्ट संवाद रखें।" : "Communicate schedule realities clearly to loved ones in advance rather than making last-minute cancellations."
+      title: isHindi ? "1. काम की व्यस्तता बनाम परिवार को समय देना" : "1. Balancing Work Ambition with Family Time",
+      whyArises: isHindi ? "काम में बहुत ज्यादा व्यस्त रहने के कारण घर पर अपनों को पूरा समय न दे पाना।" : "When work gets demanding, it is easy to spend less time at home and feel emotionally distant.",
+      earlyWarnings: isHindi ? "थकान की वजह से चिड़चिड़ापन होना और परिवार के साथ भोजन के समय भी फोन में उलझे रहना।" : "Feeling constantly in a rush, irritable in the evenings, or checking work messages during family dinners.",
+      howToPrepare: isHindi ? "सप्ताह में कम से कम 2 शामें बिना लैपटॉप और मोबाइल के सिर्फ परिवार के लिए तय रखें।" : "Mark 2 evenings every week where work laptops and work calls are completely put away.",
+      minimizeImpact: isHindi ? "अपनी व्यस्तता के बारे में घर के लोगों को पहले से प्यार से बताएं ताकि गलतफहमी न हो।" : "Let your family know your schedule in advance with warmth, rather than cancelling plans at the last minute."
     },
     {
-      title: isHindi ? "2. अत्यधिक कार्यभार एवं प्रतिनिधिमंडल की कमी" : "2. Operational Overload & Delegation Hesitation",
-      whyArises: isHindi ? "सभी कार्यों को स्वयं पूर्ण करने की प्रवृत्ति (Perfectionism) के कारण कार्यभार का अत्यधिक बढ़ना।" : "A subtle belief that 'no one else can execute this to my standards', leading to bottlenecking.",
-      earlyWarnings: isHindi ? "दैनिक कार्यों में देरी, निर्णय लेने में थकावट और नींद में रुकावट।" : "Feeling overloaded by routine admin approvals, decision fatigue, and delayed response times.",
-      howToPrepare: isHindi ? "दैनिक कार्यों की सूची बनाएं और कम-जोखिम वाले 30% कार्य अपनी टीम को सौंपना शुरू करें।" : "Standardize operational workflows and train junior team members to handle routine approvals.",
-      minimizeImpact: isHindi ? "माइक्रो-मैनेजमेंट छोड़कर केवल अंतिम परिणामों और गुणवत्ता मानकों की समीक्षा करें।" : "Focus exclusively on reviewing final metrics rather than overseeing every step of execution."
+      title: isHindi ? "2. सब कुछ खुद करने की आदत और थकान" : "2. Trying to Do Everything Yourself",
+      whyArises: isHindi ? "यह सोच कि 'अगर मैं खुद नहीं करूंगा तो काम ठीक नहीं होगा', जिससे सारा बोझ आपके सिर आ जाता है।" : "Believing that only you can do the work properly, which leaves you overwhelmed with too many tasks.",
+      earlyWarnings: isHindi ? "रात को ठीक से नींद न आना, रोजमर्रा के छोटे फैसलों में भी थकान महसूस होना।" : "Trouble falling asleep, feeling drained by small decisions, and feeling like your to-do list never ends.",
+      howToPrepare: isHindi ? "छोटे-मोटे कामों की सूची बनाएं और कम से कम 30% काम परिवार या साथियों को सौंपें।" : "Make a list of routine daily tasks and let teammates or family members handle some of them.",
+      minimizeImpact: isHindi ? "हर छोटी बात में दखल देने के बजाय मुख्य नतीजों पर ध्यान दें और दूसरों पर भरोसा रखें।" : "Focus on the end result rather than worrying about every little step someone else takes."
     },
     {
-      title: isHindi ? "3. मध्य-वर्ष में बाहरी स्वीकृतियों में देरी" : "3. Managing Patience During Mid-Year Evaluation Lags",
-      whyArises: isHindi ? "तृतीय तिमाही के दौरान बाहरी हितधारकों या प्रशासनिक प्रक्रियाओं में धीमी निर्णय प्रक्रिया।" : "Temporary regulatory or institutional bureaucracy slowing down expected project sign-offs.",
-      earlyWarnings: isHindi ? "स्वीकृति में देरी होने पर अधीरता और बार-बार अनुचित दबाव बनाने का प्रयास।" : "Increasing anxiety when email replies take 5 days instead of 24 hours.",
-      howToPrepare: isHindi ? "महत्वपूर्ण स्वीकृतियों के लिए 2-3 सप्ताह का अतिरिक्त समय मानकर अपनी योजना बनाएं।" : "Build 14-day contingency buffers into project launch schedules during Q3.",
-      minimizeImpact: isHindi ? "देरी के दौरान समय का उपयोग आंतरिक प्रणाली को मजबूत करने और दस्तावेज सुधारने में करें।" : "Redirect energy toward refining internal systems and documentation while waiting for sign-offs."
+      title: isHindi ? "3. दूसरों से जवाब या मंजूरी मिलने में देरी" : "3. Staying Patient Through Waiting & Delays",
+      whyArises: isHindi ? "साल के बीच में दफ्तर, सरकारी काम या किसी अन्य व्यक्ति की तरफ से जवाब मिलने में समय लगना।" : "Waiting on paperwork, approvals, or replies from other people that take longer than anticipated.",
+      earlyWarnings: isHindi ? "ईमेल या फोन का तुरंत जवाब न आने पर बार-बार बेचैन होना और खीझना।" : "Feeling anxious or annoyed when people take a few days to reply to your messages.",
+      howToPrepare: isHindi ? "किसी भी बड़े काम के लिए 1 से 2 हफ्ते का अतिरिक्त समय मानकर अपनी योजना बनाएं।" : "Build an extra week or two of buffer time into your plans whenever you depend on someone else.",
+      minimizeImpact: isHindi ? "इंतजार के दौरान परेशान होने के बजाय उस समय में अपने रुके हुए दूसरे काम निपटाएं।" : "Use waiting time productively to organize your files, learn something useful, or rest."
     }
   ];
 
-  // 9. Surprisingly Accurate Insights (Behavioral quirks & drivers)
+  // 9. Everyday Personal Insights (Real tendencies and habits)
   const insights = [
     {
-      category: isHindi ? "निर्णय लेने की शैली" : "Decision-Making Style",
-      observation: isHindi ? "आप निर्णय लेते समय गहन विश्लेषण करते हैं, लेकिन एक बार निर्णय लेने के बाद पूर्ण प्रतिबद्धता के साथ तेजी से आगे बढ़ते हैं।" : "You thoroughly analyze options in quiet, but once committed, you execute with swift, unwavering momentum."
+      category: isHindi ? "फैसले लेने का तरीका" : "Decision-Making Style",
+      observation: isHindi ? "आप किसी भी बात पर फैसला लेने से पहले शांति से सोचते हैं, लेकिन एक बार तय करने के बाद पूरे मन से उस पर टिके रहते हैं।" : "You like to weigh your options quietly, but once you make up your mind, you follow through with real dedication."
     },
     {
-      category: isHindi ? "तनाव में प्रतिक्रिया" : "Stress Response Pattern",
-      observation: isHindi ? "तनाव में आप बाहर से शांत दिखाई देते हैं, जबकि आपका मस्तिष्क समस्या के समाधान के लिए तेजी से रणनीतियां बना रहा होता है।" : "Under pressure, you project calm authority while your mind quietly maps out three systematic contingency routes."
+      category: isHindi ? "तनाव में आपका स्वभाव" : "Handling Pressure",
+      observation: isHindi ? "मुश्किल समय में आप बाहर से शांत दिखते हैं, जबकि आपका दिमाग अंदर ही अंदर स्थिति को संभालने का हल ढूंढ रहा होता है।" : "Under pressure, you keep a calm face while your mind works out practical ways to solve the problem."
     },
     {
-      category: isHindi ? "कार्य एवं स्वामित्व की आदत" : "Work & Ownership Ethos",
-      observation: isHindi ? "आप स्वतंत्रतापूर्वक कार्य करना पसंद करते हैं; सूक्ष्म नियंत्रण (Micromanagement) आपकी कार्यक्षमता को प्रभावित करता है।" : "You thrive under high autonomy and clear goals; micromanagement stifles your natural operational speed."
+      category: isHindi ? "कामकाज की आदत" : "Work & Responsibility Habits",
+      observation: isHindi ? "आप अपनी मर्जी और आजादी से काम करना पसंद करते हैं; बार-बार टोकना आपकी गति को धीमा कर देता है।" : "You work best when given clear goals and the freedom to do things your way; micromanagement slows you down."
     },
     {
-      category: isHindi ? "धन एवं संपत्ति मनोविज्ञान" : "Money & Wealth Psychology",
-      observation: isHindi ? "आपके लिए धन केवल प्रदर्शन का साधन नहीं, बल्कि स्वतंत्रता, सुरक्षा और रणनीतिक अवसर प्राप्त करने की ताकत है।" : "You view financial reserves as leverage for autonomy and strategic flexibility, rather than mere luxury."
+      category: isHindi ? "पैसों को देखने का नजरिया" : "Money & Security Mindset",
+      observation: isHindi ? "आपके लिए पैसा केवल दिखावे की चीज नहीं है, बल्कि यह आपको और आपके परिवार को आजादी और सुरक्षा देता है।" : "You see savings as a source of independence, family security, and peace of mind, not just luxury."
     },
     {
-      category: isHindi ? "संबंधों में निष्ठा" : "Relationship Loyalty Style",
-      observation: isHindi ? "आप खोखली प्रशंसा के बजाय ठोस व्यावहारिक सहयोग और कठिन समय में साथ निभाकर अपना प्रेम व्यक्त करते हैं।" : "You express commitment through dependable real-world actions, loyalty, and problem-solving rather than empty praise."
+      category: isHindi ? "रिश्तों में साथ निभाना" : "How You Show Care",
+      observation: isHindi ? "आप सिर्फ बातों से नहीं, बल्कि जरूरत के वक्त सच्चे दिल से साथ खड़े रहकर और मदद करके अपना प्यार जताते हैं।" : "You show love through quiet loyalty, being there in difficult moments, and helping out with real actions."
     },
     {
-      category: isHindi ? "मुख्य सूक्ष्म अंधी जगह (Blind Spot)" : "Core Operational Blind Spot",
-      observation: isHindi ? "आप कभी-कभी अनजाने में दूसरों से भी अपनी जैसी तीव्र गति और उच्च मानकों की अपेक्षा करते हैं, जिससे निराशा हो सकती है।" : "You occasionally assume peers operate with your same speed, becoming silently impatient when they require more guidance."
+      category: isHindi ? "ध्यान रखने वाली बात" : "A Gentle Habit to Watch",
+      observation: isHindi ? "कभी-कभी आप अनजाने में दूसरों से भी अपनी जैसी तेजी की उम्मीद कर लेते हैं; थोड़ा सब्र रखने से संबंध और मधुर होंगे।" : "You sometimes expect others to work as quickly as you do; giving people a little extra time and patience avoids unnecessary frustration."
     }
   ];
 
-  // 10. NEW PAGE: Annual Turning Points (Derived strictly from AstrologyFactSheet Vimshottari Timeline & Strategic Phases)
+  // 10. Turning Points Roadmaps
   const yearStartMs = Date.UTC(currentYear, 0, 1, 0, 0, 0);
   const yearEndMs = Date.UTC(currentYear, 11, 31, 23, 59, 59, 999);
 
@@ -597,10 +836,10 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     const seg1 = dashaSegments[0];
     turningPoints.push({
       timeWindow: isHindi ? seg1.displayHi : seg1.displayEn,
-      title: isHindi ? "1. प्राथमिक रणनीतिक विकास एवं निष्पादन चरण" : "1. Primary Strategic Growth & Execution Phase",
-      opportunity: isHindi ? "वरिष्ठ नेतृत्व के सामने भूमिका विस्तार, नई पहलों की शुरुआत और पेशेवर प्रभाव बढ़ाने की अनुकूल अवधि।" : "Ideal window for role expansion, pitching flagship initiatives, and elevating executive influence.",
-      reason: isHindi ? "आपकी ज्योतिषीय समयरेखा में सक्रिय मुख्य ग्रह प्रभाव आपके रणनीतिक क्षेत्रों को सुदृढ़ दिशा प्रदान कर रहा है।" : "Strong alignment in your astrological timeline supporting leadership initiative and high-leverage deliverables.",
-      action: isHindi ? "मुख्य परियोजना के परिणामों का दस्तावेजीकरण करें और अपनी प्राथमिक पहलों को गति दें।" : "Prepare documented project milestones and advance core deliverables while this supportive alignment is active."
+      title: isHindi ? "1. काम में प्रगति और आगे बढ़ने का चरण" : "1. Phase for Growth & Active Effort",
+      opportunity: isHindi ? "कार्यक्षेत्र में नई जिम्मेदारी लेने, अपनी बात रखने और पहचान बनाने के लिए बहुत अच्छा समय।" : "A great window to take on meaningful responsibility, share your ideas, and gain respect for your work.",
+      reason: isHindi ? "आपकी कुंडली में इस समय सक्रिय ग्रह आपके प्रयासों को सही दिशा और अनुकूल ऊर्जा दे रहे हैं।" : "Planetary timing supports purposeful action, practical problem-solving, and good momentum in your career.",
+      action: isHindi ? "अपने मुख्य कामों को प्राथमिकता दें और अपनी लगन से अच्छे परिणाम हासिल करें।" : "Focus on your primary projects and follow through consistently to achieve reliable results."
     });
 
     if (seg1.endsInThisYear) {
@@ -610,11 +849,11 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       const tDay = transDate.getUTCDate();
 
       turningPoints.push({
-        timeWindow: isHindi ? `${tDay} ${tMonthHi}, ${currentYear} (मुख्य संक्रमण बिंदु)` : `${tMonthEn} ${tDay}, ${currentYear} (Major Phase Pivot)`,
-        title: isHindi ? "2. रणनीतिक चक्र संक्रमण एवं दिशा समायोजन" : "2. Strategic Cycle Transition & Focus Recalibration",
-        opportunity: isHindi ? "सक्रिय समझौतों को पूर्ण करने, आंतरिक प्रक्रियाओं को व्यवस्थित करने और आगामी चरण के लिए तैयार होने का समय।" : "Prime opportunity to conclude open negotiations, consolidate operational workflows, and recalibrate priorities for the next cycle.",
-        reason: isHindi ? "यह बिंदु आपकी ज्योतिषीय समयरेखा में एक उप-अवधि के समापन और अगली अवधि के आरंभ का प्रतिनिधित्व करता है।" : "Marks the deterministic transition between astrological timing cycles, shifting energetic focus from external scaling to strategic depth.",
-        action: isHindi ? "संक्रमण के आसपास मुख्य प्रशासनिक कार्यों को अंतिम रूप दें और नए लक्ष्यों की रूपरेखा बनाएं।" : "Finalize key commitments prior to this milestone and establish a clear operational framework for the incoming cycle."
+        timeWindow: isHindi ? `${tDay} ${tMonthHi}, ${currentYear} (समय बदलाव बिंदु)` : `${tMonthEn} ${tDay}, ${currentYear} (Timing Shift)`,
+        title: isHindi ? "2. प्राथमिकताओं का समायोजन और नई तैयारी" : "2. Time to Adjust Priorities & Re-align",
+        opportunity: isHindi ? "चल रहे कामों को पूरा करने, हिसाब-किताब दुरुस्त करने और अगले चरण की तैयारी का अच्छा मौका।" : "A good moment to wrap up pending matters, organize your budget, and set clear intentions for the next chapter.",
+        reason: isHindi ? "कुंडली के समय चक्र में एक उप-दौर समाप्त होकर अगला दौर शुरू हो रहा है, जिससे प्राथमिकताओं में स्वाभाविक बदलाव आता है।" : "Marks a natural shift in planetary sub-cycles, encouraging you to consolidate past work and focus on stability.",
+        action: isHindi ? "पुराने वादों को पूरा करें और आने वाले महीनों के लिए एक शांत, स्पष्ट योजना बनाएं।" : "Finalize existing commitments before this date and enter the next phase with a clear mind."
       });
     }
 
@@ -622,10 +861,10 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       const seg2 = dashaSegments[1];
       turningPoints.push({
         timeWindow: isHindi ? seg2.displayHi : seg2.displayEn,
-        title: isHindi ? "3. विशेषज्ञता संवर्धन एवं समेकन चरण" : "3. Deep Focus & Operational Mastery Phase",
-        opportunity: isHindi ? "विशेषज्ञ कौशल के निर्माण, आंतरिक प्रणालियों के मानकीकरण और दीर्घकालिक संपत्ति संरक्षण की अवधि।" : "Favorable conditions for deep skill specialization, system optimization, and long-term asset consolidation.",
-        reason: isHindi ? "नई समय-अवधि का प्रभाव आंतरिक दक्षता, अनुसंधान और रणनीतिक गहराई को प्राथमिकता देता है।" : "The incoming timing cycle channels focus toward internal mastery, structural discipline, and backend consolidation.",
-        action: isHindi ? "जल्दबाजी के नए जोखिमों के बजाय गुणवत्ता नियंत्रण, प्रक्रिया मानकीकरण और वित्तीय सुरक्षा पर ध्यान दें।" : "Focus on high-precision quality control, refining operational standards, and fortifying financial reserves."
+        title: isHindi ? "3. हुनर निखारने और स्थिरता का दौर" : "3. Building Skills & Solidifying Gains",
+        opportunity: isHindi ? "अपने हुनर को और बेहतर बनाने, काम को सुव्यवस्थित करने और बचत को सुरक्षित रखने का समय।" : "Favorable conditions for mastering new skills, improving day-to-day routines, and protecting your family savings.",
+        reason: isHindi ? "इस दौर के ग्रह प्रभाव धैर्य, आंतरिक गहराई और काम की गुणवत्ता बढ़ाने में सहायक हैं।" : "The incoming planetary cycle encourages steady quality, thoughtful planning, and financial care.",
+        action: isHindi ? "जल्दबाजी में नए जोखिम लेने के बजाय जो काम हाथ में है उसकी गुणवत्ता और अपनी बचत पर ध्यान दें।" : "Avoid rushing into unverified risks; focus on doing high-quality work and strengthening your emergency fund."
       });
     }
   }
@@ -633,45 +872,45 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
   // Add standard half-year milestone windows to complete the turning points roadmap
   turningPoints.push({
     timeWindow: isHindi ? `प्रथम छमाही (जनवरी – जून ${currentYear})` : `First Half (January – June ${currentYear})`,
-    title: isHindi ? `${turningPoints.length + 1}. प्रारंभिक गतिशीलता एवं परियोजना शुभारंभ` : `${turningPoints.length + 1}. Foundation Setup & Operational Acceleration`,
-    opportunity: isHindi ? "वार्षिक प्राथमिकताओं को स्थापित करने, प्रमुख सहयोगियों को जोड़ने और कोर डिलिवरेबल्स को गति देने का समय।" : "Ideal window for locking in annual commitments, building key alliances, and accelerating primary deliverables.",
-    reason: isHindi ? "वर्ष का प्रथम भाग संरचनात्मक अनुशासन और निष्पादन ऊर्जा का सामंजस्यपूर्ण संयोग प्रस्तुत करता है।" : "The opening half offers strong alignment for disciplined execution and progressive professional visibility.",
-    action: isHindi ? "प्रथम तिमाही में 3 मुख्य लक्ष्यों पर ध्यान केंद्रित करें और प्रशासनिक कार्यों का प्रतिनिधिमंडल सुनिश्चित करें।" : "Establish 3 non-negotiable yearly milestones early and delegate routine logistics to maintain focus."
+    title: isHindi ? `${turningPoints.length + 1}. शुरुआत की ऊर्जा और काम में गति` : `${turningPoints.length + 1}. Early Momentum & Setting Things in Motion`,
+    opportunity: isHindi ? "साल के मुख्य लक्ष्यों को तय करने, जरूरी लोगों से जुड़ने और काम को गति देने का समय।" : "An open window for locking in your top goals, connecting with helpful allies, and making tangible progress.",
+    reason: isHindi ? "साल का पहला भाग नई ऊर्जा और काम में अनुशासन बनाने के लिए बहुत मददगार रहता है।" : "The first half of the year provides positive energy for disciplined action and steady visibility.",
+    action: isHindi ? "शुरुआती महीनों में 2-3 मुख्य प्राथमिकताओं पर टिके रहें और छोटे काम दूसरों के साथ बांटें।" : "Stick to 2 or 3 core priorities in Q1 and share smaller tasks with family or teammates to preserve your energy."
   });
 
   turningPoints.push({
     timeWindow: isHindi ? `द्वितीय छमाही (जुलाई – दिसंबर ${currentYear})` : `Second Half (July – December ${currentYear})`,
-    title: isHindi ? `${turningPoints.length + 1}. वार्षिक मूल्यांकन, परिसंपत्ति नियोजन एवं समेकन` : `${turningPoints.length + 1}. Annual Audit, Asset Alignment & Milestone Harvest`,
-    opportunity: isHindi ? "दीर्घकालिक संपत्ति संरचनाओं को अंतिम रूप देने, वार्षिक उपलब्धियों को सुरक्षित करने और भविष्य का रोडमैप बनाने का समय।" : "Prime timing for long-term asset planning, locking in annual achievements, and preparing the forward blueprint.",
-    reason: isHindi ? "वर्ष के उत्तरार्ध की ऊर्जा संचित प्रयासों को स्थायी उपलब्धियों और पारिवारिक स्थिरता में बदलने का समर्थन करती है।" : "Integrative closing dynamics favor harvest, milestone recognition, and domestic stability.",
-    action: isHindi ? "वार्षिक परिणामों का व्यवस्थित ऑडिट करें, पारिवारिक समय को प्राथमिकता दें और आगामी वर्ष के लिए लक्ष्य तय करें।" : "Conduct a thorough year-end review, finalize long-term asset plans, and celebrate milestones with loved ones."
+    title: isHindi ? `${turningPoints.length + 1}. समीक्षा, खुशियां और आगे की तैयारी` : `${turningPoints.length + 1}. Review, Celebration & Future Planning`,
+    opportunity: isHindi ? "साल भर की मेहनत के फल पाने, बचत को सुरक्षित करने और परिवार के साथ सुकून के पल बिताने का समय।" : "A rewarding time to secure your savings, enjoy what you have built, and make thoughtful plans for next year.",
+    reason: isHindi ? "साल के उत्तरार्ध का समय की गई मेहनत को स्थिरता और पारिवारिक सुख में बदलने के लिए अनुकूल है।" : "Later months encourage bringing projects to completion and spending meaningful time at home.",
+    action: isHindi ? "साल के कामों की समीक्षा करें, परिवार के साथ वक्त बिताएं और नए साल के लिए सरल लक्ष्य तय करें।" : "Take time for a thoughtful personal review, enjoy family time during festivities, and set calm goals for next year."
   });
 
-  // 11. Personal Success Blueprint (Action Plan referencing earlier analysis with clear WHY)
+  // 11. Personal Success Blueprint (Simple, practical steps)
   const blueprint = [
     {
-      period: isHindi ? "अगले 30 दिन (Immediate)" : "Next 30 Days (Immediate Priority)",
-      title: isHindi ? "1. नींव की मजबूती एवं प्राथमिकता निर्धारण" : "Structural Setup & Operational Clarity",
-      action: isHindi ? "कार्यकारी प्राथमिकताओं को 3 मुख्य लक्ष्यों तक सीमित करें, बजट का पुनरीक्षण करें और दैनिक प्रतिनिधिमंडल व्यवस्था लागू करें।" : "Consolidate daily focus into 3 core deliverables, establish a project contingency buffer, and delegate routine admin.",
-      why: isHindi ? "क्योंकि प्रथम तिमाही के डैशबोर्ड आंकड़े दर्शाते हैं कि शुरुआती अनुशासन ही पूरे वर्ष की गति तय करेगा।" : "Because early Q1 findings show that operational clarity now protects physical stamina during subsequent acceleration phases."
+      period: isHindi ? "अगले 30 दिन (तुरंत करने योग्य)" : "Next 30 Days (Immediate Focus)",
+      title: isHindi ? "1. प्राथमिकताओं की सफाई और व्यवस्था" : "Getting Organized & Setting Priorities",
+      action: isHindi ? "अपनी जिम्मेदारियों में से केवल 3 मुख्य लक्ष्यों पर ध्यान केंद्रित करें, मासिक बजट की जांच करें और छोटे काम दूसरों को सौंपें।" : "Narrow down your daily focus to 3 main tasks, review your monthly spending, and share smaller chores with others.",
+      why: isHindi ? "क्योंकि शुरुआत में ही की गई व्यवस्था आपको आगे चलकर बेवजह की भागदौड़ और मानसिक तनाव से बचाती है।" : "Because setting up a clear, calm routine now prevents exhaustion when work picks up later."
     },
     {
-      period: isHindi ? "अगले 90 दिन (Quarter 2)" : "Next 90 Days (Execution Phase)",
-      title: isHindi ? "2. विस्तार निष्पादन एवं नेटवर्क सक्रियता" : "High-Impact Launch & Visibility Peak",
-      action: isHindi ? "द्वितीय तिमाही के दौरान वरिष्ठ अधिकारियों के साथ बैठक करें और प्रमुख व्यावसायिक पहल शुरू करें।" : "Schedule high-stakes discussions during the Q2 execution phase and execute core project launches.",
-      why: isHindi ? "क्योंकि इस अवधि में आपका नेतृत्व स्कोर और कैलेंडर ऊर्जा करियर विस्तार के लिए अनुकूल परिस्थितियां बनाती है।" : "Because your peak execution indicators converge here, providing favorable conditions for leadership receptivity and project momentum."
+      period: isHindi ? "अगले 90 दिन (दूसरी तिमाही)" : "Next 90 Days (Taking Action)",
+      title: isHindi ? "2. काम में तेजी और अपनी पहचान" : "Making Progress & Showing Value",
+      action: isHindi ? "अपने प्रोजेक्ट्स को आगे बढ़ाएं, वरिष्ठों और सहयोगियों के साथ संवाद मजबूत करें और नए मौकों का स्वागत करें।" : "Move your core projects forward, have open conversations with seniors or clients, and take on worthy opportunities.",
+      why: isHindi ? "क्योंकि इस समय ग्रहों का सहयोग आपके काम में सकारात्मक परिणाम और अच्छी प्रतिष्ठा दिलाने में मदद कर रहा है।" : "Because your energy and astrological timing align to give your honest efforts maximum visibility."
     },
     {
-      period: isHindi ? "अगले 6 महीने (Mid-Year)" : "Next 6 Months (Optimization)",
-      title: isHindi ? "3. मध्य-वर्षीय समीक्षा एवं तरलता सुरक्षा" : "Mid-Year Audit & Financial Consolidation",
-      action: isHindi ? "मध्य-वर्षीय समीक्षा अवधि में नए बड़े वित्तीय जोखिमों से बचें; 3-6 महीने का लिक्विडिटी रिजर्व मजबूत करें और प्रणालियों को निखारें।" : "Audit operational costs during the mid-year evaluation phase, enforce a 3-to-6 month liquidity buffer, and refine quality controls.",
-      why: isHindi ? "क्योंकि Q3 समीक्षा चक्र में बाहरी स्वीकृतियों में देरी की संभावना के दौरान वित्तीय सुरक्षा मानसिक शांति प्रदान करती है।" : "Because Q3 evaluation lags benefit from financial stability to maintain steady composure while third-party approvals process."
+      period: isHindi ? "अगले 6 महीने (साल का मध्य)" : "Next 6 Months (Mid-Year Check)",
+      title: isHindi ? "3. खर्चे संभालना और शांति बनाए रखना" : "Budget Check & Steady Composure",
+      action: isHindi ? "साल के मध्य में कोई बड़ा जोखिम लेने से बचें; 3 से 6 महीने का इमरजेंसी फंड सुरक्षित रखें और अपने काम को व्यवस्थित करें।" : "Avoid risky investments around mid-year, protect an emergency cash reserve of 3-6 months, and simplify your processes.",
+      why: isHindi ? "क्योंकि किसी भी काम में थोड़ी देरी होने पर आर्थिक और मानसिक सुरक्षा आपको चिंतामुक्त रखती है।" : "Because having steady savings gives you complete peace of mind if external approvals or answers take a little time."
     },
     {
-      period: isHindi ? "अगले 12 महीने (Year-End)" : "Next 12 Months (Harvest)",
-      title: isHindi ? "4. सफलता का समेकन एवं पारिवारिक उत्सव" : "Annual Milestone Harvest & Future Blueprint",
-      action: isHindi ? "वर्ष के अंतिम भाग में संपत्ति नियोजन पूर्ण करें, वार्षिक उपलब्धियों का जश्न मनाएं और परिजनों के साथ गुणवत्तापूर्ण समय बिताएं।" : "Finalize long-term asset structures toward year-end, conduct a full personal review, and celebrate with family.",
-      why: isHindi ? "क्योंकि 12 महीने के अनुशासित निष्पादन के बाद आपकी ऊर्जा वर्ष के सभी प्रयासों को स्थायी संपत्ति और सुख में बदलने का समर्थन करती है।" : "Because completing this full 12-month cycle with disciplined execution establishes a solid platform for future progress."
+      period: isHindi ? "अगले 12 महीने (साल का अंत)" : "Next 12 Months (Looking Back & Celebrating)",
+      title: isHindi ? "4. उपलब्धियों का आनंद और परिजनों के साथ समय" : "Celebrating Wins & Planning Gently",
+      action: isHindi ? "साल के अंत में अपनी बचत को सुरक्षित रखें, पूरे वर्ष की सफलताओं का परिवार के साथ जश्न मनाएं और नए साल की तैयारी करें।" : "Secure your year-end savings, celebrate your achievements with loved ones, and set gentle goals for the coming year.",
+      why: isHindi ? "क्योंकि साल भर की अनुशासित मेहनत के बाद परिवार के साथ सुकून से बैठना आपको नई ऊर्जा और खुशी देता है।" : "Because celebrating your milestones with family recharges your spirits and sets a joyful tone for the future."
     }
   ];
 
@@ -705,7 +944,7 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       resSelectedDimensions = parsed.selectedDimensions.map((d: any, idx: number) => ({
         key: d.key || `Dim${idx}`,
         label: isHindi ? (d.labelHi || d.label || d.labelEn || formattedDimensions[idx]?.label || `Dimension ${idx+1}`) : (d.labelEn || d.label || d.labelHi || formattedDimensions[idx]?.label || `Dimension ${idx+1}`),
-        status: isHindi ? (d.statusHi || d.status || formattedDimensions[idx]?.status || 'सक्रिय संरेखण') : (d.statusEn || d.status || formattedDimensions[idx]?.status || 'Active Alignment'),
+        status: isHindi ? (d.statusHi || d.status || formattedDimensions[idx]?.status || 'सक्रिय') : (d.statusEn || d.status || formattedDimensions[idx]?.status || 'Active Focus'),
         interpretation: isHindi ? (d.interpretationHi || d.interpretation || d.interpretationEn || '') : (d.interpretationEn || d.interpretation || d.interpretationHi || '')
       }));
     }
@@ -715,7 +954,7 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       resDeepDiveAreas = parsed.deepDiveAreas.map((area: any, idx: number) => ({
         areaKey: area.areaKey || deepDiveAreas[idx]?.areaKey || `Area${idx}`,
         title: area.title || deepDiveAreas[idx]?.title || `Area ${idx+1}`,
-        status: isHindi ? (area.statusHi || area.status || deepDiveAreas[idx]?.status || 'रणनीतिक प्राथमिकता') : (area.statusEn || area.status || deepDiveAreas[idx]?.status || 'Strategic Priority'),
+        status: isHindi ? (area.statusHi || area.status || deepDiveAreas[idx]?.status || 'मुख्य क्षेत्र') : (area.statusEn || area.status || deepDiveAreas[idx]?.status || 'Key Area'),
         fields: Array.isArray(area.fields) && area.fields.length > 0
           ? area.fields.map((f: any) => ({
               label: f.label || 'Note:',
@@ -818,9 +1057,9 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       currentYear,
       signName: resSignName,
       momentum: resMomentum,
-      biggestOpportunity: parsed.biggestOpportunity || (isHindi ? "पेशेवर जिम्मेदारी बढ़ाना और रणनीतिक साझेदारी स्थापित करना।" : "Expanding executive responsibility and forming high-value institutional partnerships."),
-      biggestChallenge: parsed.biggestChallenge || (isHindi ? "मध्य वर्ष के दौरान कार्यभार के तनाव से मानसिक शांति बनाए रखना।" : "Preventing decision fatigue during intense mid-year operational scaling."),
-      biggestLesson: parsed.biggestLesson || (isHindi ? "सच्ची प्रगति तब तेज होती है जब अनुशासित धैर्य निर्णायक निष्पादन के साथ मिलता है।" : "True progress accelerates when structured patience matches decisive execution."),
+      biggestOpportunity: parsed.biggestOpportunity || biggestOpportunity,
+      biggestChallenge: parsed.biggestChallenge || biggestChallenge,
+      biggestLesson: parsed.biggestLesson || biggestLesson,
       selectedDimensions: resSelectedDimensions,
       deepDiveAreas: resDeepDiveAreas,
       quarters: resQuarters,
@@ -1024,15 +1263,15 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px;">
         <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 4px 8px;">
           <strong style="color: #065F46; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('compass', 12, '#065F46')} ${isHindi ? 'रणनीतिक फोकस:' : 'Strategic Focus:'}
+            ${getReportSvgIcon('compass', 12, '#065F46')} ${isHindi ? 'मुख्य ध्यान:' : 'Key Focus:'}
           </strong>
-          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'मुख्य पहलों का मानकीकरण एवं केंद्रित निष्पादन' : 'Standardized workflows and disciplined execution'}</span>
+          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'जरूरी प्राथमिकताओं पर ध्यान और शांत निरंतरता' : 'Focusing on your main priorities with steady consistency'}</span>
         </div>
         <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 4px 8px;">
           <strong style="color: #1E40AF; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('shield', 12, '#1E40AF')} ${isHindi ? 'अनुशंसित दिशा:' : 'Recommended Protocol:'}
+            ${getReportSvgIcon('shield', 12, '#1E40AF')} ${isHindi ? 'सलाह:' : 'Helpful Advice:'}
           </strong>
-          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'सक्रिय समय-खिड़कियों के अनुसार महत्वपूर्ण प्रतिबद्धताएं तय करें' : 'Align core commitments with active timing windows'}</span>
+          <span style="color: #475569; display: block; margin-top: 1px; line-height: 1.3;">${isHindi ? 'अनुकूल समय का लाभ उठाएं और बड़े फैसले सोच-समझकर लें' : 'Make the most of favorable phases and plan big steps with care'}</span>
         </div>
       </div>
     </div>

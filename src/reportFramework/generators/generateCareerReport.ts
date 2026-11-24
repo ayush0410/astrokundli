@@ -1006,8 +1006,8 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         </p>
         <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? `आपकी जन्म कुंडली में दशम भाव में ${profile.tenthHouseSignName} और लग्न में ${profile.lagnaSignName} का संयोग दर्शाता है कि आपका स्वाभाविक दृष्टिकोण व्यावहारिक समस्याओं के समाधान, प्रणालियों के निर्माण और दीर्घकालिक मूल्य सृजन पर केंद्रित है।`
-            : `Your birth chart indicates that the placement of ${profile.tenthHouseSignName} in your 10th house and ${profile.lagnaSignName} as your Ascendant naturally aligns you with strategic problem solving, robust systems architecture, and sustainable commercial value creation.`}
+            ? `आपकी जन्म कुंडली में दशम भाव में ${profile.tenthHouseSignName} और लग्न में ${profile.lagnaSignName} का संयोग दर्शाता है कि आपके पास व्यावहारिक समझ, समस्याओं को सुलझाने की क्षमता और अपने काम में ठोस प्रगति करने की स्वाभाविक प्रतिभा है।`
+            : `Your birth chart indicates that ${profile.tenthHouseSignName} in your 10th house and ${profile.lagnaSignName} as your Ascendant give you a practical mind, a talent for solving problems, and the ability to build steady, lasting success in your work.`}
         </p>
       </div>
 
@@ -1020,12 +1020,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('lightbulb', 15, '#166534')}
-          <span>${isHindi ? 'व्यावहारिक करियर मार्गदर्शन (Practical Guidance)' : 'Practical Career Application'}</span>
+          <span>${isHindi ? 'व्यावहारिक करियर सुझाव (Practical Career Tip)' : 'Practical Career Guidance'}</span>
         </div>
         <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'अपनी प्राथमिक ऊर्जा को ऐसी भूमिकाओं में लगाएं जहां आपकी स्वायत्तता और रणनीतिक सोच का उपयोग हो सके। दैनिक दिनचर्या में जटिल कार्यों को संरचित चरणों में विभाजित करें।'
-            : 'Anchor your core professional identity in roles that grant meaningful autonomy and reward high-level problem solving. Avoid purely mechanical positions that offer little room for strategic impact.'}
+            ? 'अपनी ऊर्जा को ऐसे काम में लगाएं जहां आपको स्वतंत्र रूप से निर्णय लेने और सोचने का अवसर मिले। बड़े कामों को छोटे-छोटे दैनिक हिस्सों में बांटकर आगे बढ़ें।'
+            : 'Focus your energy on roles where you have freedom to make decisions and use your problem-solving skills. Break big projects into small, simple daily steps.'}
         </p>
       </div>
     `
@@ -1034,7 +1034,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 3: 2. Professional Strengths & Working Style
   // ---------------------------------------------------------
-  const page3Header = renderPageHeader(isHindi ? '2. व्यावसायिक क्षमताएं एवं कार्यशैली' : '2. Professional Strengths & Working Style', orderId);
+  const page3Header = renderPageHeader(isHindi ? '2. आपकी क्षमताएं एवं कार्यशैली' : '2. Natural Strengths & Working Style', orderId);
   const page3Footer = renderPageFooter(reportTitle, 3, 11);
 
   const strengthsListHtml = (isHindi ? profile.archetype.strengthsHi : profile.archetype.strengthsEn)
@@ -1046,12 +1046,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     `).join('');
 
   const page3Content = renderCard({
-    title: `${getReportSvgIcon('star', 18, '#78350F')} ${isHindi ? 'प्राकृतिक क्षमताएं एवं दैनिक निष्पादन लय' : 'Core Natural Competencies & Execution Rhythm'}`,
+    title: `${getReportSvgIcon('star', 18, '#78350F')} ${isHindi ? 'आपकी स्वाभाविक क्षमताएं और कार्यशैली' : 'Your Natural Strengths & How You Work Best'}`,
     content: `
       <!-- Core Strengths Grid -->
       <div style="margin-bottom: 12px;">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #0F172A; margin-bottom: 6px;">
-          ${isHindi ? 'मुख्य प्राकृतिक क्षमताएं (Core Natural Strengths):' : 'Key Natural Competencies:'}
+          ${isHindi ? 'मुख्य प्राकृतिक क्षमताएं (Key Natural Strengths):' : 'Key Natural Strengths:'}
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           ${strengthsListHtml}
@@ -1061,13 +1061,13 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- Execution Rhythm Block -->
       <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #1E293B; margin-bottom: 4px;">
-          ${isHindi ? 'दैनिक कार्य निष्पादन लय (Daily Operating Rhythm):' : 'Daily Operating & Execution Rhythm:'}
+          ${isHindi ? 'दैनिक कार्यशैली (How You Work Best):' : 'How You Work Best Day-to-Day:'}
         </div>
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0 0 6px 0;">
-          <strong>${isHindi ? 'कार्यशैली विश्लेषण:' : 'Working Style:'}</strong> ${isHindi ? profile.archetype.workStyleHi : profile.archetype.workStyleEn}
+          <strong>${isHindi ? 'काम करने का तरीका:' : 'Working Style:'}</strong> ${isHindi ? profile.archetype.workStyleHi : profile.archetype.workStyleEn}
         </p>
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
-          <strong>${isHindi ? 'इष्टतम कार्य वातावरण:' : 'Optimal Work Environment:'}</strong> ${isHindi ? profile.archetype.environmentHi : profile.archetype.environmentEn}
+          <strong>${isHindi ? 'अनुकूल कार्य वातावरण:' : 'Best Work Environment:'}</strong> ${isHindi ? profile.archetype.environmentHi : profile.archetype.environmentEn}
         </p>
       </div>
 
@@ -1075,12 +1075,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('target', 15, '#92400E')}
-          <span>${isHindi ? 'दक्षता बढ़ाने के उपाय (Productivity Strategy)' : 'Productivity & Rhythm Optimization'}</span>
+          <span>${isHindi ? 'दिनचर्या को बेहतर बनाने का सरल उपाय' : 'A Practical Tip for Your Workday'}</span>
         </div>
         <p style="font-size: 12.5px; color: #78350F; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'अपनी दिनचर्या में सुबह के समय गहन विश्लेषणात्मक कार्यों के लिए 90 मिनट का निर्बाध ब्लॉक सुरक्षित रखें। नियमित बैठकों और प्रशासनिक समन्वय को दोपहर के समय निर्धारित करें।'
-            : 'Protect a 90-minute uninterrupted deep-work block during your peak morning energy window for high-value strategic deliverables. Schedule collaborative meetings and routine communications in the afternoon.'}
+            ? 'सुबह के समय जब आपकी ऊर्जा सबसे अच्छी हो, अपने सबसे महत्वपूर्ण काम को बिना रुकावट पूरा करें। रूटीन बातचीत और कॉल्स को दोपहर के समय निपटाएं।'
+            : 'Reserve your best morning hours for your most important work without distractions. Handle routine emails, messages, and calls later in the day.'}
         </p>
       </div>
     `
@@ -1089,63 +1089,63 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 4: 3. Career Growth Areas & Skill Evolution
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. करियर विकास क्षेत्र एवं कौशल संवर्धन' : '3. Career Growth Areas & Skill Evolution', orderId);
+  const page4Header = renderPageHeader(isHindi ? '3. कौशल विकास एवं करियर में प्रगति' : '3. Developing Your Skills & Growing in Your Career', orderId);
   const page4Footer = renderPageFooter(reportTitle, 4, 11);
 
   const page4Content = renderCard({
-    title: `${getReportSvgIcon('trending-up', 18, '#78350F')} ${isHindi ? 'कौशल विकास एवं रणनीतिक स्थिति' : 'Skill Evolution & Professional Growth Focus'}`,
+    title: `${getReportSvgIcon('trending-up', 18, '#78350F')} ${isHindi ? 'कौशल विकास और करियर में आगे बढ़ने के तरीके' : 'Developing Your Skills & Growing in Your Career'}`,
     content: `
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px;">
-          ${isHindi ? 'दीर्घकालिक कौशल संवर्धन के मुख्य विषय' : 'Core Themes for Skill Expansion'}
+          ${isHindi ? 'करियर में आगे बढ़ने के लिए 3 उपयोगी बातें' : '3 Helpful Areas to Focus on for Career Growth'}
         </div>
         <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 12.5px; color: #451A03; line-height: 1.45;">
           <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 12px;">
-            <strong>1. ${isHindi ? 'व्यावसायिक विशेषज्ञता एवं प्रणालियों का निर्माण:' : 'Systems Architecture & Domain Depth:'}</strong>
+            <strong>1. ${isHindi ? 'अच्छी कार्यप्रणाली और कौशल संवर्धन:' : 'Building Good Work Habits & Deepening Your Skills:'}</strong>
             ${isHindi
-              ? 'केवल कार्यों को स्वयं पूरा करने के बजाय पुनरावृत्त प्रणालियों और स्पष्ट कार्यप्रवाहों को दस्तावेजित करने की क्षमता विकसित करें।'
-              : 'Transition from individually executing tasks to designing resilient operating frameworks and clear documentation that teams can run independently.'}
+              ? 'केवल हर काम खुद करने के बजाय ऐसे सरल तरीके बनाएं जिससे काम सुचारू रूप से चले और दूसरों को भी आसानी से समझ आए।'
+              : 'Instead of trying to handle every detail alone, create simple, repeatable routines so work runs smoothly even when you delegate.'}
           </div>
           <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 12px;">
-            <strong>2. ${isHindi ? 'रणनीतिक बातचीत एवं अनुबंध स्पष्टता:' : 'Strategic Negotiation & Deal Structuring:'}</strong>
+            <strong>2. ${isHindi ? 'स्पष्ट बातचीत और समझदारी भरे समझौते:' : 'Clear Agreements & Thoughtful Conversations:'}</strong>
             ${isHindi
-              ? 'व्यावसायिक समझौतों और अनुबंधों में स्पष्ट शर्तों, डिलीवरी समय-सीमा और वित्तीय सुरक्षा के प्रावधानों को प्राथमिकता दें।'
-              : 'Refine the ability to articulate commercial value clearly, negotiate scope boundaries, and protect contractual terms in high-stakes agreements.'}
+              ? 'किसी भी काम या समझौते में जिम्मेदारियों, समय-सीमा और पैसों से जुड़ी बातों को शुरुआत में ही स्पष्ट रखें।'
+              : 'In any professional project or agreement, keep responsibilities, deadlines, and financial terms clear right from the start.'}
           </div>
           <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 12px;">
-            <strong>3. ${isHindi ? 'कार्यकारी प्रस्तुति एवं हितधारक संवाद:' : 'Executive Synthesis & Stakeholder Communication:'}</strong>
+            <strong>3. ${isHindi ? 'अपनी बात को संक्षेप और स्पष्ट रूप में रखना:' : 'Sharing Your Ideas Clearly & Simply:'}</strong>
             ${isHindi
-              ? 'जटिल तकनीकी या व्यावसायिक विवरणों को वरिष्ठ नेतृत्व के लिए संक्षिप्त, डेटा-आधारित सारांश में प्रस्तुत करने का अभ्यास करें।'
-              : 'Synthesize complex operational details into concise, outcome-driven executive summaries for senior decision-makers.'}
+              ? 'अपनी योजनाओं और नतीजों को सहकर्मियों और वरिष्ठों के सामने सरल व स्पष्ट शब्दों में प्रस्तुत करने का अभ्यास करें।'
+              : 'Practice explaining complex projects in simple, everyday language so colleagues and decision-makers quickly see the value of your work.'}
           </div>
         </div>
       </div>
 
       <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #166534; margin-bottom: 4px;">
-          ${isHindi ? 'रणनीतिक स्थिति एवं दीर्घकालिक प्रतिष्ठा' : 'Strategic Professional Positioning'}
+          ${isHindi ? 'दीर्घकालिक प्रतिष्ठा और विश्वसनीयता' : 'Building Long-Term Trust & Reputation'}
         </div>
         <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0 0 6px 0;">
           ${isHindi
-            ? `आपकी कुंडली में ${profile.lagnaSignName} और ${profile.tenthHouseSignName} की स्थिति यह संकेत देती है कि आपका दीर्घकालिक व्यावसायिक मूल्य आपकी विश्वसनीयता, गहन विश्लेषण और निष्पक्ष सलाहकारी क्षमता से निर्मित होता है।`
-            : `Your chart indicates that your highest long-term market value stems from dependable intellectual rigor, high-integrity governance, and trusted strategic discernment.`}
+            ? `आपकी कुंडली दर्शाती है कि आपकी सबसे बड़ी मजबूती आपकी ईमानदारी, भरोसेमंद स्वभाव और काम की गुणवत्ता से बनती है।`
+            : `Your chart shows that your greatest long-term career strength comes from being dependable, fair, and thorough in what you do.`}
         </p>
         <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'अस्थायी लोकप्रियता या सतही उपाधियों के बजाय अपनी मुख्य विषय विशेषज्ञता में ठोस परिणाम प्रदर्शित करने पर ध्यान केंद्रित करें।'
-            : 'Prioritize substantive domain mastery and measurable project deliverables over short-term visibility or superficial career shortcuts.'}
+            ? 'शॉर्टकट या सतही दिखावे के बजाय लगातार अच्छे परिणाम देने और विश्वसनीयता बनाए रखने पर ध्यान दें।'
+            : 'Prioritize consistent, high-quality work over short-term visibility or superficial shortcuts.'}
         </p>
       </div>
 
       <div style="background: #EFF6FF; border: 1.5px solid #BFDBFE; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E40AF; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('briefcase', 15, '#1E40AF')}
-          <span>${isHindi ? 'कार्रवाई योग्य विकास योजना (Skill Action Step)' : 'Actionable Growth Milestone'}</span>
+          <span>${isHindi ? 'अगले 6 महीनों के लिए एक स्पष्ट लक्ष्य' : 'A Practical 6-Month Learning Goal'}</span>
         </div>
         <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'अगले 6 महीनों में अपने कार्यक्षेत्र से संबंधित एक प्रमुख उन्नत प्रमाणन पूरा करने या एक स्वतंत्र रणनीतिक पहल का नेतृत्व करने का लक्ष्य रखें।'
-            : 'Select one core capability (such as advanced analytics, high-value contract negotiation, or leadership governance) and complete a formal milestone or independent initiative within the next 6 months.'}
+            ? 'किसी एक ऐसे कौशल को चुनें जिसे आप बेहतर बनाना चाहते हैं (जैसे नई तकनीक, वित्तीय समझ या बातचीत की कला) और अगले 6 महीनों में उसमें लगातार प्रगति करें।'
+            : 'Choose one skill you want to get better at (like managing projects, public speaking, or financial planning) and dedicate steady time each week to master it over the next 6 months.'}
         </p>
       </div>
     `
@@ -1268,32 +1268,32 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 7: 6. Business, Entrepreneurship & Organizational Alignment
   // ---------------------------------------------------------
-  const page7Header = renderPageHeader(isHindi ? '6. व्यावसायिक एवं सांगठनिक संरेखण' : '6. Business, Entrepreneurship & Organizational Alignment', orderId);
+  const page7Header = renderPageHeader(isHindi ? '6. कार्यस्थल उपयुक्तता एवं व्यवसाय' : '6. Where You Work Best: Jobs, Consulting & Business', orderId);
   const page7Footer = renderPageFooter(reportTitle, 7, 11);
 
   const page7Content = renderCard({
-    title: `${getReportSvgIcon('rocket', 18, '#78350F')} ${isHindi ? 'उद्यम, परामर्श एवं संस्थागत संरचना में उपयुक्तता' : 'Enterprise, Consulting & Institutional Alignment'}`,
+    title: `${getReportSvgIcon('rocket', 18, '#78350F')} ${isHindi ? 'कार्यस्थल में उपयुक्तता: नौकरी, परामर्श या स्वतंत्र व्यवसाय' : 'Where You Work Best: Jobs, Consulting & Independent Business'}`,
     content: `
       <!-- Organizational Fit Analysis -->
       <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #0F172A; margin-bottom: 6px;">
-          ${isHindi ? 'सांगठनिक संरचना एवं उद्यम उपयुक्तता विश्लेषण' : 'Organizational Structure & Venture Fit Analysis'}
+          ${isHindi ? 'विभिन्न कार्यक्षेत्रों में आपकी उपयुक्तता' : 'How You Fit in Different Work Environments'}
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; line-height: 1.4;">
           <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px;">
-            <strong style="color: #0284C7; font-size: 12.5px;">${isHindi ? 'कॉर्पोरेट / संस्थागत नेतृत्व:' : 'Structured Corporate Leadership:'}</strong>
+            <strong style="color: #0284C7; font-size: 12.5px;">${isHindi ? 'नौकरी एवं बड़ी संस्थाएं:' : 'Working in Established Companies:'}</strong>
             <p style="margin: 4px 0 0 0; color: #334155;">
               ${isHindi
-                ? 'जटिल प्रक्रियाओं के प्रबंधन, शासन और संगठनात्मक विस्तार के लिए अत्यंत अनुकूल।'
-                : 'Highly compatible with managing large-scale operating units, strategic governance, and cross-functional teams.'}
+                ? 'संगठित टीमों में काम करने, प्रोजेक्ट्स संभालने और जिम्मेदारियां निभाने के लिए अत्यंत अनुकूल।'
+                : 'Well-suited for organized teams, managing projects, and guiding long-term work.'}
             </p>
           </div>
           <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px;">
-            <strong style="color: #D97706; font-size: 12.5px;">${isHindi ? 'स्वतंत्र व्यवसाय / उद्यमिता:' : 'Independent Enterprise & Consulting:'}</strong>
+            <strong style="color: #D97706; font-size: 12.5px;">${isHindi ? 'स्वतंत्र व्यवसाय या परामर्श:' : 'Independent Business & Consulting:'}</strong>
             <p style="margin: 4px 0 0 0; color: #334155;">
               ${isHindi
-                ? 'रणनीतिक परामर्श, तकनीकी समाधान और सेवा-आधारित उद्यमों में उच्च सफलता दर।'
-                : 'Excellent suitability for specialized advisory practices, value-added consulting, and capital-efficient service ventures.'}
+                ? 'विशेषज्ञ सलाह देने, अपनी सेवाएं प्रदान करने और स्वतंत्र रूप से काम करने में अच्छी सफलता।'
+                : 'Great potential for offering expert advice, specialized services, and building an independent practice.'}
             </p>
           </div>
         </div>
@@ -1302,17 +1302,17 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- Commercial & Capital Discipline -->
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
-          ${isHindi ? 'वाणिज्यिक विवेक एवं वित्तीय अनुशासन' : 'Commercial Discernment & Capital Discipline'}
+          ${isHindi ? 'पैसे की बचत और समझदारी से खर्च' : 'Managing Money & Spending Wisely'}
         </div>
         <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0 0 6px 0;">
           ${isHindi
-            ? `द्वितीय भाव (${profile.secondHouseSignName}) और एकादश भाव (${profile.eleventhHouseSignName}) का संरेखण यह दर्शाता है कि आपकी वित्तीय वृद्धि स्थिर व्यावसायिक मूल्य और संचित साख से संचालित होती है।`
-            : `Your 2nd house (${profile.secondHouseSignName}) and 11th house (${profile.eleventhHouseSignName}) alignment indicates that long-term wealth builds steadily through disciplined revenue retention and reputable service delivery.`}
+            ? `आपकी कुंडली दर्शाती है कि आपकी संपत्ति नियमित बचत, समझदारी भरे खर्च और निरंतर मेहनत से धीरे-धीरे बढ़ती है।`
+            : `Your chart indicates that wealth builds steadily over time through regular savings, good budgeting, and dependable work.`}
         </p>
         <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'सट्टा या अत्यधिक अनिश्चित निवेशों के बजाय 6 महीने का नकदी बफर बनाए रखें और मुख्य व्यावसायिक क्षमताओं में पुनर्निवेश करें।'
-            : 'Maintain a 6-month operational liquidity reserve and reinvest capital into core capability expansion rather than speculative, unverified ventures.'}
+            ? '3 से 6 महीने का एक सुरक्षित आपातकालीन फंड जरूर रखें और सट्टा या जल्दबाजी वाले जोखिम भरे निवेशों से बचें।'
+            : 'Keep a 3 to 6-month emergency buffer fund in a safe place, and avoid putting your money into speculative or rushed deals.'}
         </p>
       </div>
 
@@ -1320,12 +1320,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('diamond', 15, '#166534')}
-          <span>${isHindi ? 'व्यावसायिक विस्तार का सिद्धांत (Venture Advisory)' : 'Strategic Expansion Rule'}</span>
+          <span>${isHindi ? 'आगे बढ़ने और नए अवसरों के लिए सुझाव' : 'A Simple Rule for Exploring New Opportunities'}</span>
         </div>
         <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'किसी भी नए उद्यम या महत्वपूर्ण अनुबंध में प्रवेश करने से पहले स्पष्ट निकास शर्तें और परिचालन जिम्मेदारियां तय करें।'
-            : 'Before committing to new commercial ventures or partnerships, establish clear written milestone checkpoints, equity boundaries, and exit parameters.'}
+            ? 'किसी भी नए व्यवसाय, नौकरी या साझेदारी में जुड़ने से पहले जिम्मेदारियों, पैसों और अपेक्षाओं को साफ-साफ तय कर लें।'
+            : 'Before joining a new venture, taking a new job, or entering a partnership, make sure both sides agree clearly on expectations, responsibilities, and financial terms.'}
         </p>
       </div>
     `
@@ -1334,14 +1334,14 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 8: 7. Career Challenges & Mitigation Strategies
   // ---------------------------------------------------------
-  const page8Header = renderPageHeader(isHindi ? '7. करियर चुनौतियां एवं समाधान' : '7. Career Challenges & Mitigation Strategies', orderId);
+  const page8Header = renderPageHeader(isHindi ? '7. संभावित चुनौतियां एवं समाधान' : '7. Challenges & Helpful Solutions', orderId);
   const page8Footer = renderPageFooter(reportTitle, 8, 11);
 
   const challengesListHtml = (isHindi ? profile.archetype.challengesHi : profile.archetype.challengesEn)
     .map((c, i) => `
       <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-left: 3.5px solid #D97706; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px;">
         <div style="font-size: 12.5px; font-weight: 700; color: #92400E; margin-bottom: 2px;">
-          ${isHindi ? `चुनौती ${i + 1}:` : `Potential Friction ${i + 1}:`}
+          ${isHindi ? `चुनौती ${i + 1}:` : `Point to Watch ${i + 1}:`}
         </div>
         <div style="font-size: 12px; color: #78350F; line-height: 1.4;">${c}</div>
       </div>
@@ -1351,20 +1351,20 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     .map((m, i) => `
       <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-left: 3.5px solid #059669; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px;">
         <div style="font-size: 12.5px; font-weight: 700; color: #065F46; margin-bottom: 2px;">
-          ${isHindi ? `सकारात्मक समाधान ${i + 1}:` : `Constructive Mitigation ${i + 1}:`}
+          ${isHindi ? `उपयोगी समाधान ${i + 1}:` : `Helpful Step ${i + 1}:`}
         </div>
         <div style="font-size: 12px; color: #14532D; line-height: 1.4;">${m}</div>
       </div>
     `).join('');
 
   const page8Content = renderCard({
-    title: `${getReportSvgIcon('shield', 18, '#78350F')} ${isHindi ? 'संभावित बाधाएं एवं व्यावहारिक बचाव रणनीति' : 'Operational Vulnerabilities & Risk Mitigation'}`,
+    title: `${getReportSvgIcon('shield', 18, '#78350F')} ${isHindi ? 'संभावित चुनौतियां और उनके आसान समाधान' : 'Challenges You May Face & Helpful Solutions'}`,
     content: `
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
         <!-- Challenges Column -->
         <div>
           <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E; margin-bottom: 6px;">
-            ${isHindi ? 'सचेत रहने योग्य क्षेत्र (Areas of Awareness):' : 'Potential Career Pitfalls:'}
+            ${isHindi ? 'ध्यान रखने योग्य बातें:' : 'Things to Watch Out For:'}
           </div>
           ${challengesListHtml}
         </div>
@@ -1372,7 +1372,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         <!-- Mitigations Column -->
         <div>
           <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #065F46; margin-bottom: 6px;">
-            ${isHindi ? 'व्यावहारिक समाधान (Proactive Solutions):' : 'Proactive Risk Mitigations:'}
+            ${isHindi ? 'उपयोगी समाधान:' : 'Helpful Steps You Can Take:'}
           </div>
           ${mitigationsListHtml}
         </div>
@@ -1382,12 +1382,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('leaf', 15, '#1E293B')}
-          <span>${isHindi ? 'दीर्घकालिक ऊर्जा एवं स्वास्थ्य संतुलन' : 'Sustainable Work-Life Pacing'}</span>
+          <span>${isHindi ? 'काम और जीवन में स्वस्थ संतुलन' : 'Balancing Work, Rest & Health'}</span>
         </div>
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'लगातार अत्यधिक दबाव में काम करने से बचें। अपने दैनिक जीवन में पर्याप्त नींद, शारीरिक गतिविधि और सप्ताहांत के दौरान डिजिटल विश्राम को अनिवार्य बनाएं।'
-            : 'Career longevity requires rigorous pacing. Protect non-work recovery windows, maintain physical exercise routines, and avoid allowing late-night operational anxieties to interfere with restorative sleep.'}
+            ? 'लंबे समय तक सफल रहने के लिए सेहत का ध्यान रखना जरूरी है। पर्याप्त नींद लें, रोजाना थोड़ा टहलें और शाम को काम की चिंताओं से दूर रहकर दिमाग को शांत रखें।'
+            : 'Lasting success requires taking care of your health. Make time for regular sleep, daily movement, and quiet evenings without work screens so your mind stays fresh.'}
         </p>
       </div>
     `
@@ -1396,7 +1396,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 9: 8. Current Career Phase & 9. Upcoming Timing
   // ---------------------------------------------------------
-  const page9Header = renderPageHeader(isHindi ? '8. वर्तमान दशा एवं 9. आगामी समयरेखा' : '8. Current Career Phase & 9. Upcoming Timing', orderId);
+  const page9Header = renderPageHeader(isHindi ? '8. वर्तमान समय चक्र एवं 9. आगामी समयरेखा' : '8. Current Life Chapter & 9. Upcoming Timing', orderId);
   const page9Footer = renderPageFooter(reportTitle, 9, 11);
 
   const upcomingRowsHtml = profile.upcomingAntardashas.map(a => `
@@ -1408,39 +1408,39 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   `).join('');
 
   const page9Content = renderCard({
-    title: `${getReportSvgIcon('calendar', 18, '#78350F')} ${isHindi ? 'विंशोत्तरी दशा समय चक्र एवं रणनीतिक खिड़कियां' : 'Deterministic Timing Cycles & Upcoming Phases'}`,
+    title: `${getReportSvgIcon('calendar', 18, '#78350F')} ${isHindi ? 'जीवन के महत्वपूर्ण चरण और आने वाला समय' : 'Important Life Chapters & Timing Ahead'}`,
     content: `
       <!-- Active Current Phase Box -->
       <div style="background: #EFF6FF; border: 1.5px solid #93C5FD; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: #1E40AF;">
-            ${isHindi ? 'वर्तमान सक्रिय चरण:' : 'Currently Active Phase:'} ${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}
+            ${isHindi ? 'वर्तमान सक्रिय समय चक्र:' : 'Your Current Life Phase:'} ${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}
           </div>
           <span style="font-size: 11px; font-weight: 700; background: #1E40AF; color: #FFFFFF; padding: 2px 8px; border-radius: 9999px;">
             ${profile.currentDasha.startDate} → ${profile.currentDasha.endDate}
           </span>
         </div>
         <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0 0 6px 0;">
-          <strong>${isHindi ? 'ज्योतिषीय तथ्य एवं विषय:' : 'Calculated Focus:'}</strong> ${getDashaTheme(profile.currentDasha.mahadashaLord, profile.currentDasha.antardashaLord, isHindi)}
+          <strong>${isHindi ? 'मुख्य विषय:' : 'What This Phase Favors:'}</strong> ${getDashaTheme(profile.currentDasha.mahadashaLord, profile.currentDasha.antardashaLord, isHindi)}
         </p>
         <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0;">
-          <strong>${isHindi ? 'रणनीतिक सिफारिश:' : 'Strategic Directive:'}</strong> ${isHindi
-            ? `इस सक्रिय अवधि (${profile.currentDasha.endDate} तक) का उपयोग प्रमुख पहलों के दस्तावेजीकरण, बातचीत और महत्वपूर्ण अनुबंधों को अंतिम रूप देने के लिए करें।`
-            : `Utilize this active window (concluding around ${profile.currentDasha.endDate}) to advance primary deliverables, formalize key agreements, and consolidate core workflows.`}
+          <strong>${isHindi ? 'व्यावहारिक सलाह:' : 'Helpful Suggestion:'}</strong> ${isHindi
+            ? `इस अवधि (${profile.currentDasha.endDate} तक) का उपयोग अपने मुख्य कामों को पूरा करने, जरूरी बातचीत करने और अपने काम को सुव्यवस्थित करने के लिए करें।`
+            : `Use this active period (running until ${profile.currentDasha.endDate}) to complete your key projects, hold important conversations, and establish clear routines.`}
         </p>
       </div>
 
       <!-- Upcoming Dasha Timeline Table -->
       <div style="margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #0F172A; margin-bottom: 6px;">
-          ${isHindi ? 'आगामी समयरेखा एवं प्रमुख चरण (Upcoming Sequence):' : 'Upcoming Timing Sequence (Verified Astrological Engine):'}
+          ${isHindi ? 'आने वाले समय के प्रमुख पड़ाव:' : 'Upcoming Timing Sequence Ahead:'}
         </div>
         <table style="width: 100%; border-collapse: collapse; text-align: left; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden;">
           <thead>
             <tr style="background: #F8FAFC; border-bottom: 1.5px solid #CBD5E1;">
-              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'अवधि' : 'Cycle'}</th>
-              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'दिनांक' : 'Timeline'}</th>
-              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'रणनीतिक विषय एवं कार्यक्षेत्र' : 'Strategic Focus & Realistic Themes'}</th>
+              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'अवधि' : 'Phase'}</th>
+              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'समय' : 'Timeline'}</th>
+              <th style="padding: 8px 10px; font-size: 11.5px; font-weight: 700; color: #334155;">${isHindi ? 'उपयोगी विषय और सलाह' : 'What to Focus On'}</th>
             </tr>
           </thead>
           <tbody>
@@ -1451,9 +1451,9 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
 
       <!-- Realistic Timing Note -->
       <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #78350F; line-height: 1.4;">
-        <strong>${isHindi ? 'समय चक्रों की समझ:' : 'Understanding Timing Cycles:'}</strong> ${isHindi
-          ? 'दशाएं निश्चित घटनाओं की गारंटी नहीं देतीं, बल्कि मानसिक ऊर्जा और अवसरों की दिशा का संकेत देती हैं। सही समय पर सही निर्णय ही स्थायी परिणाम लाते हैं।'
-          : 'Dasha timing indicates shifts in focus, psychological readiness, and environmental support. Consistent discipline and deliberate action remain essential in every cycle.'}
+        <strong>${isHindi ? 'समय चक्रों की सही समझ:' : 'Understanding Astrological Timing:'}</strong> ${isHindi
+          ? 'समय चक्र किसी निश्चित घटना की गारंटी नहीं देते, बल्कि यह बताते हैं कि कब किस काम के लिए माहौल अधिक अनुकूल है। आपकी अपनी मेहनत, धैर्य और सही निर्णय ही स्थायी सफलता लाते हैं।'
+          : 'Astrological timing cycles do not dictate an unchangeable fate; they highlight when conditions naturally favor certain activities. Your daily effort, mindful patience, and thoughtful choices are what truly create success.'}
       </div>
     `
   });
@@ -1461,27 +1461,27 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 10: 10. Practical Career Action Plan
   // ---------------------------------------------------------
-  const page10Header = renderPageHeader(isHindi ? '10. व्यावहारिक करियर कार्ययोजना' : '10. Practical Career Action Plan', orderId);
+  const page10Header = renderPageHeader(isHindi ? '10. व्यावहारिक करियर कार्ययोजना' : '10. Practical Action Plan', orderId);
   const page10Footer = renderPageFooter(reportTitle, 10, 11);
 
   const page10Content = renderCard({
-    title: `${getReportSvgIcon('target', 18, '#78350F')} ${isHindi ? 'चरणबद्ध व्यावसायिक कार्ययोजना (30-90-365 दिन)' : 'Structured Action Plan (30 / 90 / 365 Days)'}`,
+    title: `${getReportSvgIcon('target', 18, '#78350F')} ${isHindi ? 'चरणबद्ध व्यावहारिक कार्ययोजना (30 / 90 / 365 दिन)' : 'Step-by-Step Practical Action Plan (30 / 90 / 365 Days)'}`,
     content: `
       <div style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px;">
         <!-- 30 Days -->
         <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <strong style="font-family: 'Cinzel', serif; font-size: 13.5px; color: #92400E;">
-              ${isHindi ? '1. आगामी 30 दिन: तत्काल प्राथमिकताएं' : '1. Next 30 Days: Immediate Priorities'}
+              ${isHindi ? '1. आगामी 30 दिन: शुरुआती महत्वपूर्ण कदम' : '1. Next 30 Days: Getting Started & Clearing the Deck'}
             </strong>
             <span style="font-size: 11px; font-weight: 700; background: #FEF3C7; color: #92400E; padding: 2px 7px; border-radius: 9999px;">
-              ${isHindi ? 'आधारशिला' : 'Foundation'}
+              ${isHindi ? 'शुरुआत' : 'Getting Started'}
             </span>
           </div>
           <p style="font-size: 12.5px; color: #78350F; line-height: 1.45; margin: 0;">
             ${isHindi
-              ? 'वर्तमान कार्यभार का ऑडिट करें, मुख्य उपलब्धियों का दस्तावेजीकरण करें और अगले 90 दिनों की 3 प्रमुख गैर-परक्राम्य प्राथमिकताओं को तय करें।'
-              : 'Audit active workloads, document key quarterly deliverables, and establish top 3 non-negotiable professional priorities.'}
+              ? 'अपने मौजूदा काम का जायजा लें, रुके हुए जरूरी कामों को निपटाएं और अगले 3 महीनों के लिए अपने 3 सबसे जरूरी लक्ष्य तय करें।'
+              : 'Take stock of your current workload, clear out unfinished tasks, and pick your top 3 most important goals for the upcoming quarter.'}
           </p>
         </div>
 
@@ -1489,16 +1489,16 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <strong style="font-family: 'Cinzel', serif; font-size: 13.5px; color: #166534;">
-              ${isHindi ? '2. आगामी 90 दिन: निष्पादन एवं दृश्यता' : '2. Next 90 Days: High-Impact Execution'}
+              ${isHindi ? '2. आगामी 90 दिन: सक्रिय कार्य और प्रगति' : '2. Next 90 Days: Taking Action & Making Progress'}
             </strong>
             <span style="font-size: 11px; font-weight: 700; background: #DCFCE7; color: #166534; padding: 2px 7px; border-radius: 9999px;">
-              ${isHindi ? 'निष्पादन' : 'Execution'}
+              ${isHindi ? 'सक्रिय कार्य' : 'Taking Action'}
             </span>
           </div>
           <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
             ${isHindi
-              ? 'महत्वपूर्ण व्यावसायिक डिलिवरेबल्स को समय पर पूरा करें, प्रमुख हितधारकों के साथ संवाद मजबूत करें और नए कौशल संवर्धन की शुरुआत करें।'
-              : 'Execute primary project deliverables, strengthen relationships with key institutional stakeholders, and initiate targeted skill acquisition.'}
+              ? 'अपने मुख्य प्रोजेक्ट्स को समय पर पूरा करने पर ध्यान दें, सहयोगियों और वरिष्ठों से अच्छा संपर्क बनाए रखें और एक नया उपयोगी कौशल सीखना शुरू करें।'
+              : 'Focus on delivering your main projects on time, stay in good touch with colleagues and mentors, and begin learning one useful new skill.'}
           </p>
         </div>
 
@@ -1506,16 +1506,16 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         <div style="background: #EFF6FF; border: 1.5px solid #BFDBFE; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <strong style="font-family: 'Cinzel', serif; font-size: 13.5px; color: #1E40AF;">
-              ${isHindi ? '3. आगामी 12 महीने: रणनीतिक विस्तार' : '3. Next 12 Months: Strategic Expansion'}
+              ${isHindi ? '3. आगामी 12 महीने: विकास और नए अवसर' : '3. Next 12 Months: Growth & New Opportunities'}
             </strong>
             <span style="font-size: 11px; font-weight: 700; background: #DBEAFE; color: #1E40AF; padding: 2px 7px; border-radius: 9999px;">
-              ${isHindi ? 'विस्तार' : 'Expansion'}
+              ${isHindi ? 'विकास' : 'Growth'}
             </span>
           </div>
           <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0;">
             ${isHindi
-              ? 'अपनी स्थिति को मजबूत करते हुए पदोन्नति या नए व्यावसायिक अनुबंधों की दिशा में ठोस कदम उठाएं और वित्तीय आरक्षित कोष को सशक्त बनाएं।'
-              : 'Formalize expanded leadership responsibilities or new commercial agreements, solidify financial reserves, and set long-term milestones.'}
+              ? 'अपनी उपलब्धियों के बल पर नई जिम्मेदारियां या पदोन्नति की दिशा में कदम बढ़ाएं, व्यवसाय को आगे ले जाएं और अपनी बचत को लगातार मजबूत करें।'
+              : 'Build on your achievements to explore a promotion, take on greater responsibilities, or grow your business, while steadily putting money into savings.'}
           </p>
         </div>
       </div>
@@ -1524,12 +1524,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('sparkle', 15, '#1E293B')}
-          <span>${isHindi ? 'साप्ताहिक समीक्षा नियम (Weekly Operating Discipline)' : 'Weekly 15-Minute Alignment Habit'}</span>
+          <span>${isHindi ? 'साप्ताहिक 15-मिनट समीक्षा की आदत' : 'A Weekly 15-Minute Check-In Habit'}</span>
         </div>
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
           ${isHindi
-            ? 'प्रत्येक शुक्रवार शाम 15 मिनट निकालकर अपने सप्ताह के परिणामों की समीक्षा करें, अगली प्राथमिकताओं को निर्धारित करें और अनावश्यक कार्यों को हटाएं।'
-            : 'Dedicate 15 minutes every Friday afternoon to audit completed milestones, clarify next week\'s top 3 objectives, and eliminate unproductive operational friction.'}
+            ? 'हर शुक्रवार शाम 15 मिनट निकालकर समीक्षा करें कि इस हफ्ते क्या अच्छा रहा, सोमवार के लिए अपनी 3 मुख्य प्राथमिकताएं तय करें और सप्ताहांत पर तनावमुक्त रहें।'
+            : 'Spend 15 minutes every Friday afternoon to look over what went well this week, choose your top 3 priorities for Monday, and let go of unnecessary stress for the weekend.'}
         </p>
       </div>
     `

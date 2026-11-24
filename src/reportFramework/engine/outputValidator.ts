@@ -18,21 +18,40 @@ const FORBIDDEN_FATALISTIC_PATTERNS = [
 ];
 
 const JARGON_REPLACEMENT_MAP: Array<[RegExp, string, string]> = [
-  [/\b10th House Karma Bhava\b/gi, 'Career Focus Sector', 'कार्यक्षेत्र एवं कर्म भाव'],
-  [/\bKarma Bhava\b/gi, 'Professional Focus Sector', 'कार्यक्षेत्र'],
-  [/\bLagna Lord\b/gi, 'Primary Strengths Indicator', 'मूल व्यक्तित्व संरेखण'],
-  [/\b10th Lord\b/gi, 'Career Direction Indicator', 'करियर दिशा संकेतक'],
-  [/\b9th Lord\b/gi, 'Higher Growth Indicator', 'उच्च विकास संकेतक'],
-  [/\b2nd Lord\b/gi, 'Financial Stability Indicator', 'वित्तीय स्थिरता संकेतक'],
-  [/\b11th Lord\b/gi, 'Gains & Expansion Indicator', 'लाभ एवं विस्तार संकेतक'],
-  [/\b7th Lord\b/gi, 'Partnership Indicator', 'साझेदारी संकेतक'],
-  [/\bVimshottari Dasha\b/gi, 'Major Life Chapter Cycle', 'प्रमुख जीवन समय चक्र'],
-  [/\bMahadasha\b/gi, 'Major Timing Phase', 'प्रमुख समय चरण'],
-  [/\bAntardasha\b/gi, 'Sub-Focus Window', 'उप-समय खिड़की'],
-  [/\bShadbala\b/gi, 'Planetary Potency & Strength', 'ग्रह क्षमता एवं शक्ति'],
-  [/\bCombust Planet\b/gi, 'Intensively Focused Energy', 'गहन रूप से केंद्रित ऊर्जा'],
-  [/\bDebilitated Planet\b/gi, 'Area Requiring Conscious Cultivation', 'सचेत अभ्यास की आवश्यकता वाला क्षेत्र'],
-  [/\bExalted Planet\b/gi, 'Peak Natural Aptitude', 'प्राकृतिक शिखर क्षमता']
+  // 1. Corporate / Management-Consulting Jargon Replacements
+  [/\bStrategic Expansion Phase\b/gi, 'a good time to grow and explore new opportunities', 'आगे बढ़ने और नए अवसर तलाशने का अच्छा समय'],
+  [/\bStrategic Expansion\b/gi, 'growth and new opportunities', 'विकास और नए अवसर'],
+  [/\bCapital Preservation\b/gi, 'careful money management and avoiding unnecessary spending', 'पैसे की बचत और सावधानीपूर्वक खर्च'],
+  [/\bEmotional Rhythms\b/gi, 'changes in how you may feel', 'मन और भावनाओं में होने वाले बदलाव'],
+  [/\bNervous System Regulation\b/gi, 'managing stress and getting enough rest', 'तनाव कम करना और पर्याप्त आराम पाना'],
+  [/\bInstitutional Patience\b/gi, 'patience with workplace rules and processes', 'कामकाज और नियमों में धैर्य'],
+  [/\bHigh-leverage initiatives\b/gi, 'work that can bring meaningful results', 'सार्थक परिणाम देने वाले कार्य'],
+  [/\bProfessional trajectory\b/gi, 'career path', 'करियर की दिशा'],
+  [/\bFinancial accumulation\b/gi, 'building savings and wealth', 'बचत और धन संचय'],
+  [/\bRelationship dynamics\b/gi, 'how you and your partner interact', 'आपसी संबंध और बातचीत'],
+  [/\bPeriod of transformation\b/gi, 'a time of important changes', 'महत्वपूर्ण बदलावों का समय'],
+  [/\bHigh-velocity execution\b/gi, 'taking focused action and making steady progress', 'सक्रिय कार्य और प्रगति'],
+  [/\bOperational vulnerabilities\b/gi, 'challenges to watch out for', 'ध्यान रखने योग्य चुनौतियां'],
+  [/\bTactical governance\b/gi, 'daily routine and work habits', 'दैनिक कार्यप्रणाली'],
+  [/\bLiquidity reserves?\b/gi, 'emergency savings or buffer fund', 'आपातकालीन बचत या बैकअप फंड'],
+  [/\bStakeholder alignment\b/gi, 'working well with colleagues and decision-makers', 'सहकर्मियों और वरिष्ठों के साथ तालमेल'],
+
+  // 2. Astrology Terms Softened to Everyday Language
+  [/\b10th House Karma Bhava\b/gi, 'Career & work life', 'करियर और कार्यक्षेत्र'],
+  [/\bKarma Bhava\b/gi, 'Career & work life', 'कार्यक्षेत्र'],
+  [/\bLagna Lord\b/gi, 'Core personality & strengths', 'आपका मूल स्वभाव और क्षमताएं'],
+  [/\b10th Lord\b/gi, 'Career path indicator', 'करियर की दिशा'],
+  [/\b9th Lord\b/gi, 'Growth and fortune indicator', 'विकास और भाग्य का संकेतक'],
+  [/\b2nd Lord\b/gi, 'Savings and resources indicator', 'धन और बचत का संकेतक'],
+  [/\b11th Lord\b/gi, 'Gains and income indicator', 'आय और लाभ का संकेतक'],
+  [/\b7th Lord\b/gi, 'Partnership and marriage indicator', 'रिश्ते और विवाह का संकेतक'],
+  [/\bVimshottari Dasha\b/gi, 'Life chapter cycle', 'जीवन का समय चक्र'],
+  [/\bMahadasha\b/gi, 'Major life chapter', 'प्रमुख समय चरण'],
+  [/\bAntardasha\b/gi, 'Current timing window', 'वर्तमान समय का दौर'],
+  [/\bShadbala\b/gi, 'Planetary strength', 'ग्रहों की शक्ति'],
+  [/\bCombust Planet\b/gi, 'Deeply focused energy', 'गहन रूप से केंद्रित ऊर्जा'],
+  [/\bDebilitated Planet\b/gi, 'Area requiring conscious care and patience', 'धैर्य और सचेत ध्यान की आवश्यकता वाला क्षेत्र'],
+  [/\bExalted Planet\b/gi, 'Natural strength and talent', 'प्राकृतिक प्रतिभा और ताकत']
 ];
 
 /**

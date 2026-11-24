@@ -1175,14 +1175,6 @@ export default function App() {
     if (appliedCoupon && amountRupees > appliedCoupon.discount) {
       amountRupees -= appliedCoupon.discount;
     }
-    const isSpecialCase = 
-      formData.name.trim().toLowerCase() === 'ayush mawandia' &&
-      formData.dob === '1990-03-04' &&
-      formData.birthPlace.toLowerCase().includes('dumka');
-
-    if (isSpecialCase) {
-      amountRupees = 2; // 2 INR
-    }
     return amountRupees;
   };
 

@@ -22,7 +22,7 @@ import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstruct
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
-import { calculateAstrologyFactSheet, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
+import { calculateAstrologyFactSheet, calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
 import { validateAndSanitizeReportText } from "./src/reportFramework/engine/outputValidator";
 
 // Initialize Firebase (using Lite SDK for server-side one-off writes to avoid idle stream errors)
@@ -304,18 +304,29 @@ export async function createExpressApp() {
 
   const key_id = process.env.RAZORPAY_KEY_ID;
   const key_secret = process.env.RAZORPAY_KEY_SECRET;
+  const runtimeTaskSecret = process.env.TASK_SECRET || crypto.randomBytes(32).toString('hex');
   
   const allowedOrigins = [
     'https://astrokundliai.com',
-    'https://www.astrokundliai.com'
+    'https://www.astrokundliai.com',
+    'https://astrokundli.ai',
+    'https://www.astrokundli.ai'
   ];
 
   app.use(cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.run.app') || origin.endsWith('.netlify.app') || origin.includes('localhost')) {
+      if (
+        !origin ||
+        process.env.NODE_ENV !== 'production' ||
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.run.app') ||
+        origin.endsWith('.netlify.app') ||
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1')
+      ) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(null, false);
       }
     },
     credentials: true
@@ -442,7 +453,7 @@ export async function createExpressApp() {
     const location = process.env.CLOUD_TASKS_LOCATION || 'asia-east1';
     const queue = process.env.CLOUD_TASKS_QUEUE || 'report-queue';
     const workerUrl = process.env.WORKER_URL; // e.g. https://your-service.a.run.app/api/worker/process-report
-    const secret = process.env.TASK_SECRET || 'dev-secret';
+    const secret = runtimeTaskSecret;
 
     if (!project || !workerUrl) {
       console.warn("[TASKS] Missing GCP project or worker URL. Skipping task creation.");
@@ -568,7 +579,7 @@ export async function createExpressApp() {
 
   // Mount API routes on the router
   apiRouter.get("/razorpay-key", (req, res) => {
-    res.json({ keyId: key_id || 'rzp_test_mockKey123', isTestMode: !key_id || !key_secret || process.env.TEST_MODE === 'true' });
+    res.json({ keyId: key_id || '', isTestMode: !key_id || !key_secret || process.env.TEST_MODE === 'true' });
   });
 
   apiRouter.post("/create-order", async (req, res) => {
@@ -597,20 +608,13 @@ export async function createExpressApp() {
       } = req.body;
 
       const orderId = "AK-" + crypto.randomBytes(4).toString("hex").toUpperCase();
-      const useTestMode = Boolean(isTestMode) || process.env.TEST_MODE === 'true' || !key_id || !key_secret;
+      const useTestMode =
+        (process.env.NODE_ENV !== 'production' && Boolean(isTestMode)) ||
+        process.env.TEST_MODE === 'true' ||
+        !key_id ||
+        !key_secret;
 
-      // Server-side price calculation & Special Case verification
-      let finalAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
-
-      const isSpecialCase = 
-        (name || "").trim().toLowerCase() === 'ayush mawandia' &&
-        (dob || "") === '1990-03-04' &&
-        (birthPlace || "").toLowerCase().includes('dumka');
-
-      if (isSpecialCase) {
-        finalAmount = 2; // Server-enforced ₹2
-        console.log(`[CREATE-ORDER] Special case enforced for Ayush Mawandia: ₹2`);
-      }
+      const finalAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
 
       let orderDataResult: any;
 
@@ -636,7 +640,11 @@ export async function createExpressApp() {
           });
           orderDataResult = { ...razorpayOrder, isTestMode: false };
         } catch (rzpErr: any) {
-          console.warn(`[CREATE-ORDER-WARN] Razorpay order creation failed, falling back to Test Mode: ${rzpErr.message}`);
+          if (process.env.NODE_ENV === 'production' && process.env.TEST_MODE !== 'true') {
+            console.error(`[CREATE-ORDER-ERR] Razorpay order creation failed:`, rzpErr.message);
+            return res.status(502).json({ error: "Payment gateway is temporarily unavailable. Please try again." });
+          }
+          console.warn(`[CREATE-ORDER-WARN] Razorpay order creation failed in non-production, falling back to Test Mode: ${rzpErr.message}`);
           orderDataResult = {
             id: "order_test_" + crypto.randomBytes(6).toString("hex"),
             entity: "order",
@@ -877,8 +885,13 @@ Keep the tone warm, positive, respectful, and helpful.`
 
   apiRouter.post("/admin/login", rateLimiter(5, 60 * 1000), (req, res) => {
     const { password } = req.body;
-    const adminPass = process.env.ADMIN_PASSWORD || "admin123";
-    if (password === adminPass) {
+    const adminPass = process.env.ADMIN_PASSWORD;
+    if (!adminPass) {
+      return res.status(503).json({ error: "Admin authentication is not configured on the server." });
+    }
+    const pwdBuf = Buffer.from(typeof password === 'string' ? password : '', 'utf8');
+    const adminBuf = Buffer.from(adminPass, 'utf8');
+    if (pwdBuf.length === adminBuf.length && crypto.timingSafeEqual(pwdBuf, adminBuf)) {
       const token = "admin_session_" + crypto.randomBytes(16).toString("hex") + "_" + Date.now();
       activeAdminTokens.add(token);
       res.json({ success: true, token });
@@ -1411,133 +1424,193 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
     ? formatAstrologyFactSheetForPrompt(astroData.factSheet)
     : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
 
+  // Calculate annual transits for currentYear
+  const transitCalc = calculateAstrologyFactSheetSafe({
+    name: 'Annual Transit',
+    dob: `${currentYear}-06-15`,
+    tob: '12:00 PM',
+    pob: 'New Delhi, India'
+  });
+  const tp = transitCalc.success ? transitCalc.factSheet.planets : null;
+  const natalAscSignIdx = astroData?.factSheet?.ascendant?.signIndex ?? astroData?.ascendantSignIdx ?? 0;
+  const natalMoonSignIdx = astroData?.factSheet?.moonProfile?.signIndex ?? astroData?.moonSignIdx ?? 0;
+
+  let transitBlock = '';
+  if (tp) {
+    const jupH_Lagna = ((tp.Jupiter.signIndex - natalAscSignIdx + 12) % 12) + 1;
+    const satH_Lagna = ((tp.Saturn.signIndex - natalAscSignIdx + 12) % 12) + 1;
+    const rahuH_Lagna = ((tp.Rahu.signIndex - natalAscSignIdx + 12) % 12) + 1;
+    const ketuH_Lagna = ((tp.Ketu.signIndex - natalAscSignIdx + 12) % 12) + 1;
+
+    const jupH_Moon = ((tp.Jupiter.signIndex - natalMoonSignIdx + 12) % 12) + 1;
+    const satH_Moon = ((tp.Saturn.signIndex - natalMoonSignIdx + 12) % 12) + 1;
+
+    const dashaSummary = astroData?.factSheet?.currentDasha 
+      ? `${astroData.factSheet.currentDasha.activeMahadasha} Mahadasha, ${astroData.factSheet.currentDasha.activeAntardasha} Antardasha`
+      : 'Active Dasha cycle';
+
+    transitBlock = `
+    EXACT ANNUAL TRANSIT ACTIVATIONS FOR ${currentYear} (CALCULATED DETERMINISTICALLY):
+    - Jupiter (Guru) transit: In ${tp.Jupiter.sign} (${tp.Jupiter.degreeInSign.toFixed(1)}°) -> Placed in House ${jupH_Lagna} from Ascendant, and House ${jupH_Moon} from Moon.
+    - Saturn (Shani) transit: In ${tp.Saturn.sign} (${tp.Saturn.degreeInSign.toFixed(1)}°) -> Placed in House ${satH_Lagna} from Ascendant, and House ${satH_Moon} from Moon.
+    - Rahu transit: In ${tp.Rahu.sign} (${tp.Rahu.degreeInSign.toFixed(1)}°) -> Placed in House ${rahuH_Lagna} from Ascendant.
+    - Ketu transit: In ${tp.Ketu.sign} (${tp.Ketu.degreeInSign.toFixed(1)}°) -> Placed in House ${ketuH_Lagna} from Ascendant.
+    - Active Vimshottari Period: ${dashaSummary}.
+
+    ANNUAL SYNTHESIS INSTRUCTION:
+    - Base the 5 Life Area Deep Dives (Career, Wealth, Relationships, Health, Personal Growth) and the Executive Dashboard directly on these verified transit houses and the active Dasha.
+`;
+  }
+
   return `
-    ACT AS ASTROKUNDLI AI SPECIALIZING IN ANNUAL LIFE FORECASTS AND STRATEGIC LIFE PLANNING.
+    ACT AS ASTROKUNDLI AI. You are a knowledgeable, warm, and trusted life advisor explaining the user's annual birth chart forecast in simple, natural, everyday language — like an experienced family mentor or trusted advisor speaking directly with them.
     CURRENT DATE: ${currentDateStr} (Yearly Life Forecast for ${currentYear})
     CLIENT NAME: ${seekerName}
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
-    REPORT TYPE: ${currentYear} Life Forecast Strategy Report
+    REPORT TYPE: ${currentYear} Life Forecast Report
     TARGET LANGUAGE: ${lang}
 
     ${factSheetPrompt}
 
-    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
-    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART: Use the authoritative AstrologyFactSheet above as the sole source of astrological facts. All timing windows, dasha shifts, opportunities, and challenges must trace back to verified placements in the AstrologyFactSheet.
-    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
-       - Present interpretations in clear, practical, real-world language.
-       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "10th lord aspecting 6th house", "Rahu Mahadasha", "Budhaditya yoga", "Manglik", or "combust planet").
-       - INSTEAD TRANSLATE INTO PRACTICAL LIFE THEMES: Describe actual workplace dynamics, financial flow, communication habits, relationship harmony, health stamina, and decision-making clarity.
-    3. NO FEAR OR FATALISTIC CLAIMS:
+    ${transitBlock}
+
+    CRITICAL LANGUAGE & EDITORIAL GUIDELINES (STRICT COMPLIANCE):
+    1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
+       - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
+       - All timing windows, life chapters, opportunities, and challenges must trace back to verified placements in the AstrologyFactSheet.
+    2. USE SIMPLE, WARM, EVERYDAY LANGUAGE (NO ASTROLOGY JARGON & NO CORPORATE BUZZWORDS):
+       - Speak as a knowledgeable person explaining the user's life in simple, natural language — NOT like an astrology textbook and NOT like a corporate business report.
+       - AVOID heavy Sanskrit or astrology terminology in interpretation sections (do NOT write "10th lord aspecting 6th house", "Rahu Mahadasha", "Budhaditya yoga", "Manglik", or "combust planet").
+       - AVOID corporate and management-consulting buzzwords. Strictly avoid phrases like:
+         * "Strategic Expansion Phase" (prefer: "a good time to grow and explore new opportunities")
+         * "Capital Preservation" (prefer: "be careful with your money and avoid unnecessary spending")
+         * "Emotional Rhythms" (prefer: "changes in how you may feel")
+         * "Nervous System Regulation" (prefer: "managing stress and getting enough rest")
+         * "Institutional Patience" (prefer: "be patient with workplace rules and processes")
+         * "High-leverage initiatives" (prefer: "work that can bring meaningful results")
+         * "Professional trajectory" (prefer: "career path")
+         * "Financial accumulation" (prefer: "building savings and wealth")
+         * "Relationship dynamics" (prefer: "how you and your partner interact")
+         * "Period of transformation" (prefer: "a time of important changes")
+    3. THE 3-STEP PRACTICAL EXPLANATION PATTERN:
+       - Whenever an astrological factor or timing window is explained, follow this 3-step sequence:
+         1. What the chart suggests (state the observation simply).
+         2. What it means in daily life (concrete impact on career, money, relationships, feelings, or choices).
+         3. What practical steps they can consider (a realistic, actionable suggestion).
+    4. NO FEAR OR FATALISTIC CLAIMS:
        - Never use alarmist or fatalistic language (e.g., "disaster", "ruin", "definitely fail", "inevitable catastrophe").
-       - Frame sensitive phases as constructive growth windows: focus on patience, thorough preparation, risk management, and smart pacing.
-    4. NUANCED, REALISTIC TONE (NO FALSE CERTAINTY):
+       - Frame sensitive phases as constructive growth windows: focus on patience, thorough preparation, and smart pacing.
+    5. NUANCED, REALISTIC TONE (NO FALSE CERTAINTY):
        - Avoid deterministic claims like "You will definitely become CEO" or "You will 100% face a breakup".
-       - Use measured, empowering advisory phrasing: "favorable timing for", "indicates strong support for", "highlights an opportunity to", "advises proactive attention to".
-    5. TECHNICAL REQUIREMENT: OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON). Do not alter or rename the required JSON keys.
-    6. LANGUAGE: If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+       - Use measured, encouraging phrasing: "favorable timing for", "indicates strong support for", "highlights a good opportunity to", "advises proactive attention to".
+    6. NATURAL CONVERSATIONAL HINDI (सहज बोलचाल की हिंदी):
+       - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
+       - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
+       - Freely use commonly understood everyday words in Devanagari: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल, स्ट्रेस, फोकस.
+    7. TECHNICAL REQUIREMENT: OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON). Do not alter or rename the required JSON keys.
 
     REQUIRED JSON SCHEMA:
     {
       "signName": "Sun/Ascendant Sign Name (e.g. Aries / मेष)",
       "momentum": {
         "type": "Rising",
-        "titleEn": "Rising Execution Momentum",
-        "titleHi": "उभरती हुई निष्पादन ऊर्जा",
-        "descEn": "2-sentence tailored description of life momentum based on planetary placements for ${seekerName}.",
-        "descHi": "2-sentence tailored Hindi description of life momentum."
+        "titleEn": "Growing Confidence & Energy",
+        "titleHi": "उभरता हुआ आत्मविश्वास और सकारात्मक ऊर्जा",
+        "descEn": "2-sentence warm description of life momentum based on planetary placements for ${seekerName}.",
+        "descHi": "2-sentence warm Hindi description of life momentum."
       },
-      "biggestOpportunity": "1-2 sentence specific annual opportunity calculated from ${seekerName}'s chart placements.",
-      "biggestChallenge": "1-2 sentence specific key challenge and how to prepare.",
+      "biggestOpportunity": "1-2 sentence specific annual opportunity calculated from ${seekerName}'s chart placements explained in plain everyday words.",
+      "biggestChallenge": "1-2 sentence specific key challenge and practical steps to prepare.",
       "biggestLesson": "1-2 sentence core life lesson for ${currentYear}.",
       "selectedDimensions": [
         {
           "key": "Career",
-          "label": "Career & Executive Elevation",
-          "status": "Primary Strategic Focus",
-          "interpretation": "1-2 sentence personalized interpretation based on 10th house and Saturn/Jupiter dynamics."
+          "label": "Career & Work Life",
+          "status": "Important Focus Area",
+          "interpretation": "1-2 sentence plain-language interpretation explaining everyday impact on daily work and practical steps."
         },
         {
           "key": "Wealth",
-          "label": "Financial Inflow & Liquidity",
-          "status": "Disciplined Growth",
-          "interpretation": "1-2 sentence interpretation based on 2nd and 11th house dynamics."
+          "label": "Money, Savings & Financial Flow",
+          "status": "Steady Budgeting",
+          "interpretation": "1-2 sentence plain-language interpretation on earnings, savings, and spending habits."
         },
         {
           "key": "Relationships",
-          "label": "Relationships & Partnership Trust",
-          "status": "Active Harmony",
-          "interpretation": "1-2 sentence interpretation based on 7th house and Venus dynamics."
+          "label": "Relationships & Family",
+          "status": "Open Communication",
+          "interpretation": "1-2 sentence plain-language interpretation on emotional bonding and harmony with loved ones."
         },
         {
           "key": "Health",
-          "label": "Sustainable Daily Wellbeing",
-          "status": "Rest & Pacing Focus",
-          "interpretation": "1-2 sentence interpretation based on 6th and 1st house dynamics."
+          "label": "Health, Energy & Daily Wellbeing",
+          "status": "Good Rest & Pacing",
+          "interpretation": "1-2 sentence plain-language interpretation on daily energy, managing stress, and good sleep."
         },
         {
           "key": "PersonalGrowth",
-          "label": "Personal Growth & Skill Mastery",
-          "status": "High Readiness",
-          "interpretation": "1-2 sentence interpretation based on 1st and 9th house dynamics."
+          "label": "Learning, Skills & Personal Growth",
+          "status": "Learning New Things",
+          "interpretation": "1-2 sentence plain-language interpretation on personal confidence and learning new skills."
         },
         {
           "key": "PublicReputation",
-          "label": "Institutional Visibility & Honor",
-          "status": "Elevated Visibility",
-          "interpretation": "1-2 sentence interpretation based on Sun placement and 10th house."
+          "label": "Respect & Public Standing",
+          "status": "Earning Appreciation",
+          "interpretation": "1-2 sentence plain-language interpretation on earning respect through dependable work."
         }
       ],
       "deepDiveAreas": [
         {
           "areaKey": "Career",
-          "title": "1. Career & Executive Elevation",
-          "status": "Core Strategic Sector",
+          "title": "1. Career & Work Life",
+          "status": "Key Focus Area",
           "fields": [
-            { "label": "Current Situation:", "value": "Detailed 1-2 sentence chart-specific analysis of current professional trajectory." },
-            { "label": "Hidden Opportunity:", "value": "1-2 sentence specific opportunity window." },
-            { "label": "Promotion Strategy:", "value": "1-2 sentence promotion/growth strategy." },
-            { "label": "Leadership Advice:", "value": "1-2 sentence tailored leadership practice." }
+            { "label": "Current Situation:", "value": "1-2 sentence clear description of where your work stands right now." },
+            { "label": "Hidden Opportunity:", "value": "1-2 sentence practical opportunity you can explore." },
+            { "label": "Promotion Strategy:", "value": "1-2 sentence practical advice on growing in your career." },
+            { "label": "Leadership Advice:", "value": "1-2 sentence practical advice on working well with your team." }
           ]
         },
         {
           "areaKey": "Wealth",
-          "title": "2. Financial Inflow & Capital Strategy",
-          "status": "Capital Discipline",
+          "title": "2. Money, Savings & Financial Flow",
+          "status": "Smart Budgeting",
           "fields": [
-            { "label": "Inflow Trajectory:", "value": "Specific income and revenue forecast." },
-            { "label": "Liquidity Risk:", "value": "Specific financial risk window and caution." },
-            { "label": "Capital Allocation:", "value": "Asset and investment strategy." },
-            { "label": "Financial Discipline:", "value": "Reserve and liquidity buffer guidance." }
+            { "label": "Inflow Trajectory:", "value": "1-2 sentence clear outlook on income and earnings." },
+            { "label": "Liquidity Risk:", "value": "1-2 sentence practical caution on avoiding impulsive spending." },
+            { "label": "Capital Allocation:", "value": "1-2 sentence practical advice on saving and building security." },
+            { "label": "Financial Discipline:", "value": "1-2 sentence advice on keeping an emergency buffer fund." }
           ]
         },
         {
           "areaKey": "Relationships",
-          "title": "3. Relationships & Spousal Harmony",
-          "status": "Relational Trust",
+          "title": "3. Relationships & Family Life",
+          "status": "Mutual Trust",
           "fields": [
-            { "label": "Emotional Pattern:", "value": "Chart-derived emotional bonding pattern." },
-            { "label": "Trust Building:", "value": "Key practice to deepen trust." },
-            { "label": "Conflict Mitigation:", "value": "Tailored conflict resolution technique." },
-            { "label": "Growth Practice:", "value": "Shared long-term practice." }
+            { "label": "Emotional Pattern:", "value": "1-2 sentence description of how you connect with those close to you." },
+            { "label": "Trust Building:", "value": "1-2 sentence simple habit to deepen trust with your partner." },
+            { "label": "Conflict Mitigation:", "value": "1-2 sentence practical way to handle disagreements peacefully." },
+            { "label": "Growth Practice:", "value": "1-2 sentence meaningful activity to share together." }
           ]
         },
         {
           "areaKey": "Health",
-          "title": "4. Sustainable Wellbeing & Rest Discipline",
-          "status": "Sustainable Lifestyle",
+          "title": "4. Health, Energy & Daily Wellbeing",
+          "status": "Balanced Lifestyle",
           "fields": [
-            { "label": "Pacing Pattern:", "value": "Structured work-rest balance to prevent fatigue." },
-            { "label": "Recovery Focus:", "value": "Rest and recuperation guidance." },
-            { "label": "Daily Routine Habits:", "value": "Hydration and walking routine." },
-            { "label": "Sleep Rhythm:", "value": "Sleep hygiene and digital wind-down." }
+            { "label": "Pacing Pattern:", "value": "1-2 sentence advice on balancing work and rest during the day." },
+            { "label": "Recovery Focus:", "value": "1-2 sentence simple advice on recharging your energy." },
+            { "label": "Daily Routine Habits:", "value": "1-2 sentence daily habit for physical freshness (walking, water)." },
+            { "label": "Sleep Rhythm:", "value": "1-2 sentence advice on relaxing before bedtime for sound sleep." }
           ]
         },
         {
           "areaKey": "PersonalGrowth",
-          "title": "5. Personal Growth & Skill Mastery",
-          "status": "Mastery Focus",
+          "title": "5. Learning, Skills & Personal Growth",
+          "status": "Expanding Knowledge",
           "fields": [
-            { "label": "Intellectual Edge:", "value": "Cognitive strengths and mental focus." },
+            { "label": "Intellectual Edge:", "value": "1-2 sentence note on your natural mental focus and curiosity." },
             { "label": "Skill Acquisition:", "value": "Key domain skills to master this year." },
             { "label": "Mindset Shift:", "value": "Core psychological habit to evolve." },
             { "label": "Mastery Benchmark:", "value": "Clear milestone for Q4." }
@@ -1810,64 +1883,64 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
       "turningPoints": [
         {
           "timeWindow": "Primary Active Period (e.g. January 1 – November 27, 2026)",
-          "title": "1. Primary Strategic Growth & Execution Phase",
-          "opportunity": "Strategic turning point opportunity",
-          "reason": "Astrological reason for turning point",
-          "action": "Concrete action step"
+          "title": "1. A Good Time to Grow and Explore New Opportunities",
+          "opportunity": "Plain language opportunity for career, money, or personal growth",
+          "reason": "Simple astrological explanation of what the chart indicates",
+          "action": "Practical step the user can take"
         },
         {
           "timeWindow": "Phase Transition Point (e.g. November 27, 2026)",
-          "title": "2. Strategic Cycle Transition & Focus Recalibration",
-          "opportunity": "Financial or career transition point",
-          "reason": "Astrological reason",
-          "action": "Action step"
+          "title": "2. Time for Review and New Priorities",
+          "opportunity": "Helpful turning point in daily life",
+          "reason": "Simple astrological explanation",
+          "action": "Practical, realistic step"
         },
         {
           "timeWindow": "Subsequent Sub-Period (e.g. November 27 – December 31, 2026)",
-          "title": "3. Deep Focus & Operational Mastery Phase",
-          "opportunity": "Consolidation or visibility turning point",
-          "reason": "Astrological reason",
-          "action": "Action step"
+          "title": "3. Focused Work and Skill Building",
+          "opportunity": "Opportunity to learn and refine skills",
+          "reason": "Simple astrological explanation",
+          "action": "Practical, realistic step"
         },
         {
           "timeWindow": "First Half (January – June)",
-          "title": "4. Foundation Setup & Operational Acceleration",
-          "opportunity": "Domestic/asset turning point",
-          "reason": "Astrological reason",
-          "action": "Action step"
+          "title": "4. Building Strong Foundations & Early Planning",
+          "opportunity": "Opportunity to organize finances and home",
+          "reason": "Simple astrological explanation",
+          "action": "Practical, realistic step"
         },
         {
           "timeWindow": "Second Half (July – December)",
-          "title": "5. Annual Audit, Asset Alignment & Milestone Harvest",
-          "opportunity": "Harvest/reset turning point",
-          "reason": "Astrological reason",
-          "action": "Action step"
+          "title": "5. Seeing Results and Planning Ahead",
+          "opportunity": "Harvesting rewards and enjoying stability",
+          "reason": "Simple astrological explanation",
+          "action": "Practical, realistic step"
         }
       ],
       "blueprint": [
         {
-          "period": "Next 30 Days (Immediate Priority)",
-          "title": "1. Structural Setup & Operational Clarity",
-          "action": "Concrete 30-day priorities",
-          "why": "Astrological and score-based reasoning"
+          "period": "Next 30 Days (Starting Steps)",
+          "title": "1. Building Good Habits & Clearing Workload",
+          "action": "Concrete 30-day priorities in simple language",
+          "why": "Clear, friendly reason why this helps right now"
         },
         {
-          "period": "Next 90 Days (Execution Phase)",
-          "title": "2. High-Impact Launch & Visibility Peak",
-          "action": "Concrete 90-day priorities",
-          "why": "Astrological reasoning"
+          "period": "Next 90 Days (Taking Action)",
+          "title": "2. Making Steady Progress & Reaching Out",
+          "action": "Concrete 90-day priorities in simple language",
+          "why": "Clear, friendly reason"
         },
         {
-          "period": "Next 6 Months (Optimization)",
-          "title": "3. Mid-Year Audit & Financial Consolidation",
-          "action": "Concrete 6-month priorities",
-          "why": "Astrological reasoning"
+          "period": "Next 6 Months (Mid-Year Review)",
+          "title": "3. Reviewing Progress & Managing Money Carefully",
+          "action": "Concrete 6-month priorities in simple language",
+          "why": "Clear, friendly reason"
         },
         {
-          "period": "Next 12 Months (Harvest)",
-          "title": "4. Annual Milestone Harvest & Future Blueprint",
-          "action": "Concrete 12-month priorities",
-          "why": "Astrological reasoning"
+          "period": "Next 12 Months (Looking Ahead)",
+          "title": "4. Celebrating Results & Setting Future Goals",
+          "action": "Concrete 12-month priorities in simple language",
+          "why": "Clear, friendly reason"
         }
       ]
     }
@@ -1886,38 +1959,54 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
     : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
 
   return `
-    ACT AS ASTROKUNDLI AI SPECIALIZING IN STRATEGIC CAREER ADVISORY AND EXECUTIVE DEVELOPMENT.
-    CURRENT DATE: ${currentDateStr} (Career Strategy & Trajectory Analysis for ${currentYear} and beyond)
+    ACT AS ASTROKUNDLI AI. You are a knowledgeable, warm, and trusted life advisor explaining the user's career path and financial growth in simple, natural, everyday language — like an experienced mentor or knowledgeable family advisor speaking directly with them.
+    CURRENT DATE: ${currentDateStr} (Career & Wealth Blueprint for ${currentYear} and beyond)
     CLIENT NAME: ${seekerName}
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
-    REPORT TYPE: Career Success & Leadership Blueprint
+    REPORT TYPE: Career & Wealth Blueprint
     TARGET LANGUAGE: ${lang}
 
     ${factSheetPrompt}
 
-    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    CRITICAL LANGUAGE & EDITORIAL GUIDELINES (STRICT COMPLIANCE):
     1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
        - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
-       - Base all career tendencies, optimal work environments, strength profiles, timing windows, and strategic advice directly on ${seekerName}'s verified planetary positions and life cycles.
-    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
-       - Present interpretations in clear, professional, real-world business and career language.
-       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "10th lord in 1st house", "Rahu Mahadasha", "Budhaditya yoga", "Shadbala", or "combust planet").
-       - INSTEAD TRANSLATE INTO PRACTICAL WORKPLACE THEMES: Describe decision-making style, operational strengths, leadership presence, communication cadence, problem-solving agility, commercial acumen, team collaboration, and financial discipline.
-    3. ADDRESS THE 6 CORE CAREER QUESTIONS THOROUGHLY:
-       - 1. Strongest Career Tendencies: What domains and functional roles naturally align with ${seekerName}'s abilities?
-       - 2. Optimal Work Environment: Does ${seekerName} thrive in structured enterprise corporate systems, fast-paced entrepreneurial ventures, technical/analytical specializations, or independent strategic advisory roles?
-       - 3. Natural Career & Leadership Strengths: What core talents set ${seekerName} apart in execution, team leadership, and strategic problem-solving?
-       - 4. Growth Areas & Operational Blind Spots: What operational pitfalls, stress reactions, or communication habits require proactive awareness?
-       - 5. Supportive Timing Windows: What upcoming timing windows are most favorable for promotions, contract negotiations, role pivots, or business expansion?
-       - 6. Actionable Career Roadmap: What concrete priorities should ${seekerName} focus on over the next 30 days, 90 days, and 12 months?
-    4. BALANCED, EMPOWERING TONE (NO FEAR OR FALSE CERTAINTY):
+       - Base all career tendencies, work styles, natural talents, timing windows, and practical advice directly on ${seekerName}'s verified planetary positions and life cycles.
+    2. USE SIMPLE, WARM, EVERYDAY LANGUAGE (NO ASTROLOGY JARGON & NO CORPORATE BUZZWORDS):
+       - Speak as a knowledgeable person explaining the user's career and wealth in simple, natural language — NOT like an astrology textbook and NOT like a corporate management consultant.
+       - AVOID heavy Sanskrit or astrology terminology in interpretation sections (do NOT write "10th lord in 1st house", "Rahu Mahadasha", "Budhaditya yoga", "Shadbala", or "combust planet").
+       - AVOID corporate and management-consulting buzzwords. Strictly avoid phrases like:
+         * "Strategic Expansion Phase" (prefer: "a good time to grow and explore new opportunities")
+         * "Capital Preservation" (prefer: "be careful with your money and avoid unnecessary spending")
+         * "Emotional Rhythms" (prefer: "changes in how you may feel")
+         * "Nervous System Regulation" (prefer: "managing stress and getting enough rest")
+         * "Institutional Patience" (prefer: "be patient with workplace rules and processes")
+         * "High-leverage initiatives" (prefer: "work that can bring meaningful results")
+         * "Professional trajectory" (prefer: "career path")
+         * "Financial accumulation" (prefer: "building savings and wealth")
+         * "Relationship dynamics" (prefer: "how you and your colleagues or partner interact")
+         * "Period of transformation" (prefer: "a time of important changes")
+    3. THE 3-STEP PRACTICAL EXPLANATION PATTERN:
+       - Whenever an astrological factor or timing window is explained, follow this 3-step sequence:
+         1. What the chart suggests (state the observation simply).
+         2. What it means in daily life (concrete impact on daily work, teamwork, money, or decisions).
+         3. What practical steps they can consider (a realistic, actionable suggestion).
+    4. ADDRESS THE 6 CORE CAREER QUESTIONS CLEARLY IN EVERYDAY WORDS:
+       - 1. Strongest Career Tendencies: What kind of work naturally suits ${seekerName}'s abilities?
+       - 2. Work Environment: Does ${seekerName} do better working in an established company, running an independent business, doing technical/creative work, or consulting?
+       - 3. Natural Talents: What natural strengths help ${seekerName} do good work and solve problems?
+       - 4. Growth Areas & Pitfalls: What work habits, stress reactions, or communication habits should they be mindful of?
+       - 5. Supportive Timing: What upcoming periods are favorable for job changes, promotions, new projects, or business growth?
+       - 6. Practical Action Steps: What clear priorities should ${seekerName} focus on over the next 30 days, 90 days, and 12 months?
+    5. BALANCED, ENCOURAGING TONE (NO FEAR OR FALSE CERTAINTY):
        - Never use alarmist language (e.g., "financial disaster", "career destruction").
-       - Avoid deterministic claims like "You will definitely become CEO next year". Use measured, empowering advisory phrasing: "indicates high natural aptitude for", "highlights an optimal window for", "suggests prioritizing".
-    5. STRUCTURE & DEPTH:
-       - Output in-depth, rich, highly articulate prose organized by section headers.
-       - Provide comprehensive analytical paragraphs for every topic without truncation.
-    6. TECHNICAL REQUIREMENT:
-       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+       - Avoid deterministic claims like "You will definitely become CEO next year". Use measured, encouraging phrasing: "shows a natural talent for", "highlights a good time for", "suggests focusing on".
+    6. NATURAL CONVERSATIONAL HINDI (सहज बोलचाल की हिंदी):
+       - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
+       - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
+       - Freely use commonly understood everyday words in Devanagari: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल, स्ट्रेस, फोकस.
+    7. STRUCTURE & DEPTH:
+       - Output clear, well-structured paragraphs with clear headings.
   `;
 }
 
@@ -1937,8 +2026,8 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
   const statusInstructions = buildRelationshipPromptInstructions(relStatus, isHindi);
 
   return `
-    ACT AS ASTROKUNDLI AI SPECIALIZING IN RELATIONSHIP DYNAMICS AND EMOTIONAL HARMONY.
-    CURRENT DATE: ${currentDateStr} (Relationship & Life Dynamics Analysis for ${currentYear})
+    ACT AS ASTROKUNDLI AI. You are a knowledgeable, warm, and trusted life advisor explaining the user's relationships and personal life in simple, natural, everyday language — like an empathetic family mentor or trusted advisor speaking directly with them.
+    CURRENT DATE: ${currentDateStr} (Relationship & Marriage Blueprint for ${currentYear})
     CLIENT NAME: ${seekerName}
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     RELATIONSHIP STATUS: ${relStatus}
@@ -1949,30 +2038,47 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
 
     ${statusInstructions}
 
-    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    CRITICAL LANGUAGE & EDITORIAL GUIDELINES (STRICT COMPLIANCE):
     1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
        - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
-       - Base all emotional patterns, bonding rhythms, communication tendencies, and timing windows on verified planetary placements.
-    2. PLAIN EVERYDAY LANGUAGE (NO ASTROLOGY JARGON):
-       - Present interpretations in clear, compassionate, real-world relationship language.
-       - STRICTLY AVOID technical jargon in client-facing guidance: do NOT mention Sanskrit terms, house numbers, planet lordships, yogas, dasha sub-periods, degrees, or transit mechanics (e.g. do NOT write "7th lord in 8th house", "Manglik dosha", "Kuja dosha", "Venus in 12th", or "Rahu-Ketu axis").
-       - INSTEAD TRANSLATE INTO PRACTICAL RELATIONAL THEMES: Describe emotional safety, active listening, vulnerability, conflict de-escalation, mutual respect, shared expectations, and healthy boundaries.
-    3. ZERO CAREER / BUSINESS LEAKAGE:
+       - Base all emotional patterns, communication habits, relationship tendencies, and timing windows on verified planetary placements.
+    2. USE SIMPLE, WARM, EVERYDAY LANGUAGE (NO ASTROLOGY JARGON & NO CORPORATE BUZZWORDS):
+       - Speak as a knowledgeable person explaining the user's relationship life in simple, natural language — NOT like an astrology textbook and NOT like a corporate business report.
+       - AVOID heavy Sanskrit or astrology terminology in interpretation sections (do NOT write "7th lord in 8th house", "Manglik dosha", "Kuja dosha", "Venus in 12th", or "Rahu-Ketu axis").
+       - AVOID corporate and management-consulting buzzwords. Strictly avoid phrases like:
+         * "Strategic Expansion Phase" (prefer: "a good time to grow and explore new opportunities")
+         * "Capital Preservation" (prefer: "be careful with your money and avoid unnecessary spending")
+         * "Emotional Rhythms" (prefer: "changes in how you may feel")
+         * "Nervous System Regulation" (prefer: "managing stress and getting enough rest")
+         * "Institutional Patience" (prefer: "be patient with workplace rules and processes")
+         * "High-leverage initiatives" (prefer: "work that can bring meaningful results")
+         * "Professional trajectory" (prefer: "career path")
+         * "Financial accumulation" (prefer: "building savings and wealth")
+         * "Relationship dynamics" (prefer: "how you and your partner interact")
+         * "Period of transformation" (prefer: "a time of important changes")
+    3. THE 3-STEP PRACTICAL EXPLANATION PATTERN:
+       - Whenever an astrological factor or timing window is explained, follow this 3-step sequence:
+         1. What the chart suggests (state the observation simply).
+         2. What it means in daily life (concrete impact on feelings, conversations, trust, or daily habits).
+         3. What practical steps they can consider (a realistic, actionable suggestion).
+    4. ZERO CAREER / BUSINESS LEAKAGE:
        - This is strictly a personal relationship report.
        - NEVER mention workplace promotions, salary, clients, business deals, office politics, or corporate strategy.
-    4. SENSITIVE, BALANCED & NON-FATALISTIC:
+    5. SENSITIVE, BALANCED & NON-FATALISTIC:
        - Never make absolute or fear-inducing claims about marriage timing, divorce, infidelity, infertility, or death.
        - Frame sensitive periods as constructive growth opportunities requiring patience, conscious dialogue, and mutual understanding.
-    5. STRUCTURED CONTENT:
-       - Provide in-depth, nuanced paragraphs covering:
+    6. NATURAL CONVERSATIONAL HINDI (सहज बोलचाल की हिंदी):
+       - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
+       - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
+       - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
+    7. STRUCTURED CONTENT:
+       - Provide warm, clear paragraphs covering:
          * Natural relationship & communication style
          * Deep dynamic analysis suited to their relationship status (${relStatus})
          * Core strengths & practical growth areas
-         * Blind spots and how to navigate them gracefully
+         * Sensitive moments and how to handle them gracefully
          * Upcoming supportive connection windows
-         * Clear, actionable guidance for immediate and long-term relationship health
-    6. TECHNICAL REQUIREMENT:
-       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+         * Clear, actionable guidance for immediate and long-term relationship happiness
   `;
 }
 
@@ -1993,7 +2099,7 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
     : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
 
   return `
-    ACT AS ASTROKUNDLI AI SPECIALIZING IN RELATIONSHIP COMPATIBILITY AND COUPLES DYNAMICS.
+    ACT AS ASTROKUNDLI AI. You are a knowledgeable, warm, and trusted relationship advisor explaining the couple's compatibility in simple, natural, everyday language — like an experienced, caring family mentor counseling two people on building a happy life together.
     CURRENT DATE: ${currentDateStr} (Compatibility Analysis for ${currentYear})
     PARTNER 1 (Partner A): ${partnerA} (Birth details: ${dobA} ${tobA} at ${pobA})
     PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
@@ -2002,31 +2108,42 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
 
     ${factSheetPrompt}
 
-    CONSULTANT VOICE & TONE GUIDELINES:
-    1. TONE & PERSONA: Speak in the calm, measured, objective, and deeply empathetic voice of a master relationship consultant counseling couples. Your goal is to guide, empower, and provide clarity — not to exaggerate or generate hype. Avoid fear-mongering, alarmist language, or superficial cheerleading.
-    2. NUANCED & MEASURED PREDICTIONS (NO FALSE CERTAINTY):
-       - Never present astrology as absolute, unalterable destiny or deterministic certainty.
-       - ABSOLUTELY AVOID PHRASES LIKE: "You will...", "This guarantees...", "Perfect match", "Flawless alignment", "Always", "Never".
-       - INSTEAD PREFER MEASURED CONSULTANT PHRASING: "indicates", "suggests", "often creates", "has the potential to", "may experience friction when", "tends to foster", "is likely to", "shows a natural inclination toward".
-    3. BALANCED & HONEST ANALYSIS:
-       - Every genuine relationship contains both supportive dynamics AND practical growth opportunities/challenges.
-       - In each section, naturally weave together both supportive elements and realistic areas for patience or adjustment.
-    4. AVOID REPETITIVE PRAISE & ASTROLOGICAL BUZZWORDS:
-       - Eliminate overuse of superlative praise: "excellent", "exceptional", "phenomenal", "perfect", "outstanding".
-       - Eliminate superficial buzzwords: "cosmic energy", "divine timing", "soulmate", "written in the stars".
-       - Translate planetary positions into observable real-world relationship tendencies: emotional coping habits, communication rhythms, decision styles, conflict behavior, shared priorities, and family dynamics.
-    5. TRADITIONAL MEETS MODERN TRANSLATION:
-       - Explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
-       - Do NOT reduce compatibility to an arbitrary single percentage or fatalistic judgment. Explain what the score indicates constructively.
-    6. DEEP CAUSAL PERSONALIZATION:
-       - Avoid generic boilerplate relationship advice (e.g., avoid plain "Have weekly date nights").
-       - Every insight and recommendation MUST explain WHY based on the astrological dynamic between ${partnerA} and ${partnerB}.
-    7. ZERO CAREER / BUSINESS LEAKAGE:
+    CRITICAL LANGUAGE & EDITORIAL GUIDELINES (STRICT COMPLIANCE):
+    1. ANALYZE THIS SPECIFIC COUPLE'S BIRTH CHARTS:
+       - Use the verified planetary positions and Ashtakoota factors from the AstrologyFactSheet above.
+       - Base all compatibility dynamics, communication tendencies, and advice directly on the astrological facts between ${partnerA} and ${partnerB}.
+    2. USE SIMPLE, WARM, EVERYDAY LANGUAGE (NO ASTROLOGY JARGON & NO CORPORATE BUZZWORDS):
+       - Speak as a knowledgeable person explaining the couple's connection in simple, natural language — NOT like an astrology textbook and NOT like a corporate business report.
+       - Explain classical Vedic factors (Gun Milan score, Moon signs, Manglik energy) in plain, practical terms: how they affect daily conversations, household teamwork, mutual affection, and emotional security.
+       - AVOID corporate and management-consulting buzzwords. Strictly avoid phrases like:
+         * "Strategic Expansion Phase" (prefer: "a good time to grow and explore new opportunities")
+         * "Capital Preservation" (prefer: "be careful with your money and avoid unnecessary spending")
+         * "Emotional Rhythms" (prefer: "changes in how you may feel")
+         * "Nervous System Regulation" (prefer: "managing stress and getting enough rest")
+         * "Institutional Patience" (prefer: "be patient with workplace rules and processes")
+         * "High-leverage initiatives" (prefer: "work that can bring meaningful results")
+         * "Professional trajectory" (prefer: "career path")
+         * "Financial accumulation" (prefer: "building savings and wealth")
+         * "Relationship dynamics" (prefer: "how you and your partner interact")
+         * "Period of transformation" (prefer: "a time of important changes")
+    3. THE 3-STEP PRACTICAL EXPLANATION PATTERN:
+       - Whenever an astrological factor or score is explained, follow this 3-step sequence:
+         1. What the chart suggests (state the observation simply).
+         2. What it means in daily life (concrete impact on how the two partners interact, communicate, or feel).
+         3. What practical steps they can consider (a realistic, actionable suggestion).
+    4. MEASURED, BALANCED PREDICTIONS (NO FALSE CERTAINTY & NO FATALISM):
+       - Never present astrology as absolute, unalterable fate.
+       - Avoid deterministic claims like "You are guaranteed to divorce" or "This is a flawless match".
+       - In each section, naturally weave together both supportive elements and realistic areas for patience, listening, or conscious care.
+    5. ZERO CAREER / BUSINESS LEAKAGE:
        - Strictly focus on interpersonal, emotional, household, and life-partnership dynamics.
-    8. TECHNICAL REQUIREMENT:
+    6. NATURAL CONVERSATIONAL HINDI (सहज बोलचाल की हिंदी):
+       - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
+       - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
+       - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
+    7. TECHNICAL REQUIREMENT:
        - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
        - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
-       - IF TARGET LANGUAGE IS HINDI ('hi'), WRITE ALL TEXT CONTENT IN DEEPLY THOUGHTFUL, NATURAL, ELEGANT HINDI (देवनागरी).
 
     JSON SCHEMA:
     {
@@ -2114,8 +2231,8 @@ function buildBasicPrompt(data: any, astroData: any, currentDateStr: string, cur
     : (astroData ? `PLANETARY POSITIONS & CHART DATA (Vedic Nirayana):\n${JSON.stringify(astroData, null, 2)}` : '');
 
   return `
-    ACT AS ASTROKUNDLI AI PROVIDING A WELCOMING, ACCESSIBLE DISCOVER YOURSELF BIRTH CHART ANALYSIS.
-    CURRENT DATE: ${currentDateStr} (Comprehensive Overview for ${currentYear})
+    ACT AS ASTROKUNDLI AI. You are a knowledgeable, warm, and trusted life advisor explaining the user's birth chart in simple, natural, everyday language — like an experienced family mentor or trusted elder speaking directly with them.
+    CURRENT DATE: ${currentDateStr} (Basic Kundli Analysis for ${currentYear})
     CLIENT NAME: ${seekerName}
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: Basic Kundli Report (Discover Yourself)
@@ -2123,28 +2240,42 @@ function buildBasicPrompt(data: any, astroData: any, currentDateStr: string, cur
 
     ${factSheetPrompt}
 
-    CRITICAL LANGUAGE & CONSULTATION GUIDELINES:
+    CRITICAL LANGUAGE & EDITORIAL GUIDELINES (STRICT COMPLIANCE):
     1. ANALYZE THIS SPECIFIC CLIENT'S BIRTH CHART:
        - Use the authoritative AstrologyFactSheet above as the sole source of astrological facts.
        - Derive all personality traits, core strengths, growth areas, life themes, and timing perspectives from ${seekerName}'s verified placements.
-    2. ACCESSIBLE & WELCOMING INTRODUCTION (NO JARGON OVERLOAD):
-       - Present the analysis in warm, encouraging, clear everyday language.
-       - Do not overwhelm the user with raw technical tables or complex jargon.
-       - STRICTLY AVOID unexplained Sanskrit terms, house numbers, planet lordships, or dasha complexities in client-facing guidance.
-       - INSTEAD TRANSLATE INTO PRACTICAL LIFE THEMES: Describe core personality tendencies, natural gifts, emotional processing habits, relationship tendencies, and career inclinations.
-    3. BALANCED & CONSTRUCTIVE:
+    2. USE SIMPLE, WARM, EVERYDAY LANGUAGE (NO ASTROLOGY JARGON & NO CORPORATE BUZZWORDS):
+       - Speak as a knowledgeable person explaining the user's life in simple, natural language — NOT like an astrology textbook and NOT like a corporate business report.
+       - AVOID heavy Sanskrit or astrology terminology in interpretation sections (do NOT write "10th lord in 1st house", "Rahu Mahadasha", "Budhaditya yoga", "Shadbala", or "combust planet").
+       - AVOID corporate and management-consulting buzzwords. Strictly avoid phrases like:
+         * "Strategic Expansion Phase" (prefer: "a good time to grow and explore new opportunities")
+         * "Capital Preservation" (prefer: "be careful with your money and avoid unnecessary spending")
+         * "Emotional Rhythms" (prefer: "changes in how you may feel")
+         * "Nervous System Regulation" (prefer: "managing stress and getting enough rest")
+         * "Institutional Patience" (prefer: "be patient with workplace rules and processes")
+         * "High-leverage initiatives" (prefer: "work that can bring meaningful results")
+         * "Professional trajectory" (prefer: "career path")
+         * "Financial accumulation" (prefer: "building savings and wealth")
+         * "Relationship dynamics" (prefer: "how you and your partner interact")
+         * "Period of transformation" (prefer: "a time of important changes")
+    3. THE 3-STEP PRACTICAL EXPLANATION PATTERN:
+       - Whenever an astrological factor or life area is explained, follow this 3-step sequence:
+         1. What the chart suggests (state the observation simply).
+         2. What it means in daily life (concrete impact on daily habits, work, relationships, or feelings).
+         3. What practical steps they can consider (a realistic, actionable suggestion).
+    4. BALANCED & CONSTRUCTIVE:
        - Highlight both natural strengths and constructive growth areas.
        - No fear-based or fatalistic predictions.
-       - No deterministic claims. Use empowering phrasing: "highlights a natural talent for", "indicates steady support for", "suggests focusing attention on".
-    4. COVER THE ESSENTIAL LIFE PILLARS:
-       - Core personality and natural strengths
-       - Primary growth areas and emotional balance
-       - Major life themes and directional clarity
-       - Career tendencies and natural work styles
-       - Relationship tendencies and interpersonal harmony
-       - Current life period overview (practical growth themes for ${currentYear})
-    5. TECHNICAL REQUIREMENT:
-       - If TARGET LANGUAGE is Hindi ('hi'), write ALL text values in natural, fluent, elegant Hindi (देवनागरी). If English ('en'), write in English.
+       - No deterministic claims. Use encouraging phrasing: "highlights a natural talent for", "indicates steady support for", "suggests focusing attention on".
+    5. FOUR CORE LIFE PILLARS SYNTHESIS (IN EXACT ORDER):
+       - 1. Career & Purpose: Career direction, professional growth, natural work abilities, suitable opportunities & challenges, sense of purpose.
+       - 2. Health & Well-being: General vitality, energy, daily routine, rest & recovery, stress management & emotional calm. (Strictly general & cautious: NO medical predictions, diseases, lifespan, or medical advice).
+       - 3. Wealth & Finances: Financial tendencies, savings habits, money management, potential for building stability, financial discipline.
+       - 4. Relationships & Family: Personal connections, family harmony, emotional understanding, communication strengths, supportive bonds.
+    6. NATURAL CONVERSATIONAL HINDI (सहज बोलचाल की हिंदी):
+       - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
+       - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
+       - Freely use commonly understood everyday words in Devanagari: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल, स्ट्रेस, फोकस.
   `;
 }
 
@@ -3098,33 +3229,8 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
             }
           }
         `;
-      } else if (isYearlyPlan) {
-        basePrompt = buildYearlyForecastPrompt(data, astroData, currentDateStr, currentYear);
-      } else if (astroData?.factSheet) {
-        basePrompt = `
-          ACT AS A SENIOR VEDIC ASTROLOGER.
-          CURRENT DATE: ${currentDateStr} (Analysis is for the period starting in ${currentYear})
-          CLIENT: ${data.name || data.seekerName || 'Seeker'}
-          REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace || data.pob}
-          LANGUAGE: ${data.lang}
-          
-          ${formatAstrologyFactSheetForPrompt(astroData.factSheet)}
-          
-          TASK: Generate a professional, deeply accurate Vedic analysis using the verified facts above. Use the exact verified planetary positions, houses, and dashas provided.
-          Focus on ${data.plan} aspects for the year ${currentYear} and beyond. Provide specific predictions and remedies.
-        `;
       } else {
-        basePrompt = `
-          ACT AS A SENIOR VEDIC ASTROLOGER.
-          CURRENT DATE: ${currentDateStr} (Comprehensive Analysis for ${currentYear})
-          CLIENT: ${data.name || data.seekerName || 'Seeker'}
-          REPORT TYPE: ${data.plan}
-          BIRTH DETAILS: ${data.dob} ${data.tob} at ${data.birthPlace || data.pob}
-          LANGUAGE: ${data.lang}
-          
-          TASK: Generate a professional Vedic analysis for ${data.plan} for the year ${currentYear}. Provide specific predictions and remedies.
-        `;
+        basePrompt = buildUnifiedReportPrompt(data, astroData, currentDateStr, currentYear);
       }
 
       const isRelReport1 = (data.plan || "").toLowerCase().includes("marriage") || (data.plan || "").toLowerCase().includes("relationship") || data.planId === "marriage";
@@ -3139,7 +3245,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
 \n\n`;
 
       const languageInstruction = isHindi
-        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए — सभी ज्योतिषीय शब्द जैसे ग्रहों के नाम (सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु), भावों के नाम, योगों के नाम, अनुभाग शीर्षक, सिफारिशें और समापन वाक्य — सब कुछ पूर्ण हिंदी में। कोई भी अंग्रेजी शब्द, रोमन/लैटिन लिपि या transliteration का प्रयोग सख्त वर्जित है। सभी तकनीकी ज्योतिष पदों का शुद्ध हिंदी अनुवाद करें।\n\n`
+        ? `महत्वपूर्ण भाषा निर्देश: यह संपूर्ण रिपोर्ट सहज, आत्मीय और बोलचाल की स्वाभाविक हिंदी (देवनागरी लिपि) में लिखें। अत्यधिक कठिन, अकादमिक या क्लिष्ट संस्कृतनिष्ठ शब्दों से बचें। वाक्य छोटे, स्पष्ट और समझने में आसान होने चाहिए। सामान्य बोलचाल के व्यावहारिक शब्द (जैसे: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल) का प्रयोग पूरी तरह स्वाभाविक और स्वागत योग्य है। लहजा किसी अनुभवी, आत्मीय शुभचिंतक की तरह हो जो पाठक को सीधे उनके जीवन की बातें समझा रहा हो।\n\n`
         : '';
       const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
 
@@ -3490,7 +3596,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   apiRouter.post("/worker/process-report", async (req, res) => {
     const { reportId, data } = req.body;
     const taskSecret = req.headers['x-task-secret'];
-    const expectedSecret = process.env.TASK_SECRET || 'dev-secret';
+    const expectedSecret = runtimeTaskSecret;
     
     // Cloud Tasks headers for retries
     const retryCount = parseInt(req.headers['x-cloudtasks-taskretrycount'] as string || '0');
@@ -3756,7 +3862,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
 \n\n`;
 
       const languageInstruction = isHindi
-        ? `अत्यंत महत्वपूर्ण निर्देश: यह संपूर्ण रिपोर्ट केवल और केवल शुद्ध हिंदी (देवनागरी लिपि) में लिखें। हर एक शब्द हिंदी में होना चाहिए। कोई भी अंग्रेजी शब्द या लैटिन लिपि का प्रयोग न करें।\n\n`
+        ? `महत्वपूर्ण भाषा निर्देश: यह संपूर्ण रिपोर्ट सहज, आत्मीय और बोलचाल की स्वाभाविक हिंदी (देवनागरी लिपि) में लिखें। अत्यधिक कठिन, अकादमिक या क्लिष्ट संस्कृतनिष्ठ शब्दों से बचें। वाक्य छोटे, स्पष्ट और समझने में आसान होने चाहिए। सामान्य बोलचाल के व्यावहारिक शब्द (जैसे: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल) का प्रयोग पूरी तरह स्वाभाविक और स्वागत योग्य है। लहजा किसी अनुभवी, आत्मीय शुभचिंतक की तरह हो जो पाठक को सीधे उनके जीवन की बातें समझा रहा हो।\n\n`
         : '';
       const finalPrompt = aiNoHumanAstrologerClaimInstruction + languageInstruction + basePrompt;
 
@@ -3884,7 +3990,7 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
       const authHeader = req.headers.authorization;
       const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : (req.headers["x-admin-token"] as string);
       const workerSecret = req.headers["x-task-secret"] as string;
-      const isAuthorized = (token && activeAdminTokens.has(token)) || (workerSecret && workerSecret === (process.env.TASK_SECRET || 'dev-secret'));
+      const isAuthorized = (token && activeAdminTokens.has(token)) || (workerSecret && workerSecret === runtimeTaskSecret);
 
       const reportRef = doc(db, 'reports', String(orderId).toUpperCase().trim());
       const snap = await getDoc(reportRef);

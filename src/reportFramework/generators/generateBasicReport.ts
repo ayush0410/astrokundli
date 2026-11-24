@@ -26,10 +26,12 @@ import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
 import type {
-  BasicReportInputData
+  BasicReportInputData,
+  BasicLifePillar
 } from './basicProfile';
 import {
   deriveBasicProfile,
+  deriveFourCoreLifePillars,
   cleanMarkdownText,
   SIGNS_EN,
   SIGNS_HI,
@@ -139,8 +141,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           ${getReportSvgIcon('chart', 14, '#92400E')} ${isHindi ? 'लग्न राशि (Lagna)' : 'Ascendant (Lagna)'}
         </div>
         <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-top: 3px;">${profile.lagnaSignName}</div>
-        <div style="font-size: 10.5px; color: #64748B; margin-top: 2px;">${profile.ascDegree.toFixed(2)}° (${profile.ascNakshatra} Pada ${profile.ascPada})</div>
-        <div style="font-size: 10px; color: #B45309; font-weight: 600; margin-top: 2px;">${isHindi ? 'लग्नेश' : 'Lord'}: ${profile.ascLordDisplay}</div>
+        <div style="font-size: 10px; color: #64748B; margin-top: 2px;">${profile.ascDegree.toFixed(2)}° (${profile.ascNakshatra} P${profile.ascPada})</div>
+        <div style="font-size: 9.5px; color: #92400E; font-weight: 600; margin-top: 2px;">${isHindi ? 'व्यक्तित्व एवं दृष्टिकोण' : 'Personality & Outlook'}</div>
       </div>
       
       <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 10px 8px; text-align: center;">
@@ -148,8 +150,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           ${getReportSvgIcon('moon', 14, '#0284C7')} ${isHindi ? 'चंद्र राशि (Rashi)' : 'Moon Sign (Rashi)'}
         </div>
         <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #0C4A6E; margin-top: 3px;">${profile.moonSignName}</div>
-        <div style="font-size: 10.5px; color: #64748B; margin-top: 2px;">${profile.moonDegree.toFixed(2)}° (${profile.nakshatraName} Pada ${profile.pada})</div>
-        <div style="font-size: 10px; color: #0284C7; font-weight: 600; margin-top: 2px;">${isHindi ? 'राशि स्वामी' : 'Lord'}: ${profile.moonLordDisplay}</div>
+        <div style="font-size: 10px; color: #64748B; margin-top: 2px;">${profile.moonDegree.toFixed(2)}° (${profile.nakshatraName} P${profile.pada})</div>
+        <div style="font-size: 9.5px; color: #0284C7; font-weight: 600; margin-top: 2px;">${isHindi ? 'मन एवं भावनाएं' : 'Mind & Emotions'}</div>
       </div>
 
       <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 8px; text-align: center;">
@@ -157,8 +159,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           ${getReportSvgIcon('sun', 14, '#B45309')} ${isHindi ? 'सूर्य राशि (Sun Sign)' : 'Sun Sign (Surya)'}
         </div>
         <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-top: 3px;">${profile.sunSignName}</div>
-        <div style="font-size: 10.5px; color: #64748B; margin-top: 2px;">${profile.sunDegree.toFixed(2)}°</div>
-        <div style="font-size: 10px; color: #B45309; font-weight: 600; margin-top: 2px;">${isHindi ? 'आत्म कारक' : 'Core Vitality'}</div>
+        <div style="font-size: 10px; color: #64748B; margin-top: 2px;">${profile.sunDegree.toFixed(2)}°</div>
+        <div style="font-size: 9.5px; color: #B45309; font-weight: 600; margin-top: 2px;">${isHindi ? 'आत्मविश्वास एवं प्रेरणा' : 'Drive & Confidence'}</div>
       </div>
     </div>
   `;
@@ -174,7 +176,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
 
     <div style="background: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 12px; color: #78350F; line-height: 1.4; display: flex; align-items: center; gap: 8px;">
       ${getReportSvgIcon('compass', 18, '#B45309')}
-      <div><strong>${isHindi ? 'मूल जीवन दिशा एवं स्वभाव विषय:' : 'Core Life Theme & Orientation:'}</strong> ${profile.lagnaProfile.coreTheme}</div>
+      <div><strong>${isHindi ? 'व्यक्तित्व का सार:' : 'Your Personality at a Glance:'}</strong> ${profile.lagnaProfile.coreTheme}</div>
     </div>
 
     ${northIndianKundliHtml}
@@ -182,9 +184,9 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
     <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px; font-size: 11.5px; color: #475569; line-height: 1.45; display: flex; align-items: flex-start; gap: 8px; margin-top: 10px;">
       ${getReportSvgIcon('lightbulb', 16, '#D97706')}
       <div>
-        <strong>${isHindi ? 'इस संयोजन का व्यावहारिक महत्व:' : 'Practical Astrological Meaning:'}</strong> ${isHindi
-          ? `आपके ${profile.lagnaSignName} लग्न और ${profile.moonSignName} चंद्र राशि का संयोजन आपको उच्च आदर्शों, व्यावहारिक धैर्य और बौद्धिक स्पष्टता का एक संतुलित आधार प्रदान करता है।`
-          : `Your ${profile.lagnaSignName} Ascendant paired with a ${profile.moonSignName} Moon creates a dynamic balance of principled vision, steady emotional composure, and pragmatic focus.`}
+        <strong>${isHindi ? 'इस संयोजन का व्यावहारिक अर्थ:' : 'What This Means for You:'}</strong> ${isHindi
+          ? `आपके ${profile.lagnaSignName} लग्न और ${profile.moonSignName} चंद्र राशि का मेल आपको बड़े लक्ष्यों की समझ, धैर्यवान स्वभाव और शांत दिमाग से सही फैसले लेने की ताकत देता है।`
+          : `Your ${profile.lagnaSignName} Ascendant paired with a ${profile.moonSignName} Moon gives you a practical balance of big-picture optimism, emotional patience, and grounded decision-making.`}
       </div>
     </div>
   `;
@@ -198,7 +200,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   // ---------------------------------------------------------
   // Page 3: Core Personality, Planetary Influences & Growth Focus
   // ---------------------------------------------------------
-  const page3Header = renderPageHeader(isHindi ? '2. व्यक्तित्व, ग्रह प्रभाव एवं विकास क्षेत्र' : '2. Personality, Planetary Influences & Growth Areas', orderId);
+  const page3Header = renderPageHeader(isHindi ? '2. व्यक्तित्व, ग्रह प्रभाव एवं सुधार के अवसर' : '2. Personality, Planetary Influences & Areas to Improve', orderId);
   const page3Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
 
   const planetCardsHtml = profile.planetsDisplayData.map(p => `
@@ -243,7 +245,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
     <!-- Personality & Temperament Summary -->
     <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
       <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('star', 16, '#92400E')} ${isHindi ? 'व्यक्तित्व एवं स्वाभाविक कार्यशैली' : 'Core Temperament & Behavioral Style'}
+        ${getReportSvgIcon('star', 16, '#92400E')} ${isHindi ? 'आपका व्यक्तित्व' : 'Your Personality'}
       </div>
       <div style="font-size: 12px; color: #1E293B; line-height: 1.45;">
         ${profile.lagnaProfile.personality} ${profile.lagnaProfile.temperament}
@@ -253,7 +255,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
     <!-- 9 Planets Real-Life Roles -->
     <div style="margin-bottom: 10px;">
       <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('jupiter', 16, '#78350F')} ${isHindi ? 'नवग्रह स्थिति एवं जीवन भूमिका' : 'Planetary Placements & Astrological Roles'}
+        ${getReportSvgIcon('jupiter', 16, '#78350F')} ${isHindi ? 'नवग्रह स्थिति एवं दैनिक जीवन में प्रभाव' : 'Planetary Placements & What They Mean for You'}
       </div>
       ${planetCardsHtml}
     </div>
@@ -262,13 +264,13 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px;">
       <div>
         <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #065F46; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('star', 16, '#065F46')} ${isHindi ? 'स्वाभाविक क्षमताएं एवं शक्तियां' : 'Natural Strengths & Advantages'}
+          ${getReportSvgIcon('star', 16, '#065F46')} ${isHindi ? 'आपकी स्वाभाविक ताकत' : 'Your Natural Strengths'}
         </div>
         ${lagnaStrengthsHtml}
       </div>
       <div>
         <div style="font-family: 'Cinzel', serif; font-size: 12.5px; font-weight: 700; color: #92400E; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('target', 16, '#92400E')} ${isHindi ? 'सकारात्मक विकास क्षेत्र' : 'Constructive Growth Areas'}
+          ${getReportSvgIcon('target', 16, '#92400E')} ${isHindi ? 'सुधार के अवसर' : 'Areas You Can Improve'}
         </div>
         ${lagnaGrowthHtml}
       </div>
@@ -276,89 +278,67 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   `;
 
   const page3Card = renderCard({
-    title: isHindi ? 'ग्रह स्थिति, मूल स्वभाव एवं विकास के अवसर' : 'Planetary Influences, Personality & Growth Focus',
-    subtitle: isHindi ? '9 ग्रहों की गणना, स्वाभाविक शक्तियां एवं सजगता बिंदु' : 'Mathematical Placements, Natural Talents & Mindful Self-Awareness',
+    title: isHindi ? 'ग्रह प्रभाव, व्यक्तित्व एवं सुधार के अवसर' : 'Planetary Influences, Personality & Areas to Improve',
+    subtitle: isHindi ? '9 ग्रहों की स्थिति, स्वाभाविक शक्तियां एवं व्यावहारिक सजगता' : 'Planetary Positions, Natural Talents & Practical Self-Awareness',
     content: page3Content
   });
 
   // ---------------------------------------------------------
-  // Page 4: 12 Houses Overview & Essential Life Pillars
+  // Page 4: Four Core Life Pillars Synthesis
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. द्वादश भाव एवं जीवन के मुख्य स्तंभ' : '3. Twelve Houses & Essential Life Pillars', orderId);
+  const page4Header = renderPageHeader(isHindi ? '3. चार प्रमुख जीवन स्तंभ' : '3. Four Core Life Pillars Synthesis', orderId);
   const page4Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
 
-  const houseGridHtml = profile.housesOverview.map(h => `
-    <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 6px; padding: 6px 9px; margin-bottom: 4px;" class="avoid-break">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #78350F; display: flex; align-items: center; gap: 4px;">
-          ${getReportSvgIcon('chart', 13, '#B45309')} ${h.title}
+  const pillars: BasicLifePillar[] = (profile as any).fourLifePillars || deriveFourCoreLifePillars(
+    profile.lagnaSignIdx,
+    profile.moonSignIdx,
+    isHindi,
+    profile.housesOverview,
+    {
+      lagnaSignIdx: profile.lagnaSignIdx,
+      moonSignIdx: profile.moonSignIdx,
+      sunSignIdx: profile.sunSignIdx,
+      housePlanets: profile.housePlanets,
+      planetsArray: (profile as any).planetsDisplayData,
+      activeMahadasha: profile.currentDasha?.activeMahadasha,
+      activeAntardasha: profile.currentDasha?.activeAntardasha,
+      housesOverview: profile.housesOverview,
+      reportText: data.reportText
+    }
+  );
+
+  const lifePillarsHtml = pillars.map(lp => `
+    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; margin-bottom: 11px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);" class="avoid-break">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; display: flex; align-items: center; gap: 6px;">
+          ${getReportSvgIcon(lp.icon as any, 16, '#B45309')} ${lp.title}
         </div>
-        <span style="font-size: 9.5px; font-weight: 700; background: #FEF3C7; color: #B45309; padding: 1px 6px; border-radius: 9999px;">
-          ${h.signName} (${h.lordName})
+        <span style="font-size: 10px; font-weight: 600; color: #92400E; background: #FEF3C7; border: 1px solid #FDE68A; padding: 2px 8px; border-radius: 4px;">
+          ${lp.badge}
         </span>
       </div>
-      <div style="font-size: 10.5px; color: #334155; line-height: 1.3;">
-        <strong>${h.focus}:</strong> ${h.description}
-      </div>
-      <div style="font-size: 9.5px; color: #64748B; margin-top: 1px; font-style: italic;">
-        ${h.occupants}
-      </div>
-    </div>
-  `).join('');
-
-  const lifePillarsData = [
-    {
-      icon: 'career',
-      title: isHindi ? 'कार्य एवं व्यावसायिक रुझान (Career & Work)' : 'Career & Vocational Orientation',
-      summary: profile.lagnaProfile.workOrientation
-    },
-    {
-      icon: 'chart',
-      title: isHindi ? 'वित्तीय संसाधन एवं समृद्धि दृष्टिकोण (Wealth & Resources)' : 'Financial Foundation & Resource Approach',
-      summary: profile.lagnaProfile.moneyApproach
-    },
-    {
-      icon: 'relationship',
-      title: isHindi ? 'संबंध एवं सामाजिक संवाद शैली (Relationships & Social Style)' : 'Interpersonal Harmony & Relationship Style',
-      summary: profile.lagnaProfile.relationshipStyle
-    },
-    {
-      icon: 'health',
-      title: isHindi ? 'मानसिक संतुलन एवं भावनात्मक ऊर्जा (Emotional Balance)' : 'Emotional Balance & Inner Drive',
-      summary: `${profile.moonProfile.nature} ${profile.moonProfile.processingStyle}`
-    }
-  ];
-
-  const lifePillarsHtml = lifePillarsData.map(lp => `
-    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px;" class="avoid-break">
-      <div style="font-family: 'Cinzel', serif; font-size: 12px; font-weight: 700; color: #78350F; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon(lp.icon as any, 14, '#B45309')} ${lp.title}
-      </div>
-      <div style="font-size: 11px; color: #1E293B; line-height: 1.4;">
-        ${lp.summary}
+      <div style="font-size: 11px; color: #1E293B; line-height: 1.48;">
+        <div style="margin-bottom: 5px;">
+          <strong style="color: #475569;">${isHindi ? 'कुंडली संकेत एवं प्रभाव:' : 'Chart Indication & Daily Life:'}</strong> ${lp.chartSuggestion} ${lp.dailyImpact}
+        </div>
+        <div>
+          <strong style="color: #065F46;">${isHindi ? 'ताकत एवं व्यावहारिक कदम:' : 'Strengths & Practical Guidance:'}</strong> ${lp.strengthsAndChallenges} ${lp.practicalGuidance}
+        </div>
       </div>
     </div>
   `).join('');
 
   const page4Content = `
-    <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-      ${getReportSvgIcon('chart', 16, '#78350F')} ${isHindi ? 'द्वादश भाव सारांश (12 Houses Snapshot)' : '12 Houses Summary Snapshot'}
+    <div style="margin-top: 2px;">
+      ${lifePillarsHtml}
     </div>
-    
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;">
-      ${houseGridHtml}
-    </div>
-
-    <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-      ${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'चार प्रमुख जीवन स्तंभ (Four Core Life Pillars)' : 'Four Core Life Pillars Synthesis'}
-    </div>
-    
-    ${lifePillarsHtml}
   `;
 
   const page4Card = renderCard({
-    title: isHindi ? 'जीवन के 12 भाव एवं प्रमुख जीवन क्षेत्र' : 'The 12 Houses of Life & Core Life Dimensions',
-    subtitle: isHindi ? 'प्रत्येक भाव का कार्यक्षेत्र, राशि आधिपत्य एवं मुख्य जीवन स्तंभ' : 'House Domains, Sign Lordships & Practical Life Pillars',
+    title: isHindi ? 'चार प्रमुख जीवन स्तंभ' : 'Four Core Life Pillars Synthesis',
+    subtitle: isHindi
+      ? 'करियर, स्वास्थ्य, धन एवं संबंधों का जन्म कुंडली आधारित व्यावहारिक विश्लेषण'
+      : 'Chart-Grounded Synthesis Across Career, Health, Wealth & Relationships',
     content: page4Content
   });
 
@@ -408,13 +388,13 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   const remediesBlockHtml = `
     <div style="background: #FFFFFF; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px 14px;">
       <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: #78350F; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #FEF3C7; padding-bottom: 6px;">
-        ${getReportSvgIcon('remedy', 18, '#78350F')} ${isHindi ? 'दैनिक जीवनशैली एवं सकारात्मक आदतें' : 'Constructive Daily Habits & Lifestyle Alignment'}
+        ${getReportSvgIcon('remedy', 18, '#78350F')} ${isHindi ? 'दैनिक जीवनशैली एवं उपयोगी आदतें' : 'Daily Habits & Balanced Living'}
       </div>
 
       <!-- Mindset -->
       <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px;">
         <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #92400E; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
-          ${getReportSvgIcon('health', 14, '#92400E')} ${isHindi ? 'मानसिक एकाग्रता एवं ध्यान' : 'Mindset & Mental Clarity'}
+          ${getReportSvgIcon('health', 14, '#92400E')} ${isHindi ? 'मानसिक शांति एवं स्पष्टता' : 'Mindset & Clarity'}
         </div>
         <div style="font-size: 11px; color: #1E293B; line-height: 1.4;">
           ${profile.remedies.mindset}
@@ -423,8 +403,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
 
       <!-- Routine -->
       <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px;">
-        <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #1E40AF; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
-          ${getReportSvgIcon('compass', 14, '#1E40AF')} ${isHindi ? 'दैनिक दिनचर्या एवं कार्य कुशलता' : 'Daily Rhythm & Productivity'}
+        <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #1E40AF; margin-bottom: 2px; display: center; gap: 4px; display: flex; align-items: center;">
+          ${getReportSvgIcon('compass', 14, '#1E40AF')} ${isHindi ? 'दैनिक दिनचर्या एवं कार्यशैली' : 'Daily Routine & Focus'}
         </div>
         <div style="font-size: 11px; color: #1E3A8A; line-height: 1.4;">
           ${profile.remedies.routine}
@@ -434,7 +414,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
       <!-- Communication -->
       <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;">
         <div style="font-family: 'Cinzel', serif; font-size: 11.5px; font-weight: 700; color: #166534; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
-          ${getReportSvgIcon('chat', 14, '#166534')} ${isHindi ? 'संवाद एवं संबंध सामंजस्य' : 'Mindful Communication & Relationships'}
+          ${getReportSvgIcon('chat', 14, '#166534')} ${isHindi ? 'संवाद एवं संबंध' : 'Communication & Relationships'}
         </div>
         <div style="font-size: 11px; color: #14532D; line-height: 1.4;">
           ${profile.remedies.communication}
@@ -445,7 +425,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
       <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 8px;">
         <div style="background: #FAF5FF; border: 1px solid #E9D5FF; border-radius: 6px; padding: 8px 10px;">
           <div style="font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #6B21A8; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('mantra', 14, '#6B21A8')} ${isHindi ? 'सकारात्मक संकल्प (Affirmation)' : 'Personal Affirmation'}
+            ${getReportSvgIcon('mantra', 14, '#6B21A8')} ${isHindi ? 'सकारात्मक संकल्प' : 'Daily Affirmation'}
           </div>
           <div style="font-size: 11px; color: #581C87; line-height: 1.35; font-style: italic;">
             ${profile.remedies.affirmation}
@@ -454,7 +434,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
 
         <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 10px;">
           <div style="font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; color: #92400E; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
-            ${getReportSvgIcon('direction', 14, '#92400E')} ${isHindi ? 'शुभ अनुकूल तत्व' : 'Harmonious Factors'}
+            ${getReportSvgIcon('direction', 14, '#92400E')} ${isHindi ? 'अनुकूल तत्व' : 'Beneficial Elements'}
           </div>
           <div style="font-size: 10.5px; color: #78350F; line-height: 1.35;">
             <strong>${isHindi ? 'रंग:' : 'Color:'}</strong> ${profile.remedies.beneficialColor}<br/>
@@ -473,7 +453,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
     <!-- Upcoming Windows -->
     <div style="margin-bottom: 10px;">
       <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #78350F; margin-bottom: 5px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'आगामी समयावधि एवं विकास के चरण' : 'Upcoming Timeline Windows'}
+        ${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'आगामी समयावधि एवं चरण' : 'Upcoming Timeline Windows'}
       </div>
       ${upcomingDashasHtml}
     </div>
@@ -503,8 +483,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           </div>
           <p style="font-size: 12px; color: #475569; max-width: 520px; margin: 0 auto; line-height: 1.45;">
             ${isHindi
-              ? 'यह बेसिक कुंडली रिपोर्ट आपके मूल स्वरूप और जीवन क्षेत्रों का एक ठोस प्रारंभिक मानचित्र है। विशिष्ट जीवन क्षेत्रों में गहन मार्गदर्शन के लिए हमारी समर्पित रिपोर्ट देखें:'
-              : 'This foundational Kundli report provides an authoritative starting map of your chart. For deep, specialized guidance in specific life domains, explore our dedicated reports:'}
+              ? 'यह बेसिक कुंडली रिपोर्ट आपकी जन्म कुंडली का एक सरल और स्पष्ट सारांश है। जीवन के विशिष्ट क्षेत्रों में विस्तृत मार्गदर्शन के लिए आप हमारी समर्पित रिपोर्ट देख सकते हैं:'
+              : 'This Basic Kundli report gives you a clear, grounded overview of your birth chart. For more detailed guidance in specific areas of life, you can explore our in-depth reports:'}
           </p>
         </div>
 
@@ -521,8 +501,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
               </div>
               <p style="font-size: 11px; color: #451A03; line-height: 1.4; margin: 0;">
                 ${isHindi
-                  ? 'माह-दर-माह 12 महीने का विस्तृत रोडमैप, प्रमुख अवसर खिड़कियां और वर्ष 2026 के महत्वपूर्ण गोचर प्रभाव।'
-                  : 'Complete 12-month month-by-month roadmap, key opportunity periods, and major planetary transit forecasts.'}
+                  ? 'आने वाले वर्ष का माह-दर-माह मार्गदर्शन, जिसमें प्रमुख अवसरों के समय और महत्वपूर्ण ग्रह गोचर का सरल विश्लेषण शामिल है।'
+                  : 'A month-by-month guide for the year ahead, highlighting key opportunity periods and important planetary movements.'}
               </p>
             </div>
           </a>
@@ -538,8 +518,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
               </div>
               <p style="font-size: 11px; color: #047857; line-height: 1.4; margin: 0;">
                 ${isHindi
-                  ? 'वित्तीय विकास खिड़कियां, नेतृत्व क्षमता, उपयुक्त व्यावसायिक क्षेत्र और दीर्घकालिक समृद्धि रणनीति।'
-                  : 'In-depth analysis of financial growth windows, leadership style, ideal vocational sectors, and wealth preservation.'}
+                  ? 'करियर में तरक्की के अवसर, उपयुक्त कार्यक्षेत्र, आमदनी की संभावनाएं और धन प्रबंधन के व्यावहारिक सुझाव।'
+                  : 'Practical insights on career growth, suitable work paths, income potential, and sensible money management.'}
               </p>
             </div>
           </a>
@@ -555,8 +535,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
               </div>
               <p style="font-size: 11px; color: #1E3A8A; line-height: 1.4; margin: 0;">
                 ${isHindi
-                  ? 'संबंध समयरेखा, अनुकूल जीवनसाथी गुण, साझेदारी सामंजस्य और गहरे भावनात्मक संतुलन के व्यावहारिक उपाय।'
-                  : 'Partnership dynamics, relationship timing windows, emotional compatibility patterns, and mindful harmony guidance.'}
+                  ? 'संबंधों की समझ, अनुकूल समय, भावनात्मक जरूरतें और आपसी सामंजस्य बनाए रखने के सरल व व्यावहारिक सुझाव।'
+                  : 'Understanding partnership tendencies, relationship timing windows, emotional needs, and practical advice for lasting harmony.'}
               </p>
             </div>
           </a>
@@ -572,8 +552,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
               </div>
               <p style="font-size: 11px; color: #701A75; line-height: 1.4; margin: 0;">
                 ${isHindi
-                  ? '36-गुण मिलान, अष्टकूट गुण तालिका, मांगलिक विचार और दो व्यक्तियों के बीच भावनात्मक व स्वभाविक अनुकूलता।'
-                  : 'Authoritative 36-Guna Ashtakoot analysis, emotional resonance, long-term stability, and constructive mutual understanding.'}
+                  ? '36-गुण मिलान, अष्टकूट तालिका, मांगलिक विचार और दो व्यक्तियों के बीच भावनात्मक व स्वाभाविक तालमेल।'
+                  : 'Detailed 36-Guna Ashtakoot analysis, emotional compatibility, Manglik assessment, and practical relationship guidance.'}
               </p>
             </div>
           </a>
@@ -628,7 +608,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
         ${page3Footer}
       </div>
 
-      <!-- Page 4: Twelve Houses & Core Life Dimensions -->
+      <!-- Page 4: Four Core Life Pillars Synthesis -->
       <div class="report-paper avoid-break">
         ${page4Header}
         ${page4Card}

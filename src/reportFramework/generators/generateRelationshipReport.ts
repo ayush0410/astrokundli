@@ -110,8 +110,8 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
   const coverHtml = renderCoverPageContainer(
     reportTitle,
     isHindi
-      ? 'वैदिक ज्योतिष आधारित रणनीतिक संबंध, जीवनसाथी अनुकूलता एवं सामंजस्य मार्गदर्शन'
-      : 'A Strategic Consultation on Partnership Dynamics, Emotional Compatibility & Relationship Timing',
+      ? 'वैदिक ज्योतिष आधारित प्रेम, विवाह और आपसी समझ का व्यक्तिगत मार्गदर्शन'
+      : 'A Personal Guide to Love, Marriage & Everyday Compatibility',
     customerDetailsHtml,
     isHindi ? 'संबंध एवं विवाह परामर्श रिपोर्ट' : 'RELATIONSHIP & MARRIAGE HARMONY BLUEPRINT',
     isHindi ? 'व्यक्तिगत संबंध एवं वैवाहिक विश्लेषण' : 'Personalized Vedic Relationship & Marriage Analysis'
@@ -163,10 +163,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'व्यावहारिक संबंध अनुप्रयोग (Practical Relational Application)' : 'Practical Relational Application',
+      isHindi ? 'जीवन में लागू करने योग्य सुझाव (Everyday Practical Advice)' : 'Everyday Practical Advice',
       isHindi
         ? 'अपने रिश्ते की नींव को नियमित बौद्धिक चर्चाओं, ईमानदार संवाद और एक-दूसरे के लक्ष्यों के समर्थन पर टिकाएं। जब आप साथी को अपने विचारों का भागीदार बनाते हैं, तो भावनात्मक निकटता स्वतः गहरी होती है।'
-        : 'Anchor your relationship in open intellectual dialogue and shared life horizons. When you actively share your ideas and encourage your partner\'s individual growth, emotional intimacy deepens naturally.'
+        : 'Anchor your relationship in open dialogue and shared life horizons. When you actively share your ideas and encourage your partner\'s personal growth, emotional intimacy deepens naturally.'
     )}
   `;
 
@@ -212,10 +212,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'सहानुभूतिपूर्ण श्रवण अभ्यास (Empathetic Listening Habit)' : 'Empathetic Listening Protocol',
+      isHindi ? 'ध्यान से सुनने की अच्छी आदत (Listening with Care)' : 'How to Listen with Care',
       isHindi
         ? 'जब साथी अपनी चिंता या भावनात्मक थकान साझा करे, तो पहले 2 मिनट केवल ध्यानपूर्वक सुनें और कहें: "मैं समझता/समझती हूँ कि यह स्थिति कठिन है।" सीधे समाधान देने से पहले भावनात्मक जुड़ाव स्थापित करें।'
-        : 'When your partner shares a vulnerability or stress, spend the first 2 minutes purely acknowledging their emotional reality before offering practical advice. Validating emotions builds more trust than rapid troubleshooting.'
+        : 'When your partner shares a vulnerability or stress, spend the first 2 minutes purely acknowledging their feelings before offering practical advice. Validating emotions builds more trust than rapid troubleshooting.'
     )}
   `;
 
@@ -248,10 +248,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'साथी चयन एवं सामंजस्य चिंतन' : 'Relational Alignment Checkpoint',
+      isHindi ? 'जीवनसाथी में क्या देखें (Things to Look for in a Partner)' : 'Things to Look for in a Partner',
       isHindi
         ? 'रिश्ते में दिखावटी या क्षणिक आकर्षण के बजाय यह देखें कि क्या आप दोनों मिलकर सहजता से बातचीत कर सकते हैं और क्या आपके दीर्घकालिक पारिवारिक और आर्थिक मूल्य एक-दूसरे से मेल खाते हैं।'
-        : 'Prioritize substantive conversational ease, shared ethical values, and mutual emotional respect over superficial romantic gestures. Enduring partnerships are built on friendship and reciprocal appreciation.'
+        : 'Prioritize easy everyday conversation, shared life values, and mutual emotional respect over surface charm. Enduring partnerships are built on friendship and reciprocal care.'
     )}
   `;
 
@@ -286,10 +286,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'संबंध संपदा नियम (Partnership Asset Rule)' : 'Partnership Asset Rule',
+      isHindi ? 'रिश्ते को मजबूत बनाने की आदत (A Simple Habit for Closer Bonds)' : 'A Simple Habit for Closer Bonds',
       isHindi
         ? 'सप्ताह में एक बार साथी के किसी विशिष्ट सहयोग या प्रयास के लिए स्पष्ट रूप से धन्यवाद दें। आभार की यह छोटी सी आदत रिश्ते के भावनात्मक बैंक को सदैव समृद्ध रखती है।'
-        : 'Express explicit gratitude at least once a week for a specific way your partner supports you. Small, consistent acknowledgments build immense long-term emotional goodwill.'
+        : 'Express simple gratitude at least once a week for a specific way your partner supports you. Small, consistent acknowledgments build immense long-term emotional warmth.'
     )}
   `;
 
@@ -324,10 +324,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'सुरक्षित संवाद प्रोटोकॉल (Safe Dialogue Protocol)' : 'Emotional Safety Boundary Protocol',
+      isHindi ? 'तकरार को शांत करने का तरीका (Cooling Down Disagreements)' : 'Cooling Down Disagreements',
       isHindi
         ? 'जब कोई विषय तनावपूर्ण हो, तो तुरंत बहस करने के बजाय 15 मिनट का ब्रेक लें। कहें: "मैं इस पर शांत होकर बात करना चाहता/चाहती हूँ।" इससे अनावश्यक कटुता से बचाव होता है।'
-        : 'If a discussion feels emotionally charged, suggest a brief 15-minute pause to reflect. Re-engaging with calm composure preserves relationship dignity and fosters constructive alignment.'
+        : 'If a discussion feels heated, suggest a gentle 15-minute pause to reflect. Coming back with calm composure keeps arguments from becoming hurtful and protects relationship dignity.'
     )}
   `;
 
@@ -365,10 +365,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'विराम एवं चिंतन नियम (Pause & Reflect Protocol)' : 'Pause & Reflect Rule',
+      isHindi ? 'गुस्से में रुकने का नियम (Taking a Pause Before Reacting)' : 'Taking a Pause Before Reacting',
       isHindi
         ? 'गुस्से या उत्तेजना में कोई बड़ा निर्णय या तीखी टिप्पणी न करें। रात को सोते समय मतभेदों को भुलाकर शांतिपूर्वक बातचीत का संकल्प लें।'
-        : 'Never make permanent decisions during momentary irritation. Committing to respectful dialogue before sleeping protects the sacred emotional haven of the home.'
+        : 'Never make permanent decisions during momentary irritation. Committing to respectful dialogue before sleeping protects peace and warmth at home.'
     )}
   `;
 
@@ -410,10 +410,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'साझा जीवन मील का पत्थर (Shared Milestone Rule)' : 'Shared Milestone Alignment',
+      isHindi ? 'मिलकर आगे की योजना बनाना (Planning Ahead Together)' : 'Planning Ahead Together',
       isHindi
         ? 'हर वर्ष की शुरुआत में साथी के साथ बैठकर पारिवारिक, वित्तीय और व्यक्तिगत यात्रा के 3 प्रमुख साझा लक्ष्यों की योजना बनाएं।'
-        : 'Set aside time annually to agree on 3 shared goals covering domestic comfort, joint financial savings, and meaningful travel experiences together.'
+        : 'Set aside time annually to agree on 2-3 shared goals covering domestic comfort, joint savings, and meaningful family experiences together.'
     )}
   `;
 
@@ -472,10 +472,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'समय चक्रों की समझ (Understanding Timing Cycles)' : 'Understanding Relationship Timing Cycles',
+      isHindi ? 'समय के बदलाव को समझना (Understanding Changes Over Time)' : 'Understanding Changes Over Time',
       isHindi
         ? 'दशा चक्र मानसिक तत्परता, प्राथमिकताओं और वातावरण में बदलाव का संकेत देते हैं। किसी भी समय में आपका आपसी प्यार, धैर्य और सचेत प्रयास ही रिश्ते की वास्तविक शक्ति बनते हैं।'
-        : 'Dasha timing cycles indicate shifts in relational priorities and emotional receptivity. Conscious empathy, honest communication, and mutual commitment remain essential in every phase.'
+        : 'Timing cycles indicate shifts in priorities and emotional readiness. Conscious empathy, honest communication, and mutual commitment remain essential in every phase.'
     )}
   `;
 
@@ -522,10 +522,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     </div>
 
     ${renderCallout(
-      isHindi ? 'साप्ताहिक 15-मिनट जुड़ाव अनुष्ठान (Weekly Connection Ritual)' : 'Weekly 15-Minute Connection Ritual',
+      isHindi ? 'हफ्ते में 15 मिनट एक-दूसरे के लिए (Weekly 15-Minute Check-in)' : 'Weekly 15-Minute Check-in',
       isHindi
         ? 'प्रत्येक रविवार शाम 15 मिनट का समय निकालें और एक-दूसरे से पूछें: "इस सप्ताह मैं आपका किस प्रकार बेहतर सहयोग कर सकता/सकती हूँ?"'
-        : 'Dedicate 15 minutes every Sunday evening to connect without distractions and ask: "What is one way I can support you more effectively this week?"'
+        : 'Dedicate 15 minutes every Sunday evening to connect without distractions and ask: "What is one simple way I can support you this week?"'
     )}
   `;
 
