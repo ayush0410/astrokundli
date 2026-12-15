@@ -220,6 +220,17 @@ export function buildBirthLine(dob: string, tob: string, pob: string, isHindi: b
  */
 export function extractSummaryHints(reportText: string | undefined | null): { oneLine: string; traits: string[] } {
   const text = String(reportText || '');
+  // JSON-based reports carry the same hints as "inOneLine" / "thingsPeopleMayNotKnow".
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (jsonMatch && /"inOneLine"|"thingsPeopleMayNotKnow"/.test(jsonMatch[0])) {
+    try {
+      const obj = JSON.parse(jsonMatch[0]);
+      const traits = Array.isArray(obj.thingsPeopleMayNotKnow) ? obj.thingsPeopleMayNotKnow.filter((t: any) => typeof t === 'string').slice(0, 3) : [];
+      if (typeof obj.inOneLine === 'string' || traits.length) {
+        return { oneLine: typeof obj.inOneLine === 'string' ? obj.inOneLine.trim() : '', traits };
+      }
+    } catch (e) { /* fall through to marker parsing */ }
+  }
   const one = text.match(/(?:IN ONE LINE|एक पंक्ति में)\s*[:：]\s*\**\s*([^\n]+)/i);
   const traits: string[] = [];
   const block = text.match(/(?:THINGS PEOPLE MAY NOT KNOW ABOUT YOU|जो बातें लोग आपके बारे में शायद न जानते हों)\s*[:：]?\s*\n([\s\S]{0,900})/i);

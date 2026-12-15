@@ -24,7 +24,7 @@ import {
   renderReportClosingPage,
   escapeHtml
 } from '../designSystem/components';
-import { renderSummaryFirstPage, buildBirthLine } from '../designSystem/summaryPage';
+import { renderSummaryFirstPage, buildBirthLine, extractSummaryHints } from '../designSystem/summaryPage';
 import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type CompatibilityReportInputData,
@@ -185,13 +185,14 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   const scoreNote = ashtakoota.totalPoints >= 18
     ? (isHindi ? '18 या उससे अधिक गुण पारंपरिक रूप से विवाह के लिए स्वीकार्य माने जाते हैं।' : 'Traditionally, 18 or more out of 36 is considered acceptable for marriage.')
     : (isHindi ? '18 से कम गुण पारंपरिक रूप से कमज़ोर माने जाते हैं; नीचे देखें कि किन बातों पर मेहनत करनी होगी।' : 'Below 18 is traditionally seen as weak; the pages ahead show exactly where the work lies.');
+  const hints = extractSummaryHints((data as any).reportText);
   const coverHtml = renderSummaryFirstPage({
     isHindi,
     reportTitle: isHindi ? 'कुंडली मिलान' : 'Compatibility Analysis',
     seekerName: `${partnerA.name} & ${partnerB.name}`,
     birthLine: `${partnerA.name}: ${buildBirthLine(partnerA.dob, partnerA.tob, partnerA.pob, isHindi)}  |  ${partnerB.name}: ${buildBirthLine(partnerB.dob, partnerB.tob, partnerB.pob, isHindi)}`,
     orderId,
-    headline: isHindi ? ashtakoota.summaryHi : ashtakoota.summaryEn,
+    headline: hints.oneLine || (isHindi ? ashtakoota.summaryHi : ashtakoota.summaryEn),
     score: {
       label: isHindi ? 'गुण मिलान' : 'Gun Milan',
       value: ashtakoota.totalPoints,
@@ -200,6 +201,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     },
     aboutYouTitle: isHindi ? 'आप दोनों के बारे में' : 'About the two of you',
     aboutYou: [
+      ...hints.traits,
       ...(isHindi ? profile.keyStrengthsHi : profile.keyStrengthsEn).slice(0, 2),
       ...(isHindi ? profile.growthAreasHi : profile.growthAreasEn).slice(0, 1),
       isHindi ? manglik.dynamicSummaryHi : manglik.dynamicSummaryEn

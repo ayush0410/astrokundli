@@ -25,7 +25,7 @@ import {
 import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
-import { renderSummaryFirstPage, buildBirthLine, formatReadableDate } from '../designSystem/summaryPage';
+import { renderSummaryFirstPage, buildBirthLine, formatReadableDate, extractSummaryHints } from '../designSystem/summaryPage';
 import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type RelationshipReportInputData,
@@ -105,13 +105,14 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     }), LOVE_HOUSES), 2);
   } catch (e) { /* summary still renders without month picks */ }
   const ra = profile.relationalArchetype;
+  const hints = extractSummaryHints(data.reportText);
   const coverHtml = renderSummaryFirstPage({
     isHindi,
     reportTitle,
     seekerName: profile.seekerName,
     birthLine: buildBirthLine(profile.dob, profile.tob, profile.pob, isHindi),
     orderId,
-    headline: isHindi ? `${ra.titleHi}। ${ra.natureHi}` : `${ra.titleEn}. ${ra.natureEn}`,
+    headline: hints.oneLine || (isHindi ? `${ra.titleHi}। ${ra.natureHi}` : `${ra.titleEn}. ${ra.natureEn}`),
     keyFacts: [
       { label: isHindi ? 'विवाह भाव (7वां)' : 'Marriage house (7th)', value: profile.seventhHouseSignName, note: isHindi ? `स्वामी ${profile.seventhHouseRuler}` : `Ruled by ${profile.seventhHouseRuler}` },
       { label: isHindi ? 'चंद्र राशि' : 'Moon sign', value: profile.moonSignName, note: isHindi ? 'आप भावनाएं कैसे जीते हैं' : 'How you handle feelings' },
@@ -119,10 +120,11 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     ],
     aboutYouTitle: isHindi ? 'रिश्तों में आप' : 'You in relationships',
     aboutYou: [
+      ...hints.traits,
       ...(isHindi ? ra.strengthsHi : ra.strengthsEn).slice(0, 1),
       ...(isHindi ? ra.partnerNeedsHi : ra.partnerNeedsEn).slice(0, 1),
       ...(isHindi ? ra.challengesHi : ra.challengesEn).slice(0, 1)
-    ],
+    ].slice(0, 3),
     bestPeriod: lovePicks.best.length ? {
       label: isHindi ? 'रिश्तों के लिए अच्छे महीने' : 'Good months for love and commitment',
       when: lovePicks.best.map(m => monthLabel(m, isHindi)).join(' · '),

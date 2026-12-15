@@ -22,6 +22,7 @@ import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstruct
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
 import { getForecastYear } from "./src/lib/forecastYear";
+import { calculateMonthlyTransits, formatMonthlyTransitsForPrompt } from "./src/lib/astrology/monthlyTransits";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
 import { calculateAstrologyFactSheet, calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
 import { validateAndSanitizeReportText } from "./src/reportFramework/engine/outputValidator";
@@ -1414,6 +1415,42 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   }
 
+
+/**
+ * Shared prompt rules that make reports feel personal instead of generic.
+ * The summary markers are parsed by the report generators for page 1.
+ */
+function buildSpecificityRules(seekerName: string): string {
+  return `
+    SPECIFICITY RULES (MOST IMPORTANT):
+    - Every observation must be tied to a specific placement in the fact sheet (sign, house, Nakshatra, Dasha) and explained in plain words.
+    - Do NOT write anything that would be true for almost anyone ("you value relationships", "you work hard", "balance is important"). If a sentence could be pasted into another person's report unchanged, rewrite it or drop it.
+    - Include at least two observations that would surprise or delight ${seekerName}: a concrete habit, preference or reaction that follows from their chart.
+    - Prefer concrete examples from Indian everyday life (family WhatsApp groups, office appraisals, festive spending, EMIs, in-laws, exam season) over abstract wording.
+    - Use real dates and month names whenever you talk about timing. Never write "Month 1" or "Q3" without the actual months.
+    - Do not praise the report itself (no "surprisingly accurate", "verified", "premium").
+  `;
+}
+
+function buildSummaryMarkerRules(isJson: boolean): string {
+  if (isJson) {
+    return `
+    PAGE-1 SUMMARY FIELDS (add these two keys to the JSON object):
+    - "inOneLine": one specific sentence that sums the reader up, naming something concrete from their chart in plain words.
+    - "thingsPeopleMayNotKnow": an array of exactly 3 short, specific traits, each tied to a different placement.
+    `;
+  }
+  return `
+    START YOUR RESPONSE WITH EXACTLY THESE LINES (keep the two marker labels in English even when writing in Hindi; the text after them follows the target language):
+    IN ONE LINE: <one specific sentence that sums the reader up, naming something concrete from their chart in plain words>
+    THINGS PEOPLE MAY NOT KNOW ABOUT YOU:
+    - <specific trait tied to one placement>
+    - <specific trait tied to a different placement>
+    - <specific trait tied to a third placement>
+    Then continue with the rest of the report.
+  `;
+}
+
 function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
   const seekerName = data.name || data.seekerName || 'Seeker';
   const dob = data.dob || 'Not Provided';
@@ -1450,7 +1487,22 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
       ? `${astroData.factSheet.currentDasha.activeMahadasha} Mahadasha, ${astroData.factSheet.currentDasha.activeAntardasha} Antardasha`
       : 'Active Dasha cycle';
 
+    let monthlyTransitBlock = '';
+    try {
+      monthlyTransitBlock = formatMonthlyTransitsForPrompt(calculateMonthlyTransits({
+        moonSignIndex: natalMoonSignIdx,
+        lagnaSignIndex: natalAscSignIdx,
+        startYear: currentYear,
+        startMonthIndex: 0,
+        months: 12
+      }));
+    } catch (e) { monthlyTransitBlock = ''; }
+
     transitBlock = `
+    MONTH-BY-MONTH TRANSITS FOR ${currentYear} (REAL POSITIONS ON THE 15TH OF EACH MONTH, HOUSES COUNTED FROM THE NATAL MOON):
+${monthlyTransitBlock}
+    - Write each month's theme, best action, what to avoid and explanation so they match that month's supportive and challenging transits above. Higher-scoring months must read as better months; lower-scoring months must read as slower ones. Mention Mercury retrograde months for paperwork and communication.
+
     EXACT ANNUAL TRANSIT ACTIVATIONS FOR ${currentYear} (CALCULATED DETERMINISTICALLY):
     - Jupiter (Guru) transit: In ${tp.Jupiter.sign} (${tp.Jupiter.degreeInSign.toFixed(1)}°) -> Placed in House ${jupH_Lagna} from Ascendant, and House ${jupH_Moon} from Moon.
     - Saturn (Shani) transit: In ${tp.Saturn.sign} (${tp.Saturn.degreeInSign.toFixed(1)}°) -> Placed in House ${satH_Lagna} from Ascendant, and House ${satH_Moon} from Moon.
@@ -1470,6 +1522,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: ${currentYear} Life Forecast Report
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
 
     ${factSheetPrompt}
 
@@ -1659,7 +1712,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
       "monthlyCalendar": [
         {
           "monthName": "January ${currentYear}",
-          "badgeText": "Steady Setup",
+          "badgeText": "2-3 word label for this month",
           "bg": "#EFF6FF",
           "border": "#BFDBFE",
           "color": "#1D4ED8",
@@ -1671,7 +1724,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "February ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1683,7 +1736,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "March ${currentYear}",
-          "badgeText": "Peak Velocity",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF3C7",
           "border": "#FDE68A",
           "color": "#B45309",
@@ -1695,7 +1748,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "April ${currentYear}",
-          "badgeText": "Mindful Pacing",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FFFBEB",
           "border": "#FDE68A",
           "color": "#92400E",
@@ -1707,7 +1760,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "May ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1719,7 +1772,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "June ${currentYear}",
-          "badgeText": "Patience Phase",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF2F2",
           "border": "#FECACA",
           "color": "#B91C1C",
@@ -1731,7 +1784,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "July ${currentYear}",
-          "badgeText": "Strategic Reflection",
+          "badgeText": "2-3 word label for this month",
           "bg": "#F3E8FF",
           "border": "#DDD6FE",
           "color": "#6B21A8",
@@ -1743,7 +1796,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "August ${currentYear}",
-          "badgeText": "Peak Velocity",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1755,7 +1808,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "September ${currentYear}",
-          "badgeText": "Steady Setup",
+          "badgeText": "2-3 word label for this month",
           "bg": "#EFF6FF",
           "border": "#BFDBFE",
           "color": "#1D4ED8",
@@ -1767,7 +1820,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "October ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF3C7",
           "border": "#FDE68A",
           "color": "#B45309",
@@ -1779,7 +1832,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "November ${currentYear}",
-          "badgeText": "Consolidation",
+          "badgeText": "2-3 word label for this month",
           "bg": "#F8FAFC",
           "border": "#CBD5E1",
           "color": "#334155",
@@ -1791,7 +1844,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "December ${currentYear}",
-          "badgeText": "Renewal",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FFFDF5",
           "border": "#FDE68A",
           "color": "#78350F",
@@ -1877,27 +1930,27 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
           "observation": "Relational commitment style observation"
         },
         {
-          "category": "Core Operational Blind Spot",
+          "category": "A blind spot",
           "observation": "Key blind spot and growth awareness"
         }
       ],
       "turningPoints": [
         {
-          "timeWindow": "Primary Active Period (e.g. January 1 – November 27, 2026)",
+          "timeWindow": "Exact dates of the current Dasha sub-period within the year, from the fact sheet",
           "title": "1. A Good Time to Grow and Explore New Opportunities",
           "opportunity": "Plain language opportunity for career, money, or personal growth",
           "reason": "Simple astrological explanation of what the chart indicates",
           "action": "Practical step the user can take"
         },
         {
-          "timeWindow": "Phase Transition Point (e.g. November 27, 2026)",
+          "timeWindow": "Exact date the next Dasha sub-period begins, if it falls in the year",
           "title": "2. Time for Review and New Priorities",
           "opportunity": "Helpful turning point in daily life",
           "reason": "Simple astrological explanation",
           "action": "Practical, realistic step"
         },
         {
-          "timeWindow": "Subsequent Sub-Period (e.g. November 27 – December 31, 2026)",
+          "timeWindow": "Exact dates of the following sub-period within the year",
           "title": "3. Focused Work and Skill Building",
           "opportunity": "Opportunity to learn and refine skills",
           "reason": "Simple astrological explanation",
@@ -1966,6 +2019,8 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: Career & Wealth Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(false)}
 
     ${factSheetPrompt}
 
@@ -2034,6 +2089,8 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
     RELATIONSHIP STATUS: ${relStatus}
     REPORT TYPE: Relationship & Marriage Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(false)}
 
     ${factSheetPrompt}
 
@@ -2106,6 +2163,8 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
     PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
     REPORT TYPE: Relationship Compatibility Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(`${partnerA} and ${partnerB}`)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2148,7 +2207,7 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
 
     JSON SCHEMA:
     {
-      "gunMilanScore": 28,
+      "gunMilanScore": "<the exact Gun Milan total from the fact sheet>",
       "gunRating": "Strong Astakoota Synergy",
       "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
       "manglikStatus": "Balanced Mars Energy",
@@ -2158,11 +2217,11 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
       "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
       "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
       "scorecards": [
-        { "dimension": "Emotional Compatibility", "score": 88, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Communication & Intellect", "score": 84, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Long-term Value Alignment", "score": 86, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Intimacy & Physical Synergy", "score": 82, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Spiritual & Karmic Harmony", "score": 85, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
+        { "dimension": "Emotional Compatibility", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Communication & Intellect", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Long-term Value Alignment", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Intimacy & Physical Synergy", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+        { "dimension": "Spiritual & Karmic Harmony", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
       ],
       "relationshipPillars": [
         {
@@ -2238,6 +2297,8 @@ function buildBasicPrompt(data: any, astroData: any, currentDateStr: string, cur
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: Basic Kundli Report (Discover Yourself)
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(false)}
 
     ${factSheetPrompt}
 
@@ -3127,6 +3188,8 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
           PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
           REPORT TYPE: ${data.plan || 'Compatibility Analysis'}
           TARGET LANGUAGE: ${data.lang || 'en'}
+          ${buildSpecificityRules(`${data.name || 'Partner A'} and ${data.partnerName || 'Partner B'}`)}
+          ${buildSummaryMarkerRules(true)}
 
           CONSULTANT VOICE & TONE GUIDELINES:
           1. TONE & PERSONA: Speak in the calm, measured, objective, and deeply empathetic voice of a master Vedic astrologer with decades of experience counseling couples. Your goal is to guide, empower, and provide clarity — not to impress, exaggerate, sell, or generate hype. Avoid fear-mongering, alarmist language, or superficial cheerleading.
@@ -3161,7 +3224,7 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
 
           JSON SCHEMA:
           {
-            "gunMilanScore": 28,
+            "gunMilanScore": "<the exact Gun Milan total from the fact sheet>",
             "gunRating": "Strong Astakoota Synergy",
             "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
             "manglikStatus": "Balanced Mars Energy",
@@ -3171,11 +3234,11 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
             "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
             "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
             "scorecards": [
-              { "dimension": "Emotional Compatibility", "score": 88, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Communication & Intellect", "score": 84, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Long-term Value Alignment", "score": 86, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Intimacy & Physical Synergy", "score": 82, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Spiritual & Karmic Harmony", "score": 85, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
+              { "dimension": "Emotional Compatibility", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+              { "dimension": "Communication & Intellect", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+              { "dimension": "Long-term Value Alignment", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+              { "dimension": "Intimacy & Physical Synergy", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
+              { "dimension": "Spiritual & Karmic Harmony", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
             ],
             "relationshipPillars": [
               {

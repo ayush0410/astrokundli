@@ -33,7 +33,7 @@ import {
   explainFocusedMonth,
   monthLabel
 } from '../../lib/astrology/monthlyTransits';
-import { renderSummaryFirstPage, buildBirthLine, formatReadableDate } from '../designSystem/summaryPage';
+import { renderSummaryFirstPage, buildBirthLine, formatReadableDate, extractSummaryHints } from '../designSystem/summaryPage';
 
 export interface CareerReportInputData {
   seekerName?: string;
@@ -966,20 +966,21 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     careerPicks = pickBestAndCarefulMonths(months, 2);
   } catch (e) { /* summary still renders without month picks */ }
   const arch = profile.archetype;
+  const hints = extractSummaryHints(data.reportText);
   const coverHtml = renderSummaryFirstPage({
     isHindi,
     reportTitle,
     seekerName,
     birthLine: buildBirthLine(profile.dob, profile.tob, profile.pob, isHindi),
     orderId,
-    headline: isHindi ? `${arch.titleHi}। ${arch.natureHi}` : `${arch.titleEn}. ${arch.natureEn}`,
+    headline: hints.oneLine || (isHindi ? `${arch.titleHi}। ${arch.natureHi}` : `${arch.titleEn}. ${arch.natureEn}`),
     keyFacts: [
       { label: isHindi ? 'करियर भाव (10वां)' : 'Career house (10th)', value: profile.tenthHouseSignName, note: isHindi ? `स्वामी ${profile.tenthHouseRuler}` : `Ruled by ${profile.tenthHouseRuler}` },
       { label: isHindi ? 'आमदनी भाव (11वां)' : 'Income house (11th)', value: profile.eleventhHouseSignName, note: isHindi ? `स्वामी ${profile.eleventhHouseRuler}` : `Ruled by ${profile.eleventhHouseRuler}` },
       { label: isHindi ? 'अभी की दशा' : 'Current period', value: `${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}`, note: isHindi ? `${formatReadableDate(profile.currentDasha.endDate, true)} तक` : `Until ${formatReadableDate(profile.currentDasha.endDate, false)}` }
     ],
     aboutYouTitle: isHindi ? 'काम में आपकी ताक़त' : 'Your strengths at work',
-    aboutYou: (isHindi ? arch.strengthsHi : arch.strengthsEn).slice(0, 3),
+    aboutYou: [...hints.traits, ...(isHindi ? arch.strengthsHi : arch.strengthsEn)].slice(0, 3),
     bestPeriod: careerPicks.best.length ? {
       label: isHindi ? 'करियर के लिए सबसे अच्छे महीने' : 'Best months for career moves',
       when: careerPicks.best.map(m => monthLabel(m, isHindi)).join(' · '),

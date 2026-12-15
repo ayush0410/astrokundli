@@ -45,6 +45,7 @@ import FeatureCarousel from './components/FeatureCarousel';
 import TestimonialCarousel from './components/TestimonialCarousel';
 import { getForecastYear } from './lib/forecastYear';
 import { siteConfig, methodNote } from './siteConfig';
+import reportSummarySample from './assets/report-summary-sample.jpg';
 import PricingCarousel from './components/PricingCarousel';
 import PricingGrid from './components/PricingGrid';
 import StickyMobileCta from './components/StickyMobileCta';
@@ -1338,7 +1339,7 @@ export default function App() {
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     const note = lang === 'en' 
-      ? "Your Vedic Kundli report is currently being processed by our Neural Engine. It will be delivered to your email within minutes. Please save this Order ID for your records."
+      ? "Your Vedic Kundli report is being prepared. It will be delivered to your email within minutes. Please save this Order ID for your records."
       : "आपकी वैदिक कुंडली रिपोर्ट वर्तमान में हमारे न्यूरल इंजन द्वारा संसाधित की जा रही है। यह कुछ ही मिनटों में आपके ईमेल पर पहुंच जाएगी। कृपया इस ऑर्डर आईडी को अपने रिकॉर्ड के लिए सुरक्षित रखें।";
     
     const splitNote = doc.splitTextToSize(note, pageWidth - (margin * 2));
@@ -2022,6 +2023,9 @@ export default function App() {
                           ? "Free · No account needed · PDF in English or Hindi"
                           : "मुफ़्त · कोई अकाउंट नहीं · अंग्रेज़ी या हिंदी में PDF"}
                       </p>
+                      <button type="button" className="lg:hidden text-sm text-slate-300 underline underline-offset-2 cursor-pointer" onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}>
+                        {lang === 'en' ? 'See what a report looks like' : 'देखें रिपोर्ट कैसी दिखती है'}
+                      </button>
                     </motion.div>
 
                     {/* Trust strip */}
@@ -2031,8 +2035,8 @@ export default function App() {
                           <ShieldCheck className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? '100% Secure' : '100% सुरक्षित'}</p>
-                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? '& Private' : 'और निजी'}</p>
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Secure payments' : 'सुरक्षित भुगतान'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'via Razorpay' : 'Razorpay द्वारा'}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -2065,55 +2069,27 @@ export default function App() {
                     </div>
                   </div>
 
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 1.5, ease: "easeOut" }}
-                    className="relative hidden lg:block"
-                  >
-                    <div className="relative w-full aspect-square max-w-[550px] mx-auto group">
-                      {/* Subtle golden orbits floating over the background image to make it living */}
-                      <motion.div 
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
-                        className="absolute -inset-4 rounded-full border border-amber-500/15 z-0 pointer-events-none"
+                  <div className="relative hidden lg:flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}
+                      className="block rounded-lg overflow-hidden shadow-2xl ring-1 ring-white/10 rotate-[1.5deg] hover:rotate-0 transition-transform cursor-pointer max-w-[400px]"
+                      aria-label={lang === 'en' ? 'Open a sample report' : 'नमूना रिपोर्ट खोलें'}
+                    >
+                      <img
+                        src={reportSummarySample}
+                        alt={lang === 'en' ? 'Page 1 of a sample Life Forecast report' : 'नमूना लाइफ फोरकास्ट रिपोर्ट का पहला पेज'}
+                        className="w-full h-auto block"
+                        loading="eager"
                       />
-                      <motion.div 
-                        animate={{ rotate: -360 }}
-                        transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
-                        className="absolute -inset-12 rounded-full border border-amber-500/10 z-0 pointer-events-none border-dashed"
-                      />
-
-                      {/* Interactive glowing particles */}
-                      {[...Array(6)].map((_, i) => (
-                        <motion.div
-                          key={i}
-                          className="absolute w-1.5 h-1.5 bg-amber-400 rounded-full blur-[1px] z-20"
-                          style={{
-                            top: `${30 + Math.random() * 40}%`,
-                            left: `${30 + Math.random() * 40}%`,
-                          }}
-                          animate={{
-                            scale: [1, 1.8, 1],
-                            opacity: [0.1, 0.8, 0.1],
-                            y: [0, -20, 0]
-                          }}
-                          transition={{
-                            duration: 3 + Math.random() * 3,
-                            repeat: Infinity,
-                            delay: i * 0.5,
-                          }}
-                        />
-                      ))}
-                      <motion.div
-                        animate={{ scale: [1, 1.3, 1], opacity: [0.2, 0.5, 0.2] }}
-                        transition={{ duration: 5, repeat: Infinity }}
-                        className="absolute top-1/4 right-1/4 z-30 text-amber-300/30 blur-[2px]"
-                      >
-                        <Sparkles className="w-24 h-24" />
-                      </motion.div>
-                    </div>
-                  </motion.div>
+                    </button>
+                    <p className="mt-4 text-sm text-slate-400">
+                      {lang === 'en' ? 'Page 1 of every report: your summary in 60 seconds. ' : 'हर रिपोर्ट का पहला पेज: 60 सेकंड में आपका सारांश। '}
+                      <button type="button" className="underline underline-offset-2 hover:text-white cursor-pointer" onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}>
+                        {lang === 'en' ? 'See the full sample' : 'पूरा नमूना देखें'}
+                      </button>
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -2159,7 +2135,7 @@ export default function App() {
                   <div>
                     <h2 className="text-3xl md:text-5xl font-serif font-bold mb-6 md:mb-8 leading-tight">{t.whatsInside.title}</h2>
                     <p className="text-slate-400 text-base md:text-lg mb-8 md:mb-12 leading-relaxed">
-                      Every AstroKundli report is a masterwork of mathematical precision and ancient wisdom, processed by our Vedic Neural Engine.
+                      Every report starts with your calculated chart and opens with a one-page summary, so you get the point before the detail.
                     </p>
                     {/* Desktop Buttons Container */}
                     <div className="hidden md:flex flex-col sm:flex-row sm:items-center gap-4 mt-8 flex-wrap">

@@ -177,7 +177,7 @@ const tMap = {
     strengths: "Strengths & Harmonious Anchors",
     challenges: "Key Challenges & Conflict Areas",
     aiTitle: "Astrological Explanation",
-    aiLoading: "Consulting our Vedic neural engine to synthesize detailed insights...",
+    aiLoading: "Preparing your insights...",
     ctaTitleComp: "Want an accurate, comprehensive astronomical match?",
     ctaDescComp: "This complimentary checker analyzes solar alignment. Premium horoscope matching requires matching complete charts (date, time, and exact place of birth) across all 36 gunas (Astagoota matching).",
     ctaBtnComp: "Check Birth Chart Compatibility",
