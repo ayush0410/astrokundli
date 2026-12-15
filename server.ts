@@ -21,6 +21,7 @@ import { generateCompleteBasicReportHTML } from "./src/reportFramework/generator
 import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstructions } from "./src/reportFramework/generators/generateRelationshipReport";
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
+import { getForecastYear } from "./src/lib/forecastYear";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
 import { calculateAstrologyFactSheet, calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
 import { validateAndSanitizeReportText } from "./src/reportFramework/engine/outputValidator";
@@ -2314,7 +2315,7 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
     return buildCompatibilityPrompt(data, astroData, currentDateStr, currentYear);
   }
   if (isYearlyPlan) {
-    return buildYearlyForecastPrompt(data, astroData, currentDateStr, currentYear);
+    return buildYearlyForecastPrompt(data, astroData, currentDateStr, Number(data.forecastYear) || getForecastYear());
   }
   if (isCareerPlan) {
     return buildCareerPrompt(data, astroData, currentDateStr, currentYear);
@@ -2373,7 +2374,8 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
         orderId: data.orderId || ('AK-YF-' + Math.floor(1000 + Math.random() * 9000)),
         isHindi: isHindi || data.lang === 'hi',
         reportText: reportText,
-        astroData: data.astroData
+        astroData: data.astroData,
+        forecastYear: Number(data.forecastYear) || getForecastYear()
       });
       const pdfBuffer = await renderHtmlToPdfBuffer(yearlyHtml);
       return pdfBuffer.toString('base64');
@@ -3512,6 +3514,8 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         marriageMonthYear: marriageMonthYear || null,
         reportIntent: reportIntent || null,
         couponCode: couponCode || null,
+        // The forecast year shown in the plan name at purchase ("2027 Life Forecast"); the report must match it.
+        forecastYear: Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear(),
         status: req.body.status || 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -4222,134 +4226,34 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   apiRouter.get("/testimonials", async (req, res) => {
+    // Only real, order-verified customer reviews are returned. No placeholder or
+    // seeded reviews: showing invented testimonials erodes trust and is misleading.
     try {
       const feedbackCol = collection(db, 'feedback');
       const snap = await getDocs(feedbackCol);
       const list: any[] = [];
       snap.forEach(docSnap => {
-        const item = docSnap.data();
-        if (item && item.rating >= 4) {
-          if (item.comment && typeof item.comment === 'string') {
-            item.comment = item.comment.replace(/Career Zenith/gi, "Career & Wealth Blueprint");
-          }
-          list.push({ id: docSnap.id, ...item });
-        }
+        const item: any = docSnap.data();
+        if (!item || typeof item.comment !== 'string' || !item.comment.trim()) return;
+        const rating = Number(item.rating);
+        if (!(rating >= 1 && rating <= 5)) return;
+        const createdAtMs = item.createdAt?.seconds ? item.createdAt.seconds * 1000 : null;
+        // Public fields only: never expose the order ID.
+        list.push({
+          id: docSnap.id,
+          name: item.isAnonymous ? 'Anonymous' : (item.name || 'Anonymous'),
+          rating,
+          comment: item.comment.replace(/Career Zenith/gi, "Career & Wealth Blueprint"),
+          category: item.category || undefined,
+          verified: Boolean(item.verified && item.orderId),
+          createdAt: createdAtMs ? new Date(createdAtMs).toISOString() : null
+        });
       });
-      list.sort((a, b) => {
-        const timeA = a.createdAt?.seconds || 0;
-        const timeB = b.createdAt?.seconds || 0;
-        return timeB - timeA;
-      });
-      const defaults = [
-        { 
-          id: 'f0', 
-          name: "Vikram & Neha", 
-          rating: 5, 
-          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
-        },
-        { 
-          id: 'f_dhruv', 
-          name: "Dhruv K.", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The detailed timing for my career transitions and financial Mahadasha was spot-on. Highly recommended!" 
-        },
-        { 
-          id: 'f1', 
-          name: "Aarav Sharma", 
-          rating: 5, 
-          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
-        },
-        { 
-          id: 'f2', 
-          name: "Priya Patel", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
-        },
-        { 
-          id: 'f3', 
-          name: "Riya & Dev", 
-          rating: 5, 
-          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
-        },
-        { 
-          id: 'f4', 
-          name: "Sneha T.", 
-          rating: 5, 
-          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
-        },
-        { 
-          id: 'f5', 
-          name: "Ananya S.", 
-          rating: 5, 
-          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
-        },
-        { 
-          id: 'f6', 
-          name: "Rahul Verma", 
-          rating: 4, 
-          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
-        },
-        { 
-          id: 'f7', 
-          name: "Kabir M.", 
-          rating: 5, 
-          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
-        }
-      ];
-      // Combining user generated feedback from firestore on top, followed by premium defaults
-      res.json([...list, ...defaults]);
+      list.sort((a, b) => (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0));
+      res.json(list);
     } catch (err: any) {
       console.error("[GET-TESTIMONIALS-ERR]", err);
-      res.json([
-        { 
-          id: 'f0', 
-          name: "Vikram & Neha", 
-          rating: 5, 
-          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
-        },
-        { 
-          id: 'f1', 
-          name: "Aarav Sharma", 
-          rating: 5, 
-          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
-        },
-        { 
-          id: 'f2', 
-          name: "Priya Patel", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
-        },
-        { 
-          id: 'f3', 
-          name: "Riya & Dev", 
-          rating: 5, 
-          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
-        },
-        { 
-          id: 'f4', 
-          name: "Sneha T.", 
-          rating: 5, 
-          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
-        },
-        { 
-          id: 'f5', 
-          name: "Ananya S.", 
-          rating: 5, 
-          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
-        },
-        { 
-          id: 'f6', 
-          name: "Rahul Verma", 
-          rating: 4, 
-          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
-        },
-        { 
-          id: 'f7', 
-          name: "Kabir M.", 
-          rating: 5, 
-          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
-        }
-      ]);
+      res.json([]);
     }
   });
 
@@ -4477,15 +4381,15 @@ TONE & BEHAVIOR:
 - If the user asks in Hindi or writes in Devanagari/Hinglish, reply in warm, polite Hindi (नमस्ते / प्रणाम).
 - When asked about features, pricing, or orders, provide accurate facts based on the knowledge base below.
 
-LATEST APPLICATION OFFERINGS & PRICING:
-1. **Free Vedic Kundli (₹0)**: Instant Birth Chart calculation, Lagna chart, Navamsha chart, Moon chart, planetary degrees, Nakshatra details, and Vimshottari Dasha overview.
-2. **2026 Life Forecast (Yearly Blueprint) — ₹299 (was ₹999 / 70% OFF)**: 12-month planetary transit breakdown (Jupiter, Saturn, Rahu-Ketu), monthly career, financial & health timing windows, Sade Sati status, and customized remedies.
-3. **Relationship & Marriage Blueprint — ₹299 (was ₹999)**: 7th house analysis, spouse personality traits, marital harmony, marriage timing windows, Manglik Dosha analysis, and practical astrological remedies.
-4. **Career, Wealth & Success Blueprint — ₹299 (was ₹999)**: 10th house & 2nd/11th house analysis, business vs employment direction, promotion/wealth accumulation cycles, transit impacts, and remedies.
-5. **Kundli Milan / Matchmaking (Gun Milan) — ₹349 (was ₹1,199)**: Comprehensive 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana Dosha checks, mental and emotional harmony, physical attraction, longevity, mutual financial growth, and mitigation remedies.
+LATEST APPLICATION OFFERINGS & PRICING (these are the only prices; never mention discounts, "was" prices or offers):
+1. **Discover Yourself — Free Kundli (₹0)**: Birth chart, Ascendant, Moon sign and Nakshatra, personality overview, life tendencies and current Dasha period, as an instant PDF.
+2. **${getForecastYear()} Life Forecast — ₹499**: Month-by-month outlook for the year, best and careful periods with dates, career, money, relationships and health guidance.
+3. **Compatibility Analysis (Kundli Milan) — ₹399**: 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana checks, emotional and practical compatibility, and remedies.
+4. **Relationship & Marriage Blueprint — ₹299**: Relationship style, ideal partner traits, marriage timing windows, Manglik check and remedies.
+5. **Career & Wealth Blueprint — ₹199**: Career strengths, suitable fields, business vs job direction and timing for growth.
 
 DELIVERY & REPORT DETAILS:
-- All reports are authentic multi-page Vedic PDF documents calculated using authentic Brihat Parashara Hora Shastra mathematical ephemeris.
+- All reports are multi-page PDF documents. Positions are calculated with an astronomical ephemeris (Lahiri Ayanamsa) and interpreted using classical Parashari rules.
 - Delivery takes only **1 to 2 minutes** after order confirmation.
 - Reports are delivered automatically to the user's **WhatsApp number** and **Email address** as PDF attachments.
 - Users can also track their order or re-download their report anytime using the **"Track Order"** link in the top menu or by entering their Order ID (AK-XXXXXXXX) here in the chat.
@@ -4494,7 +4398,7 @@ SAMPLE REPORTS:
 - Users can preview authentic sample reports for all 5 blueprints directly on the website in both **English and Hindi** before purchasing.
 
 REFUND & ACCURACY GUARANTEE:
-- AstroKundli provides a 100% calculation accuracy guarantee backed by precise Vedic mathematical models.
+- Planetary positions are calculated with a standard astronomical ephemeris and Lahiri Ayanamsa. Interpretations are guidance, not guarantees; never promise outcomes.
 - If a technical error occurs during generation, the system automatically triggers a full refund.
 - Since reports are personalized, custom-generated digital products, completed and delivered reports are non-refundable.
 
@@ -4544,16 +4448,16 @@ If order details are provided in [ORDER INFORMATION RETRIEVED FROM DATABASE]:
 
         if (lower.includes('price') || lower.includes('cost') || lower.includes('fees') || lower.includes('rate') || lower.includes('kitna') || lower.includes('charge')) {
           if (isHindi) {
-            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त बुनियादी कुंडली: ₹0\n• 2026 वार्षिक भविष्यफल: ₹299\n• विवाह एवं संबंध विश्लेषण: ₹299\n• करियर एवं धन विश्लेषण: ₹299\n• कुंडली मिलान (गुण मिलान): ₹349`;
+            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त कुंडली (Discover Yourself): ₹0\n• ${getForecastYear()} वार्षिक भविष्यफल: ₹499\n• कुंडली मिलान / अनुकूलता: ₹399\n• विवाह एवं संबंध ब्लूप्रिंट: ₹299\n• करियर एवं धन ब्लूप्रिंट: ₹199`;
           }
-          return `Namaste! Here are our current plans:\n• Free Basic Kundli: ₹0\n• 2026 Yearly Forecast: ₹299\n• Relationship & Marriage Blueprint: ₹299\n• Career & Wealth Blueprint: ₹299\n• Kundli Milan / Matchmaking (Gun Milan): ₹349`;
+          return `Namaste! Here are our current plans:\n• Free Kundli (Discover Yourself): ₹0\n• ${getForecastYear()} Life Forecast: ₹499\n• Compatibility Analysis (Kundli Milan): ₹399\n• Relationship & Marriage Blueprint: ₹299\n• Career & Wealth Blueprint: ₹199`;
         }
 
         if (lower.includes('match') || lower.includes('milan') || lower.includes('gun') || lower.includes('compatibility') || lower.includes('shadi') || lower.includes('marriage')) {
           if (isHindi) {
-            return `प्रणाम! हाँ, हम ₹349 में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
+            return `प्रणाम! हाँ, हम ₹399 में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
           }
-          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹349.`;
+          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹399.`;
         }
 
         if (lower.includes('accurate') || lower.includes('accuracy') || lower.includes('astronomy') || lower.includes('vedic')) {

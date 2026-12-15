@@ -143,7 +143,7 @@ export default function PricingCarousel({
                 }}
                 className={`absolute p-6 sm:p-7 rounded-[32px] border transition-all duration-300 flex flex-col justify-between text-left h-[490px] sm:h-[530px] pointer-events-auto cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-br from-[#0c0633] to-[#030014] border-amber-500 shadow-[0_0_35px_rgba(245,158,11,0.22),_0_0_20px_rgba(249,115,22,0.1)] ring-1 ring-amber-500/20'
+                    ? 'bg-gradient-to-br from-[#0f1422] to-[#0b0f19] border-amber-500 ring-1 ring-amber-500/20'
                     : 'bg-slate-950/90 border-slate-800 shadow-sm hover:border-amber-400/45'
                 }`}
               >
@@ -159,7 +159,7 @@ export default function PricingCarousel({
                     </span>
                   ) : plan.id === 'career' ? (
                     <span className="px-3.5 py-1 rounded-full font-extrabold uppercase tracking-widest text-[8px] shadow-md text-white bg-amber-600 block text-center whitespace-nowrap">
-                      {lang === 'en' ? "Wealth Code" : "धन योग"}
+                      {lang === 'en' ? "Career & money" : "करियर एवं धन"}
                     </span>
                   ) : plan.id === 'yearly' ? (
                     <span className="px-3.5 py-1 rounded-full font-extrabold uppercase tracking-widest text-[8px] shadow-md text-white bg-amber-700 block text-center whitespace-nowrap">

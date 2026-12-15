@@ -148,7 +148,7 @@ export default function FeatureCarousel({
                 }}
                 className={`absolute p-6 sm:p-8 rounded-2xl border backdrop-blur-md transition-all duration-300 flex flex-col items-start justify-between text-left h-[230px] sm:h-[260px] pointer-events-auto cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-br from-white/10 to-white/5 border-amber-500/50 shadow-[0_0_30px_rgba(245,158,11,0.25),_0_0_30px_rgba(168,85,247,0.15)] ring-1 ring-amber-500/30'
+                    ? 'bg-gradient-to-br from-white/10 to-white/5 border-amber-500/50 ring-1 ring-amber-500/30'
                     : 'bg-white/5 border-white/10 shadow-none hover:border-white/20'
                 }`}
               >

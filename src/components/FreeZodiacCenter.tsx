@@ -488,13 +488,12 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
   };
 
   return (
-    <section id="free-features" className="py-16 md:py-24 px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] text-white border-t border-white/5 relative overflow-hidden">
+    <section id="free-features" className="py-16 md:py-24 px-6 bg-gradient-to-b from-[#0F172A] to-[#0b0f19] text-white border-t border-white/5 relative overflow-hidden">
       <div className="max-w-6xl mx-auto relative z-10">
         
         {/* Header Section */}
         <div className="text-center mb-10 md:mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 rounded-full border border-amber-500/20 text-amber-400 font-extrabold uppercase tracking-widest text-xs mb-3">
-            <Sparkles className="w-3.5 h-3.5 animate-spin-slow" /> {lang === 'en' ? "Love & Compatibility" : "प्यार और अनुकूलता"}
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 rounded-full border border-amber-500/20 text-amber-400 font-extrabold uppercase tracking-widest text-xs mb-3"> {lang === 'en' ? "Love & Compatibility" : "प्यार और अनुकूलता"}
           </div>
           <h2 className="text-3xl md:text-5xl font-serif font-bold text-white drop-shadow-md mb-3">{t.title}</h2>
           <p className="text-slate-300 max-w-2xl mx-auto italic text-sm md:text-base leading-relaxed">
@@ -544,7 +543,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
               
               {!compResult && !isAnalyzingComp ? (
                 /* 1. Zodiac Selection Form (Centered, Single-column) */
-                <div className="max-w-xl mx-auto bg-[#0f0b34]/60 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-indigo-950/40 flex flex-col gap-5">
+                <div className="max-w-xl mx-auto bg-[#0f0b34]/60 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-slate-950/40 flex flex-col gap-5">
                   <div className="flex items-center gap-3 border-b border-white/5 pb-3.5">
                     <div className="p-2 bg-rose-500/10 rounded-xl text-rose-400">
                       <Heart className="w-4 h-4 fill-current" />
@@ -666,7 +665,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                       type="submit"
                       className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white py-3.5 px-6 rounded-xl font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-md cursor-pointer mt-2 border border-amber-400/20"
                     >
-                      {t.checkBtn} <Sparkles className="w-4 h-4 text-amber-200" />
+                      {t.checkBtn}
                     </button>
 
                     <div className="text-center pt-2 border-t border-white/5 mt-3">
@@ -709,7 +708,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
 
                   {compResult && !isAnalyzingComp && (() => {
                     return (
-                      <div className="bg-[#0f0b34]/60 backdrop-blur-md p-6 md:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-indigo-950/40 space-y-6 text-white">
+                      <div className="bg-[#0f0b34]/60 backdrop-blur-md p-6 md:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-slate-950/40 space-y-6 text-white">
                         
                         {/* Upper Control Bar with reset button */}
                         <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pb-4 border-b border-white/5 w-full">
@@ -835,8 +834,8 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                               { label: t.friendship, value: compResult.friendship, color: "bg-sky-500" },
                               { label: t.marriage, value: compResult.marriage, color: "bg-emerald-500" },
                               { label: t.communication, value: compResult.communication, color: "bg-amber-500" },
-                              { label: t.trust, value: compResult.trust, color: "bg-purple-500" },
-                              { label: t.emotional, value: compResult.emotionalConnection, color: "bg-pink-500" },
+                              { label: t.trust, value: compResult.trust, color: "bg-slate-500" },
+                              { label: t.emotional, value: compResult.emotionalConnection, color: "bg-rose-500" },
                             ].map((dim, idx) => (
                               <div key={idx} className="p-3 bg-[#130f3a]/40 rounded-xl border border-white/5 shadow-inner">
                                 <div className="flex justify-between items-center mb-1">
@@ -942,7 +941,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
               
               {/* Selector for Matchmaking */}
               {!showMatchResult && !isAnalyzingMatch && (
-                <div className="bg-[#0f0b34]/60 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-indigo-950/40 max-w-xl mx-auto space-y-5">
+                <div className="bg-[#0f0b34]/60 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/10 shadow-2xl shadow-slate-950/40 max-w-xl mx-auto space-y-5">
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-amber-500/10 rounded-xl text-amber-400">
                       <UserCheck className="w-4 h-4" />
@@ -1003,7 +1002,7 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                       onClick={handleCalculateMatchesSubmit}
                       className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white font-extrabold uppercase tracking-widest text-xs py-3.5 px-6 rounded-xl hover:from-amber-600 hover:to-orange-600 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-md cursor-pointer border border-amber-400/20"
                     >
-                      <Sparkles className="w-4 h-4 text-amber-200" />
+                     
                       {lang === 'en' ? "Find My Best Matches" : "सर्वश्रेष्ठ जोड़ियां खोजें"}
                     </button>
 
@@ -1035,7 +1034,6 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                     <div className="absolute inset-0 rounded-full border-2 border-dashed border-amber-500/40 animate-spin-slow"></div>
                     <div className="absolute inset-1.5 rounded-full border-2 border-transparent border-t-amber-500 border-b-orange-500 animate-spin"></div>
                     <div className="absolute inset-3.5 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-400 shadow-inner">
-                      <Sparkles className="w-5 h-5 animate-pulse" />
                     </div>
                   </div>
                   <div className="space-y-2 relative z-10">
@@ -1112,8 +1110,8 @@ export default function FreeZodiacCenter({ lang, onCtaSelect, activeTab: propAct
                           ...matchResult.challengingMatches.map(item => ({
                             item,
                             label: t.challengingMatch,
-                            badgeStyle: "bg-purple-500/10 text-purple-300 border-purple-500/20",
-                            iconBg: "bg-purple-500/10 border-purple-500/20 text-purple-400"
+                            badgeStyle: "bg-slate-500/10 text-slate-300 border-slate-500/20",
+                            iconBg: "bg-slate-500/10 border-slate-500/20 text-slate-400"
                           })),
                           {
                             item: matchResult.mostDifficultMatch,

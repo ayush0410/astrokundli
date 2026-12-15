@@ -175,10 +175,10 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
             </div>
             <div>
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                {lang === 'en' ? "Trusted by 10,000+ Users Across India & Worldwide" : "भारत एवं विश्वभर में 10,000+ उपयोगकर्ताओं द्वारा विश्वसनीय"}
+                {lang === 'en' ? "Still have a question?" : "अभी भी कोई सवाल है?"}
               </h4>
               <p className="text-[11px] text-slate-300 mt-0.5">
-                {lang === 'en' ? "Authentic, Encrypted & Verified Vedic Astrology Reports" : "प्रामाणिक, एन्क्रिप्टेड एवं सत्यापित वैदिक ज्योतिष रिपोर्ट"}
+                {lang === 'en' ? "Start with the free Kundli and see the format before you pay for anything." : "पहले मुफ़्त कुंडली लें और कुछ भी ख़रीदने से पहले रिपोर्ट का प्रारूप देखें।"}
               </p>
             </div>
           </div>
