@@ -22,6 +22,7 @@ import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstruct
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
 import { getForecastYear } from "./src/lib/forecastYear";
+import { PLAN_PRICES_INR, resolvePlanId, priceAfterCoupon, type PlanId } from "./src/lib/pricing";
 import { calculateMonthlyTransits, formatMonthlyTransitsForPrompt } from "./src/lib/astrology/monthlyTransits";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
 import { calculateAstrologyFactSheet, calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
@@ -579,6 +580,70 @@ export async function createExpressApp() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Payment integrity helpers
+  // The browser decides nothing about price: plan -> server price -> coupon.
+  // ---------------------------------------------------------------------------
+  const paymentTestModeAllowed = process.env.NODE_ENV !== 'production' || process.env.TEST_MODE === 'true';
+
+  const canonicalPlanName = (planId: PlanId, forecastYear: number): string => ({
+    basic: 'Discover Yourself',
+    yearly: `${forecastYear} Life Forecast`,
+    match: 'Compatibility Analysis',
+    marriage: 'Relationship & Marriage Blueprint',
+    career: 'Career & Wealth Blueprint',
+  } as Record<PlanId, string>)[planId];
+
+  /** Server-side price for a plan after an optional coupon (validated against Firestore). */
+  async function computeServerPrice(planId: PlanId, couponCode?: string | null): Promise<{ amount: number; couponApplied: string | null }> {
+    const base = PLAN_PRICES_INR[planId];
+    if (!couponCode || base === 0) return { amount: base, couponApplied: null };
+    try {
+      const code = String(couponCode).toUpperCase().trim();
+      const snap = await getDoc(doc(db, 'coupons', code));
+      if (snap.exists() && !snap.data().used) {
+        return { amount: priceAfterCoupon(base, snap.data().discount || 100), couponApplied: code };
+      }
+    } catch (e: any) {
+      console.warn('[PRICING] Coupon lookup failed, charging full price:', e?.message);
+    }
+    return { amount: base, couponApplied: null };
+  }
+
+  /**
+   * Confirm a paid order really was paid, for the right order and at least the right amount.
+   * Accepts either the flag set by /verify-payment or a direct check with Razorpay.
+   */
+  async function confirmPaidOrder(orderId: string, paymentId: string | undefined, existing: any, minAmountInr: number): Promise<{ ok: boolean; reason?: string; amountInr?: number }> {
+    if (existing?.paymentVerified === true) {
+      return { ok: true, amountInr: Number(existing.expectedAmount ?? existing.amount) || minAmountInr };
+    }
+    const isTestPayment = typeof paymentId === 'string' && paymentId.startsWith('pay_test_');
+    if (isTestPayment) {
+      return paymentTestModeAllowed ? { ok: true, amountInr: minAmountInr } : { ok: false, reason: 'Test payments are not accepted.' };
+    }
+    if (!paymentId) return { ok: false, reason: 'Missing payment ID.' };
+    if (!key_id || !key_secret) return { ok: false, reason: 'Payment gateway not configured.' };
+    try {
+      const razorpay = new Razorpay({ key_id, key_secret });
+      const payment: any = await razorpay.payments.fetch(paymentId);
+      if (!payment || !['captured', 'authorized'].includes(payment.status)) {
+        return { ok: false, reason: `Payment status is ${payment?.status || 'unknown'}.` };
+      }
+      const order: any = payment.order_id ? await razorpay.orders.fetch(payment.order_id) : null;
+      if (!order || (order.receipt !== orderId && order.notes?.custom_order_id !== orderId)) {
+        return { ok: false, reason: 'Payment does not belong to this order.' };
+      }
+      if (Number(payment.amount) < Math.round(minAmountInr * 100)) {
+        return { ok: false, reason: 'Amount paid is lower than the plan price.' };
+      }
+      return { ok: true, amountInr: Number(payment.amount) / 100 };
+    } catch (e: any) {
+      console.error('[PAYMENT-CHECK] Razorpay lookup failed:', e?.message);
+      return { ok: false, reason: 'Could not confirm payment with Razorpay.' };
+    }
+  }
+
   // Mount API routes on the router
   apiRouter.get("/razorpay-key", (req, res) => {
     res.json({ keyId: key_id || '', isTestMode: !key_id || !key_secret || process.env.TEST_MODE === 'true' });
@@ -616,7 +681,27 @@ export async function createExpressApp() {
         !key_id ||
         !key_secret;
 
-      const finalAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+      if (useTestMode && !paymentTestModeAllowed) {
+        console.error('[CREATE-ORDER-ERR] Razorpay keys missing in production; refusing to create a test-mode order.');
+        return res.status(503).json({ error: "Payment gateway is temporarily unavailable. Please try again." });
+      }
+
+      // Never trust the browser's amount: price comes from the plan, minus a validated coupon.
+      const planId = resolvePlanId(req.body.planId, plan);
+      if (!planId) {
+        return res.status(400).json({ error: "Unknown report plan." });
+      }
+      if (PLAN_PRICES_INR[planId] === 0) {
+        return res.status(400).json({ error: "This report is free and does not need a payment order." });
+      }
+      const priced = await computeServerPrice(planId, couponCode);
+      const finalAmount = priced.amount;
+      const clientAmount = typeof amount === 'number' ? amount : parseFloat(amount);
+      if (Number.isFinite(clientAmount) && clientAmount !== finalAmount) {
+        console.warn(`[CREATE-ORDER] Client sent amount ${clientAmount} for ${planId}; charging server price ${finalAmount}.`);
+      }
+      const forecastYearForOrder = Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear();
+      const planNameForOrder = resolvePlanId(null, plan) === planId && plan ? plan : canonicalPlanName(planId, forecastYearForOrder);
 
       let orderDataResult: any;
 
@@ -678,12 +763,17 @@ export async function createExpressApp() {
         tob: tob || '',
         birthPlace: birthPlace || '',
         lang: lang || 'English',
-        plan: plan || 'Premium Report',
+        plan: planNameForOrder,
+        planId,
+        forecastYear: forecastYearForOrder,
+        expectedAmount: finalAmount,
+        razorpayOrderId: orderDataResult.id,
+        paymentVerified: false,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
         partnerBirthPlace: partnerBirthPlace || null,
-        couponCode: couponCode || null,
+        couponCode: priced.couponApplied,
         status: 'failed', // Default to failed until payment succeeds and overwrites it in queue-report
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -696,17 +786,28 @@ export async function createExpressApp() {
     }
   });
 
-  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), (req, res) => {
+  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), async (req, res) => {
     try {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = req.body;
       
       if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
         return res.status(400).json({ success: false, error: "Missing Razorpay payment verification parameters" });
       }
 
+      // Record the verified payment on our order, so /queue-report can trust it.
+      const markVerified = async () => {
+        if (!orderId) return;
+        const ref = doc(db, 'reports', String(orderId).toUpperCase().trim());
+        const snap = await getDoc(ref);
+        if (snap.exists() && snap.data().razorpayOrderId === razorpay_order_id) {
+          await updateDoc(ref, { paymentVerified: true, paymentId: razorpay_payment_id, updatedAt: serverTimestamp() });
+        }
+      };
+
       if (!key_secret) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.warn("[VERIFY-PAYMENT] RAZORPAY_KEY_SECRET missing in dev environment. Allowing test fallback.");
+        if (paymentTestModeAllowed && String(razorpay_order_id).startsWith('order_test_')) {
+          console.warn("[VERIFY-PAYMENT] Test mode: accepting test payment without signature.");
+          await markVerified();
           return res.json({ success: true, isTestMode: true });
         }
         return res.status(500).json({ success: false, error: "Razorpay secret key not configured on server" });
@@ -717,7 +818,11 @@ export async function createExpressApp() {
       const expectedSignature = hmac.digest("hex");
 
       if (expectedSignature === razorpay_signature) {
+        await markVerified();
         res.json({ success: true, isTestMode: false });
+      } else if (paymentTestModeAllowed && String(razorpay_order_id).startsWith('order_test_')) {
+        await markVerified();
+        res.json({ success: true, isTestMode: true });
       } else {
         res.status(400).json({ success: false, error: "Invalid payment signature mismatch" });
       }
@@ -3550,13 +3655,45 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         return res.json({ success: true, message: "Report is already processing." });
       }
       
+      // ---- Payment integrity: the plan and amount are decided here, not by the browser ----
+      const existingOrder: any = existingSnap.exists() ? existingSnap.data() : null;
+      const requestedPlanId = resolvePlanId(req.body.planId, plan);
+      const planId: PlanId | null = (existingOrder?.planId as PlanId) || resolvePlanId(null, existingOrder?.plan) || requestedPlanId;
+      if (!planId) {
+        return res.status(400).json({ error: "Unknown report plan." });
+      }
+      if (existingOrder?.planId && requestedPlanId && requestedPlanId !== existingOrder.planId) {
+        console.warn(`[QUEUE] Plan mismatch for ${orderId}: paid for ${existingOrder.planId}, requested ${requestedPlanId}. Using the paid plan.`);
+      }
+      const trustedForecastYear = Number(existingOrder?.forecastYear) || Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear();
+      let trustedAmount = 0;
+      if (PLAN_PRICES_INR[planId] > 0) {
+        const minAmount = Number(existingOrder?.expectedAmount) || (await computeServerPrice(planId, existingOrder?.couponCode || couponCode)).amount;
+        const check = await confirmPaidOrder(orderId, paymentId || existingOrder?.paymentId, existingOrder, minAmount);
+        if (!check.ok) {
+          console.warn(`[QUEUE] Payment not confirmed for ${orderId} (${planId}): ${check.reason}`);
+          return res.status(402).json({ error: `Payment could not be confirmed for this order. ${check.reason || ''}`.trim() });
+        }
+        trustedAmount = check.amountInr ?? minAmount;
+      }
+      const trustedPlanName = (resolvePlanId(null, plan) === planId && plan)
+        ? plan
+        : (existingOrder?.plan && resolvePlanId(null, existingOrder.plan) === planId ? existingOrder.plan : canonicalPlanName(planId, trustedForecastYear));
+      // Everything downstream (routing, worker, refunds) uses the trusted values.
+      req.body.plan = trustedPlanName;
+      req.body.planId = planId;
+      req.body.amount = trustedAmount;
+      req.body.forecastYear = trustedForecastYear;
+      if (!paymentId && existingOrder?.paymentId) req.body.paymentId = existingOrder.paymentId;
+
       // Store amount directly in Rupees
-      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+      const parsedAmount = trustedAmount;
 
       const reportData: any = {
         orderId,
-        paymentId: paymentId || null,
+        paymentId: req.body.paymentId || null,
         amount: parsedAmount,
+        planId,
         name: name || '',
         email: email || 'N/A',
         phone: phone || '',
@@ -3567,7 +3704,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         tob: tob || '',
         birthPlace: birthPlace || '',
         lang: lang || 'English',
-        plan: plan || 'Discover Yourself',
+        plan: trustedPlanName,
         geoData: geoData || null,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
@@ -3576,9 +3713,9 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         relationshipStatus: relationshipStatus || null,
         marriageMonthYear: marriageMonthYear || null,
         reportIntent: reportIntent || null,
-        couponCode: couponCode || null,
+        couponCode: existingOrder?.couponCode ?? (couponCode || null),
         // The forecast year shown in the plan name at purchase ("2027 Life Forecast"); the report must match it.
-        forecastYear: Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear(),
+        forecastYear: trustedForecastYear,
         status: req.body.status || 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -4446,10 +4583,10 @@ TONE & BEHAVIOR:
 
 LATEST APPLICATION OFFERINGS & PRICING (these are the only prices; never mention discounts, "was" prices or offers):
 1. **Discover Yourself — Free Kundli (₹0)**: Birth chart, Ascendant, Moon sign and Nakshatra, personality overview, life tendencies and current Dasha period, as an instant PDF.
-2. **${getForecastYear()} Life Forecast — ₹499**: Month-by-month outlook for the year, best and careful periods with dates, career, money, relationships and health guidance.
-3. **Compatibility Analysis (Kundli Milan) — ₹399**: 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana checks, emotional and practical compatibility, and remedies.
-4. **Relationship & Marriage Blueprint — ₹299**: Relationship style, ideal partner traits, marriage timing windows, Manglik check and remedies.
-5. **Career & Wealth Blueprint — ₹199**: Career strengths, suitable fields, business vs job direction and timing for growth.
+2. **${getForecastYear()} Life Forecast — ₹${PLAN_PRICES_INR.yearly}**: Month-by-month outlook for the year, best and careful periods with dates, career, money, relationships and health guidance.
+3. **Compatibility Analysis (Kundli Milan) — ₹${PLAN_PRICES_INR.match}**: 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana checks, emotional and practical compatibility, and remedies.
+4. **Relationship & Marriage Blueprint — ₹${PLAN_PRICES_INR.marriage}**: Relationship style, ideal partner traits, marriage timing windows, Manglik check and remedies.
+5. **Career & Wealth Blueprint — ₹${PLAN_PRICES_INR.career}**: Career strengths, suitable fields, business vs job direction and timing for growth.
 
 DELIVERY & REPORT DETAILS:
 - All reports are multi-page PDF documents. Positions are calculated with an astronomical ephemeris (Lahiri Ayanamsa) and interpreted using classical Parashari rules.
@@ -4511,16 +4648,16 @@ If order details are provided in [ORDER INFORMATION RETRIEVED FROM DATABASE]:
 
         if (lower.includes('price') || lower.includes('cost') || lower.includes('fees') || lower.includes('rate') || lower.includes('kitna') || lower.includes('charge')) {
           if (isHindi) {
-            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त कुंडली (Discover Yourself): ₹0\n• ${getForecastYear()} वार्षिक भविष्यफल: ₹499\n• कुंडली मिलान / अनुकूलता: ₹399\n• विवाह एवं संबंध ब्लूप्रिंट: ₹299\n• करियर एवं धन ब्लूप्रिंट: ₹199`;
+            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त कुंडली (Discover Yourself): ₹0\n• ${getForecastYear()} वार्षिक भविष्यफल: ₹${PLAN_PRICES_INR.yearly}\n• कुंडली मिलान / अनुकूलता: ₹${PLAN_PRICES_INR.match}\n• विवाह एवं संबंध ब्लूप्रिंट: ₹${PLAN_PRICES_INR.marriage}\n• करियर एवं धन ब्लूप्रिंट: ₹${PLAN_PRICES_INR.career}`;
           }
-          return `Namaste! Here are our current plans:\n• Free Kundli (Discover Yourself): ₹0\n• ${getForecastYear()} Life Forecast: ₹499\n• Compatibility Analysis (Kundli Milan): ₹399\n• Relationship & Marriage Blueprint: ₹299\n• Career & Wealth Blueprint: ₹199`;
+          return `Namaste! Here are our current plans:\n• Free Kundli (Discover Yourself): ₹0\n• ${getForecastYear()} Life Forecast: ₹${PLAN_PRICES_INR.yearly}\n• Compatibility Analysis (Kundli Milan): ₹${PLAN_PRICES_INR.match}\n• Relationship & Marriage Blueprint: ₹${PLAN_PRICES_INR.marriage}\n• Career & Wealth Blueprint: ₹${PLAN_PRICES_INR.career}`;
         }
 
         if (lower.includes('match') || lower.includes('milan') || lower.includes('gun') || lower.includes('compatibility') || lower.includes('shadi') || lower.includes('marriage')) {
           if (isHindi) {
-            return `प्रणाम! हाँ, हम ₹399 में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
+            return `प्रणाम! हाँ, हम ₹${PLAN_PRICES_INR.match} में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
           }
-          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹399.`;
+          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹${PLAN_PRICES_INR.match}.`;
         }
 
         if (lower.includes('accurate') || lower.includes('accuracy') || lower.includes('astronomy') || lower.includes('vedic')) {
@@ -4636,13 +4773,14 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://${req.get('host') || 'astrokundli.ai'}/sitemap.xml
+Sitemap: https://astrokundliai.com/sitemap.xml
 `);
   });
 
   app.get("/sitemap.xml", (req, res) => {
-    const host = req.get('host') || 'astrokundli.ai';
-    const protocol = req.secure ? 'https' : 'http';
+    // Always advertise the canonical domain, whichever host served the request.
+    const host = 'astrokundliai.com';
+    const protocol = 'https';
     res.type("application/xml");
     res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

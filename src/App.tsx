@@ -44,6 +44,7 @@ import FreeToolsSection from './components/FreeToolsSection';
 import FeatureCarousel from './components/FeatureCarousel';
 import TestimonialCarousel from './components/TestimonialCarousel';
 import { getForecastYear } from './lib/forecastYear';
+import { formatPriceInr } from './lib/pricing';
 import { siteConfig, methodNote } from './siteConfig';
 import reportSummarySample from './assets/report-summary-sample.jpg';
 import PricingCarousel from './components/PricingCarousel';
@@ -105,7 +106,7 @@ const content: any = {
         } 
       ] 
     },
-    pricing: { title: "Select Your Kundli", sub: "Start with the free Kundli. Pay only for the report you actually need.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", desc: "Your birth chart, personality and current life period in a short PDF.", features: ["Personality overview", "Life tendencies", "PDF in minutes"], cta: "Get free Kundli" }, { id: 'yearly', name: `${FORECAST_YEAR} Life Forecast`, price: "₹499", desc: "Month-by-month guidance for the year, with the dates that matter.", badge: "Recommended", features: ["Your year on one page", "Month-by-month guide", "Best and careful periods"], cta: "Get the forecast" }, { id: 'match', name: "Compatibility Analysis", price: "₹399", desc: "Kundli matching for two people, explained in plain words.", popular: true, badge: "For couples", features: ["36-point Gun Milan", "Dosha checks", "What to work on together"], cta: "Check compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: "₹299", desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Get the marriage report" }, { id: 'career', name: "Career & Wealth Blueprint", price: "₹199", desc: "Your work strengths, suitable fields and timing for career moves.", features: ["Career strengths", "Suitable fields", "Timing for career moves"], cta: "Get the career report" } ] },
+    pricing: { title: "Select Your Kundli", sub: "Start with the free Kundli. Pay only for the report you actually need.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", desc: "Your birth chart, personality and current life period in a short PDF.", features: ["Personality overview", "Life tendencies", "PDF in minutes"], cta: "Get free Kundli" }, { id: 'yearly', name: `${FORECAST_YEAR} Life Forecast`, price: formatPriceInr('yearly'), desc: "Month-by-month guidance for the year, with the dates that matter.", badge: "Recommended", features: ["Your year on one page", "Month-by-month guide", "Best and careful periods"], cta: "Get the forecast" }, { id: 'match', name: "Compatibility Analysis", price: formatPriceInr('match'), desc: "Kundli matching for two people, explained in plain words.", popular: true, badge: "For couples", features: ["36-point Gun Milan", "Dosha checks", "What to work on together"], cta: "Check compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: formatPriceInr('marriage'), desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Get the marriage report" }, { id: 'career', name: "Career & Wealth Blueprint", price: formatPriceInr('career'), desc: "Your work strengths, suitable fields and timing for career moves.", features: ["Career strengths", "Suitable fields", "Timing for career moves"], cta: "Get the career report" } ] },
     form: { title: "Vedic astrology needs your exact birth time & place to calculate your real planetary positions - that's what makes this more accurate than a sun-sign horoscope.", fields: { name: "Name", dob: "Date of Birth", tob: "Time of Birth", birthPlace: "Birth Place", lang: "Language", type: "Report Type", email: "Email Address", phone: "Contact Number" }, submit: "Proceed to Payment", processing: "Processing...", selectState: "Select State", contactNote: "* Optional: Provide an email to receive your report directly.", langEnglish: "English", langHindi: "Hindi", agreement: { title: "I understand:", items: [ "Planet positions are calculated by our software. The written interpretation is produced with AI and is guidance, not a guarantee.", "No refund shall be processed after successful report generation.", "In case of report generation failure, refund shall be automatically processed." ] }, accuracyNote: "Calculated with Lahiri Ayanamsa" },
     result: {
       queued: {
@@ -188,7 +189,7 @@ const content: any = {
         } 
       ] 
     },
-    pricing: { title: "अपनी कुंडली चुनें", sub: "मुफ़्त कुंडली से शुरू करें। सिर्फ़ उसी रिपोर्ट के लिए भुगतान करें जिसकी आपको ज़रूरत है।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "कुछ मिनटों में PDF"], cta: "मुफ़्त कुंडली पाएं" }, { id: 'yearly', name: `${FORECAST_YEAR} लाइफ फोरकास्ट`, price: "₹499", desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["एक पेज पर आपका साल", "महीने-दर-महीने मार्गदर्शन", "अच्छा और सावधानी वाला समय"], cta: "फोरकास्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: "₹399", desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "जोड़ों के लिए", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता देखें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: "₹299", desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "विवाह रिपोर्ट लें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: "₹199", desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "करियर रिपोर्ट लें" } ] },
+    pricing: { title: "अपनी कुंडली चुनें", sub: "मुफ़्त कुंडली से शुरू करें। सिर्फ़ उसी रिपोर्ट के लिए भुगतान करें जिसकी आपको ज़रूरत है।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "कुछ मिनटों में PDF"], cta: "मुफ़्त कुंडली पाएं" }, { id: 'yearly', name: `${FORECAST_YEAR} लाइफ फोरकास्ट`, price: formatPriceInr('yearly'), desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["एक पेज पर आपका साल", "महीने-दर-महीने मार्गदर्शन", "अच्छा और सावधानी वाला समय"], cta: "फोरकास्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: formatPriceInr('match'), desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "जोड़ों के लिए", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता देखें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: formatPriceInr('marriage'), desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "विवाह रिपोर्ट लें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: formatPriceInr('career'), desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "करियर रिपोर्ट लें" } ] },
     form: { title: "वैदिक ज्योतिष को आपकी वास्तविक ग्रहों की स्थिति की गणना करने के लिए आपके सटीक जन्म समय और स्थान की आवश्यकता होती है - यही इसे केवल सूर्य-राशि (सन-साइन) राशिफल से अधिक सटीक बनाता है।", fields: { name: "नाम", dob: "जन्म तिथि", tob: "जन्म समय", birthPlace: "जन्म स्थान", lang: "भाषा", type: "रिपोर्ट प्रकार", email: "ईमेल पता", phone: "संपर्क नंबर" }, submit: "भुगतान के लिए आगे बढ़ें", processing: "प्रक्रिया जारी है...", selectState: "राज्य चुनें", contactNote: "* वकल्पक: अपनी रपोर्ट सीधे प्राप्त करने के लिए ईमेल प्रदान करें।", langEnglish: "अंग्रेज़ी", langHindi: "हिंदी", agreement: { title: "मैं समझता/समझती हूँ:", items: [ "ग्रहों की स्थिति हमारे सॉफ़्टवेयर से गणना की जाती है। लिखित व्याख्या AI की मदद से बनती है और यह मार्गदर्शन है, गारंटी नहीं।", "सफल रिपोर्ट जनरेशन के बाद कोई रिफंड प्रक्रिया नहीं की जाएगी।", "रिपोर्ट जनरेशन विफलता के मामले में, रिफंड स्वचालित रूप से प्रोसेस किया जाएगा।" ] }, accuracyNote: "अत्यधिक सटीक वैदिक गणना" },
     result: {
       queued: {
@@ -1500,6 +1501,7 @@ export default function App() {
           birthPlace: formData.birthPlace,
           lang: formData.lang,
           plan: selectedPlan?.name,
+          planId: selectedPlan?.id,
           partnerName: partnerDetails.name || null,
           partnerDob: partnerDetails.dob || null,
           partnerTob: `${partnerDetails.timeHour}:${partnerDetails.timeMinute} ${partnerDetails.timeAmPm}`,
@@ -1528,7 +1530,8 @@ export default function App() {
             razorpay_order_id: orderData.id,
             razorpay_payment_id: testPaymentId,
             razorpay_signature: 'test_signature',
-            isTestMode: true
+            isTestMode: true,
+            orderId: standardOrderId
           })
         });
         const verifyData = await verifyRes.json();
@@ -1563,7 +1566,8 @@ export default function App() {
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
+                razorpay_signature: response.razorpay_signature,
+                orderId: standardOrderId
               })
             });
             const verifyData = await verifyRes.json();
@@ -1673,7 +1677,7 @@ export default function App() {
           countryCode: cc,
           deliveryMethod: currentData.deliveryMethod || 'both',
           dob: currentData.dob, tob: birthTime, birthPlace: currentData.birthPlace, lang: currentData.lang,
-          plan: selectedPlan?.name, status: 'pending', geoData: paymentCtx?.geoData,
+          plan: selectedPlan?.name, planId: selectedPlan?.id, status: 'pending', geoData: paymentCtx?.geoData,
           partnerName: isMatch ? partnerData.name : undefined,
           partnerDob: isMatch ? partnerData.dob : undefined,
           partnerTob: isMatch ? `${partnerData.timeHour}:${partnerData.timeMinute} ${partnerData.timeAmPm}` : undefined,
