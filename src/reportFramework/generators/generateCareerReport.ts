@@ -19,7 +19,6 @@ import {
   renderCallout,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer,
   renderReportClosingPage,
   escapeHtml
 } from '../designSystem/components';
@@ -27,6 +26,14 @@ import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
 import { calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData } from '../../lib/astrology';
+import {
+  calculateMonthlyTransits,
+  focusMonths,
+  pickBestAndCarefulMonths,
+  explainFocusedMonth,
+  monthLabel
+} from '../../lib/astrology/monthlyTransits';
+import { renderSummaryFirstPage, buildBirthLine, formatReadableDate } from '../designSystem/summaryPage';
 
 export interface CareerReportInputData {
   seekerName?: string;
@@ -96,7 +103,7 @@ function cleanMarkdownText(text: string): string {
 }
 
 /**
- * Derives comprehensive, deterministic vocational profile from verified AstrologyFactSheet
+ * Derives comprehensive, deterministic work profile from verified AstrologyFactSheet
  */
 function deriveVocationalProfile(data: CareerReportInputData) {
   const seekerName = data.seekerName || data.name || 'Valued Seeker';
@@ -129,7 +136,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
   const lagnaSignName = isHindi ? SIGNS_HI[lagnaSignIdx] : SIGNS_EN[lagnaSignIdx];
   const lagnaRuler = isHindi ? PLANET_RULERS_HI[lagnaSignIdx] : PLANET_RULERS[lagnaSignIdx];
 
-  // 10th House (Career & Vocational Domain)
+  // 10th House (Career & Work Domain)
   const tenthHouseSignIdx = (lagnaSignIdx + 9) % 12;
   const tenthHouseSignName = isHindi ? SIGNS_HI[tenthHouseSignIdx] : SIGNS_EN[tenthHouseSignIdx];
   const tenthHouseRuler = isHindi ? PLANET_RULERS_HI[tenthHouseSignIdx] : PLANET_RULERS[tenthHouseSignIdx];
@@ -162,25 +169,25 @@ function deriveVocationalProfile(data: CareerReportInputData) {
   if (!housePlanets[1]) housePlanets[1] = ['Lg'];
 
   // 3. Extract Deterministic Dasha Timeline
-  const currentDasha = factSheet?.currentDasha || {
-    mahadasha: 'Jupiter',
-    antardasha: 'Mercury',
-    subPeriodEndDate: '2026-11-27'
-  };
+  // The fact sheet exposes the running period as activeMahadasha / activeAntardasha.
+  // (Reading .mahadasha / .antardasha here used to fall back to Jupiter–Mercury for everyone.)
+  const currentDasha: any = factSheet?.currentDasha || {};
 
-  const mahadashaLord = currentDasha.mahadasha || 'Jupiter';
-  const antardashaLord = currentDasha.antardasha || 'Mercury';
+  const mahadashaLord = currentDasha.activeMahadasha || currentDasha.mahadasha || 'Jupiter';
+  const antardashaLord = currentDasha.activeAntardasha || currentDasha.antardasha || 'Mercury';
 
   // Find active Mahadasha record in factSheet
-  let activeMahadashaRecord = factSheet?.mahadashas?.find((m: any) => m.lord === mahadashaLord);
+  const nowMs = Date.now();
+  let activeMahadashaRecord = factSheet?.mahadashas?.find((m: any) => m.lord === mahadashaLord && (m.startTimestampMs === undefined || (m.startTimestampMs <= nowMs && m.endTimestampMs >= nowMs)))
+    || factSheet?.mahadashas?.find((m: any) => m.lord === mahadashaLord);
   if (!activeMahadashaRecord && factSheet?.mahadashas && factSheet.mahadashas.length > 0) {
     activeMahadashaRecord = factSheet.mahadashas[0];
   }
 
   let activeAntardashaRecord = activeMahadashaRecord?.antardashas?.find((a: any) => a.antardashaLord === antardashaLord);
 
-  const currentPeriodStart = activeAntardashaRecord?.startDateFormatted || '2024-08-21';
-  const currentPeriodEnd = activeAntardashaRecord?.endDateFormatted || currentDasha.subPeriodEndDate || '2026-11-27';
+  const currentPeriodStart = currentDasha.antardashaStartDate || activeAntardashaRecord?.startDateFormatted || '';
+  const currentPeriodEnd = currentDasha.antardashaEndDate || activeAntardashaRecord?.endDateFormatted || currentDasha.subPeriodEndDate || '';
 
   // Build upcoming Antardashas list from factSheet
   const upcomingAntardashas: {
@@ -260,16 +267,16 @@ function deriveVocationalProfile(data: CareerReportInputData) {
     0: { // Aries
       titleEn: "Pioneering Catalyst & Direct Execution Leader",
       titleHi: "अग्रणी प्रवर्तक एवं प्रत्यक्ष निष्पादन नेतृत्व",
-      natureEn: "High-initiative, action-oriented, thrives when launching new initiatives and solving critical operational roadblocks.",
-      natureHi: "उच्च-पहल, कार्य-उन्मुख, नई पहलों को शुरू करने और महत्वपूर्ण परिचालन बाधाओं को हल करने में दक्ष।",
+      natureEn: "High-initiative, action-oriented, thrives when launching new initiatives and solving critical day-to-day roadblocks.",
+      natureHi: "उच्च-पहल, कार्य-उन्मुख, नई पहलों को शुरू करने और महत्वपूर्ण रोज़मर्रा के काम बाधाओं को हल करने में दक्ष।",
       strengthsEn: [
-        "Rapid operational decision-making under time pressure",
+        "Rapid day-to-day decision-making under time pressure",
         "High courage in taking calculated professional initiatives",
         "Natural ability to rally momentum and break through project inertia",
         "Direct, solution-oriented approach to complex challenges"
       ],
       strengthsHi: [
-        "समय के दबाव में त्वरित परिचालन निर्णय लेने की क्षमता",
+        "समय के दबाव में त्वरित रोज़मर्रा के काम निर्णय लेने की क्षमता",
         "सुविचारित व्यावसायिक पहलों को शुरू करने में उच्च साहस",
         "गतिशीलता पैदा करने और परियोजना की सुस्ती को तोड़ने की स्वाभाविक क्षमता",
         "जटिल चुनौतियों के प्रति सीधा और समाधान-उन्मुख दृष्टिकोण"
@@ -284,8 +291,8 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       communicationHi: "प्रत्यक्ष, संक्षिप्त और परिणाम-केंद्रित; लंबी व्याख्याओं के बजाय तत्काल अगले कदमों को प्राथमिकता।",
       decisionStyleEn: "Swift and instinctive; evaluates options quickly and moves directly into implementation.",
       decisionStyleHi: "त्वरित और सहज; विकल्पों का तेजी से मूल्यांकन कर सीधे कार्यान्वयन में कदम बढ़ाते हैं।",
-      riskOrientationEn: "Comfortable with calculated entrepreneurial and strategic risks; prefers forward movement over waiting.",
-      riskOrientationHi: "सुविचारित व्यावसायिक और रणनीतिक जोखिमों में सहज; प्रतीक्षा करने के बजाय आगे बढ़ने को प्राथमिकता।",
+      riskOrientationEn: "Comfortable with calculated business risks; prefers forward movement over waiting.",
+      riskOrientationHi: "सुविचारित व्यावसायिक और जोखिमों में सहज; प्रतीक्षा करने के बजाय आगे बढ़ने को प्राथमिकता।",
       challengesEn: [
         "Tendency to become impatient with slow bureaucratic approval processes",
         "Risk of premature delegation or bypassing detailed process documentation",
@@ -316,7 +323,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "Exceptional perseverance and follow-through on multi-year projects",
         "Prudent commercial judgment and value-retention capability",
         "Consistent execution rhythm and high reliability under steady workloads",
-        "Structured stakeholder management and institutional trust"
+        "Structured colleague management and institutional trust"
       ],
       strengthsHi: [
         "दीर्घकालिक परियोजनाओं में असाधारण निरंतरता और समर्पण",
@@ -342,7 +349,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "Risk of over-polishing deliverables before releasing them to market"
       ],
       challengesHi: [
-        "अचानक होने वाले अनियोजित रणनीतिक बदलावों के प्रति सहज न होना",
+        "अचानक होने वाले अनियोजित बदलावों के प्रति सहज न होना",
         "अप्रकाशित उपकरणों या नए संचालन मॉडलों को अपनाने में संकोच",
         "बाजार में प्रस्तुत करने से पहले कार्यों को अत्यधिक परिष्कृत करने में समय लगना"
       ],
@@ -352,16 +359,16 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "Maintain open dialogues during periods of rapid industry transition"
       ],
       mitigationsHi: [
-        "पूर्ण प्रतिबद्धता से पहले छोटे पायलट प्रोजेक्ट चलाकर अनुकूलनशीलता का अभ्यास करें",
+        "पूर्ण प्रतिबद्धता से पहले छोटे पायलट प्रोजेक्ट चलाकर सुधारशीलता का अभ्यास करें",
         "अत्यधिक परिष्करण से बचने के लिए व्यावहारिक लॉन्च समय-सीमा निर्धारित करें",
         "उद्योग में तेजी से बदलाव के समय खुला संवाद बनाए रखें"
       ]
     },
     2: { // Gemini
-      titleEn: "Strategic Communicator & Agile Synthesis Specialist",
-      titleHi: "रणनीतिक संचारक एवं चपल विश्लेषण विशेषज्ञ",
-      natureEn: "Intellectually agile, commercially articulate, thrives in multi-stakeholder environments, strategic negotiation, and information synthesis.",
-      natureHi: "बौद्धिक रूप से चपल, व्यावसायिक संवाद में कुशल, बहु-हितधारक वातावरण, रणनीतिक बातचीत और सूचना संश्लेषण में दक्ष।",
+      titleEn: "Communicator & Quick Learner",
+      titleHi: "संचारक एवं चपल विश्लेषण विशेषज्ञ",
+      natureEn: "Intellectually agile, commercially articulate, thrives in roles with many people to please, negotiation, and pulling information together.",
+      natureHi: "बौद्धिक रूप से चपल, व्यावसायिक संवाद में कुशल, बहु-हितधारक वातावरण, बातचीत और सूचना संश्लेषण में दक्ष।",
       strengthsEn: [
         "Rapid cognitive absorption of complex domain concepts",
         "Versatile cross-functional communication and negotiation skills",
@@ -374,18 +381,18 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "एक साथ कई समानांतर परियोजनाओं को प्रभावी ढंग से प्रबंधित करने की क्षमता",
         "बाजार के अवसरों की पहचान में तीव्र व्यावसायिक समझ"
       ],
-      workStyleEn: "Dynamic, conversational, and iterative; works best when connecting disparate ideas and translating complex data for stakeholders.",
+      workStyleEn: "Dynamic, conversational, and iterative; works best when connecting disparate ideas and translating complex data for the people involved.",
       workStyleHi: "गतिशील, संवादात्मक और पुनरावृत्त; विविध विचारों को जोड़ने और हितधारकों के लिए जटिल डेटा को सरल बनाने में श्रेष्ठ।",
-      environmentEn: "Thrives in media, technology consulting, strategic advisory, corporate communications, and high-frequency trade/deal structuring.",
-      environmentHi: "मीडिया, प्रौद्योगिकी परामर्श, रणनीतिक सलाह, कॉर्पोरेट संचार और उच्च-आवृत्ति सौदों के वातावरण में अनुकूल।",
+      environmentEn: "Thrives in media, technology consulting, advisory, corporate communications, and high-frequency trade/deal structuring.",
+      environmentHi: "मीडिया, प्रौद्योगिकी परामर्श, सलाह, कॉर्पोरेट संचार और उच्च-आवृत्ति सौदों के वातावरण में अनुकूल।",
       leadershipEn: "Collaborative, consultative, and inspiring; bridges functional silos by clarifying objectives across teams.",
       leadershipHi: "सहयोगात्मक, सलाहकारी और प्रेरक; टीमों के बीच उद्देश्यों को स्पष्ट करके समन्वय स्थापित करते हैं।",
       communicationEn: "Highly articulate, persuasive, and adaptable to diverse audiences and seniority levels.",
       communicationHi: "अत्यधिक स्पष्ट, प्रभावशाली और विभिन्न स्तरों के दर्शकों के अनुसार ढलने में सक्षम।",
       decisionStyleEn: "Data-driven and comparative; evaluates multiple scenarios before determining optimal positioning.",
       decisionStyleHi: "डेटा-आधारित और तुलनात्मक; इष्टतम स्थिति तय करने से पहले कई परिदृश्यों का मूल्यांकन।",
-      riskOrientationEn: "Calculated and opportunity-aware; hedges risks through diversified options and strategic flexibility.",
-      riskOrientationHi: "सुविचारित और अवसर-सचेत; विविध विकल्पों और रणनीतिक लचीलेपन के माध्यम से जोखिम कम करते हैं।",
+      riskOrientationEn: "Calculated and opportunity-aware; hedges risks through diversified options and flexibility.",
+      riskOrientationHi: "सुविचारित और अवसर-सचेत; विविध विकल्पों और लचीलेपन के माध्यम से जोखिम कम करते हैं।",
       challengesEn: [
         "Risk of cognitive dispersion across too many simultaneous initiatives",
         "Difficulty in sustaining interest once the conceptual phase of a project concludes",
@@ -398,7 +405,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       ],
       mitigationsEn: [
         "Select maximum 2-3 primary quarterly priorities and finish them before starting new ones",
-        "Delegate operational maintenance to dependable executors once systems are built",
+        "Delegate day-to-day maintenance to dependable executors once systems are built",
         "Use structured decision checklists with firm time limits"
       ],
       mitigationsHi: [
@@ -410,7 +417,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
     3: { // Cancer
       titleEn: "Institutional Custodian & Protective People Leader",
       titleHi: "संस्थागत संरक्षक एवं संवेदनशील टीम नेतृत्व",
-      natureEn: "High emotional intelligence, protective of institutional values, excels in team alignment, stakeholder trust, and organizational continuity.",
+      natureEn: "High emotional intelligence, protective of institutional values, excels in team alignment, colleague trust, and organizational continuity.",
       natureHi: "उच्च भावनात्मक बुद्धिमत्ता, संस्थागत मूल्यों के प्रति समर्पित, टीम समन्वय, हितधारक विश्वास और निरंतरता में दक्ष।",
       strengthsEn: [
         "Intuitive grasp of team morale and organizational culture",
@@ -447,109 +454,109 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "अनिश्चितता के दौर में तनाव प्रबंधन की चुनौती"
       ],
       mitigationsEn: [
-        "Separate objective business operational requirements from personal emotional bonds",
+        "Separate objective business day-to-day requirements from personal emotional bonds",
         "Document performance criteria transparently to maintain clarity during organizational changes",
         "Establish clear boundaries between professional responsibilities and personal rest"
       ],
       mitigationsHi: [
-        "व्यावसायिक परिचालन आवश्यकताओं को व्यक्तिगत संबंधों से अलग रखकर देखें",
+        "व्यावसायिक रोज़मर्रा के काम आवश्यकताओं को व्यक्तिगत संबंधों से अलग रखकर देखें",
         "बदलाव के समय निष्पक्षता बनाए रखने के लिए प्रदर्शन मानदंडों का स्पष्ट दस्तावेजीकरण करें",
         "व्यावसायिक जिम्मेदारियों और व्यक्तिगत विश्राम के बीच स्पष्ट सीमाएं रखें"
       ]
     },
     4: { // Leo
-      titleEn: "Executive Authority & Strategic Brand Champion",
-      titleHi: "कार्यकारी अधिकार एवं रणनीतिक प्रतिष्ठा नेतृत्व",
-      natureEn: "Natural executive presence, visionary, excels in high-visibility roles, strategic ownership, public representation, and enterprise leadership.",
-      natureHi: "स्वाभाविक कार्यकारी प्रभाव, दूरदर्शी, उच्च-दृश्यता भूमिकाओं, रणनीतिक स्वामित्व, सार्वजनिक प्रतिनिधित्व और संस्थागत नेतृत्व में दक्ष।",
+      titleEn: "Natural Leader & Public Face",
+      titleHi: "अधिकार एवं प्रतिष्ठा नेतृत्व",
+      natureEn: "Natural authority, visionary, excels in high-visibility roles, ownership, public representation, and enterprise leadership.",
+      natureHi: "स्वाभाविक प्रभाव, दूरदर्शी, उच्च-दृश्यता भूमिकाओं, स्वामित्व, सार्वजनिक प्रतिनिधित्व और संस्थागत नेतृत्व में दक्ष।",
       strengthsEn: [
-        "Natural executive presence and command in high-stakes presentations",
+        "Natural authority and command in high-stakes presentations",
         "Strong sense of ownership and accountability for major outcomes",
-        "Inspirational motivation and strategic vision articulation",
+        "Inspirational motivation and vision articulation",
         "High standards for organizational dignity and brand reputation"
       ],
       strengthsHi: [
         "महत्वपूर्ण बैठकों और प्रस्तुतियों में स्वाभाविक अधिकार और प्रभाव",
         "प्रमुख परिणामों के प्रति गहरी जिम्मेदारी और स्वामित्व की भावना",
-        "प्रेरणादायक मार्गदर्शन और रणनीतिक दृष्टि की स्पष्ट अभिव्यक्ति",
+        "प्रेरणादायक मार्गदर्शन और दृष्टि की स्पष्ट अभिव्यक्ति",
         "संस्थागत प्रतिष्ठा और ब्रांड गरिमा के प्रति उच्च मानक"
       ],
       workStyleEn: "Visionary, decisive, and authoritative; focuses on high-impact initiatives that build organizational stature.",
       workStyleHi: "दूरदर्शी, निर्णायक और प्रभावशाली; संस्थागत प्रतिष्ठा बढ़ाने वाले उच्च-प्रभाव कार्यों पर ध्यान केंद्रित करते हैं।",
-      environmentEn: "Executive management, strategic enterprise leadership, entrepreneurship, institutional representation, and creative direction.",
-      environmentHi: "कार्यकारी प्रबंधन, रणनीतिक उद्यम नेतृत्व, उद्यमिता, संस्थागत प्रतिनिधित्व और रचनात्मक निर्देशन में श्रेष्ठ।",
+      environmentEn: "Senior management, enterprise leadership, entrepreneurship, institutional representation, and creative direction.",
+      environmentHi: "प्रबंधन, उद्यम नेतृत्व, उद्यमिता, संस्थागत प्रतिनिधित्व और रचनात्मक निर्देशन में श्रेष्ठ।",
       leadershipEn: "Charismatic, decisive, and generous; commands respect while inspiring teams to achieve ambitious benchmarks.",
       leadershipHi: "प्रभावशाली, निर्णायक और उदार; टीमों को महत्वाकांक्षी लक्ष्यों की ओर प्रेरित करते हुए सम्मान प्राप्त करते हैं।",
-      communicationEn: "Confident, engaging, and authoritative; communicates strategic direction with clarity and conviction.",
-      communicationHi: "आत्मविश्वासी, आकर्षक और आधिकारिक; रणनीतिक दिशा को स्पष्टता और दृढ़ता के साथ संप्रेषित करते हैं।",
+      communicationEn: "Confident, engaging, and authoritative; communicates direction with clarity and conviction.",
+      communicationHi: "आत्मविश्वासी, आकर्षक और आधिकारिक; दिशा को स्पष्टता और दृढ़ता के साथ संप्रेषित करते हैं।",
       decisionStyleEn: "Bold and principle-driven; takes responsibility for big-picture direction with minimal hesitation.",
       decisionStyleHi: "साहसी और सिद्धांत-आधारित; व्यापक दृष्टिकोण के निर्णयों की पूरी जिम्मेदारी लेते हैं।",
-      riskOrientationEn: "Confident and expansionist; willing to take high-visibility strategic risks when backed by strong vision.",
-      riskOrientationHi: "आत्मविश्वासी और विस्तार-उन्मुख; मजबूत दृष्टिकोण होने पर बड़े रणनीतिक कदम उठाने को तत्पर।",
+      riskOrientationEn: "Confident and expansionist; willing to take high-visibility risks when backed by strong vision.",
+      riskOrientationHi: "आत्मविश्वासी और विस्तार-उन्मुख; मजबूत दृष्टिकोण होने पर बड़े कदम उठाने को तत्पर।",
       challengesEn: [
         "Difficulty in accepting micromanagement or highly restrictive procedural constraints",
         "Sensitivity to unconstructive criticism or perceived lack of recognition",
-        "Occasional reluctance to delegate central strategic controls"
+        "Occasional reluctance to delegate central controls"
       ],
       challengesHi: [
         "अत्यधिक नियंत्रण या अत्यंत सीमित प्रक्रियात्मक प्रतिबंधों में असहजता",
         "असंगत आलोचना या मान्यता की कमी के प्रति संवेदनशीलता",
-        "केंद्रीय रणनीतिक नियंत्रणों को दूसरों को सौंपने में कभी-कभी झिझक"
+        "केंद्रीय नियंत्रणों को दूसरों को सौंपने में कभी-कभी झिझक"
       ],
       mitigationsEn: [
-        "Seek roles with genuine executive autonomy and measurable accountability",
-        "View constructive operational feedback as technical refinement rather than personal critique",
-        "Build a trusted core leadership team to share strategic execution weight"
+        "Seek roles with real independence and measurable accountability",
+        "View constructive day-to-day feedback as technical refinement rather than personal critique",
+        "Build a trusted core leadership team to share execution weight"
       ],
       mitigationsHi: [
         "वास्तविक स्वायत्तता और मापने योग्य जवाबदेही वाली भूमिकाओं का चयन करें",
         "रचनात्मक प्रतिक्रिया को व्यक्तिगत आलोचना के बजाय तकनीकी सुधार के रूप में देखें",
-        "रणनीतिक निष्पादन के बोझ को साझा करने के लिए एक विश्वसनीय कोर टीम तैयार करें"
+        "निष्पादन के बोझ को साझा करने के लिए एक विश्वसनीय कोर टीम तैयार करें"
       ]
     },
     5: { // Virgo
-      titleEn: "Systems Architect & Precision Operational Strategist",
-      titleHi: "प्रणाली वास्तुकार एवं सटीक परिचालन रणनीतिकार",
-      natureEn: "Analytical, methodical, rigorous, excels in process optimization, quality governance, risk auditing, and continuous improvement.",
-      natureHi: "विश्लेषणात्मक, व्यवस्थित, सूक्ष्म, प्रक्रिया अनुकूलन, गुणवत्ता नियंत्रण, जोखिम ऑडिट और निरंतर सुधार में दक्ष।",
+      titleEn: "Careful Planner & Problem Solver",
+      titleHi: "प्रणाली वास्तुकार एवं सटीक रोज़मर्रा के काम रणनीतिकार",
+      natureEn: "Analytical, methodical, rigorous, excels in improving processes, quality control, risk auditing, and continuous improvement.",
+      natureHi: "विश्लेषणात्मक, व्यवस्थित, सूक्ष्म, प्रक्रिया सुधार, गुणवत्ता नियंत्रण, जोखिम ऑडिट और निरंतर सुधार में दक्ष।",
       strengthsEn: [
-        "Uncompromising precision and attention to operational detail",
+        "Uncompromising precision and attention to day-to-day detail",
         "Systemic diagnostics: quickly identifies inefficiencies and bottlenecks",
         "High integrity in compliance, financial auditing, and data accuracy",
         "Practical, step-by-step problem-solving methodology"
       ],
       strengthsHi: [
-        "परिचालन बारीकियों में समझौताहीन सटीकता और ध्यान",
+        "रोज़मर्रा के काम बारीकियों में समझौताहीन सटीकता और ध्यान",
         "प्रणालीगत विश्लेषण: प्रक्रियाओं में अक्षमताओं और बाधाओं की त्वरित पहचान",
         "अनुपालन, वित्तीय ऑडिट और डेटा सटीकता में उच्च निष्ठा",
         "व्यावहारिक, चरणबद्ध समस्या समाधान कार्यपद्धति"
       ],
-      workStyleEn: "Structured, systematic, and data-centric; prioritizes operational integrity and predictable, high-quality outcomes.",
-      workStyleHi: "संरचित, व्यवस्थित और डेटा-केंद्रित; परिचालन अखंडता और उच्च गुणवत्ता वाले परिणामों को प्राथमिकता।",
-      environmentEn: "Operations management, technology architecture, quality assurance, financial analysis, consulting, and specialized research.",
-      environmentHi: "परिचालन प्रबंधन, तकनीकी आर्किटेक्चर, गुणवत्ता आश्वासन, वित्तीय विश्लेषण, परामर्श और विशेष अनुसंधान में अनुकूल।",
-      leadershipEn: "Methodical, supportive, and merit-based; guides through clear standards, checklists, and operational clarity.",
+      workStyleEn: "Structured, systematic, and data-centric; prioritizes day-to-day integrity and predictable, high-quality outcomes.",
+      workStyleHi: "संरचित, व्यवस्थित और डेटा-केंद्रित; रोज़मर्रा के काम अखंडता और उच्च गुणवत्ता वाले परिणामों को प्राथमिकता।",
+      environmentEn: "Operations management, technology design, quality assurance, financial analysis, consulting, and specialized research.",
+      environmentHi: "रोज़मर्रा के काम प्रबंधन, तकनीकी आर्किटेक्चर, गुणवत्ता आश्वासन, वित्तीय विश्लेषण, परामर्श और विशेष अनुसंधान में अनुकूल।",
+      leadershipEn: "Methodical, supportive, and merit-based; guides through clear standards, checklists, and day-to-day clarity.",
       leadershipHi: "व्यवस्थित, सहयोगी और योग्यता-आधारित; स्पष्ट मानकों, चेकलिस्ट और कार्यप्रणाली द्वारा मार्गदर्शन।",
       communicationEn: "Precise, structured, and fact-focused; delivers clear, actionable recommendations with supporting evidence.",
       communicationHi: "सटीक, संरचित और तथ्य-केंद्रित; ठोस साक्ष्यों के साथ स्पष्ट और व्यावहारिक सिफारिशें प्रस्तुत करते हैं।",
-      decisionStyleEn: "Analytical and risk-minimizing; evaluates data thoroughly before making operational commitments.",
-      decisionStyleHi: "विश्लेषणात्मक और जोखिम-निवारक; परिचालन निर्णय लेने से पहले डेटा का गहन विश्लेषण।",
+      decisionStyleEn: "Analytical and risk-minimizing; evaluates data thoroughly before making day-to-day commitments.",
+      decisionStyleHi: "विश्लेषणात्मक और जोखिम-निवारक; रोज़मर्रा के काम निर्णय लेने से पहले डेटा का गहन विश्लेषण।",
       riskOrientationEn: "Calculated and risk-averse; systematically mitigates exposure through process controls and buffers.",
       riskOrientationHi: "सुविचारित और जोखिम-सजग; प्रक्रिया नियंत्रण और बफ़र्स के माध्यम से जोखिम को व्यवस्थित रूप से कम करते हैं।",
       challengesEn: [
-        "Perfectionism bottlenecks: spending excessive time on minor operational details",
+        "Perfectionism bottlenecks: spending excessive time on minor day-to-day details",
         "Reluctance to release initiatives before they meet 100% flawless standards",
         "Mental fatigue from continuous critical evaluation of systems and teams"
       ],
       challengesHi: [
-        "पूर्णतावाद की बाधा: अत्यंत छोटी परिचालन बारीकियों पर आवश्यकता से अधिक समय देना",
+        "पूर्णतावाद की बाधा: अत्यंत छोटी रोज़मर्रा के काम बारीकियों पर आवश्यकता से अधिक समय देना",
         "शुरुआती चरण में ही 100% त्रुटिरहित मानक की मांग के कारण परियोजना में विलंब",
         "प्रणालियों और प्रक्रियाओं के निरंतर गहन मूल्यांकन के कारण मानसिक तनाव"
       ],
       mitigationsEn: [
         "Adopt 'good enough for production' standards with iterative post-launch improvements",
         "Define strict time-boxes for review stages to prevent launch delays",
-        "Practice conscious mental detachment from operational tasks during non-work hours"
+        "Practice conscious mental detachment from day-to-day tasks during non-work hours"
       ],
       mitigationsHi: [
         "व्यावहारिक लॉन्च मानक अपनाएं और रिलीज के बाद क्रमिक सुधार जारी रखें",
@@ -558,13 +565,13 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       ]
     },
     6: { // Libra
-      titleEn: "Strategic Diplomat & Commercial Partnership Builder",
-      titleHi: "रणनीतिक कूटनीतिज्ञ एवं व्यावसायिक साझेदारी निर्माता",
-      natureEn: "Diplomatic, balanced, commercially astute, excels in high-stakes negotiations, stakeholder consensus, and strategic alliances.",
-      natureHi: "कूटनीतिक, संतुलित, व्यावसायिक रूप से जागरूक, महत्वपूर्ण समझौतों, हितधारक सहमति और रणनीतिक गठबंधनों में दक्ष।",
+      titleEn: "Diplomat & Deal-Maker Builder",
+      titleHi: "कूटनीतिज्ञ एवं व्यावसायिक साझेदारी निर्माता",
+      natureEn: "Diplomatic, balanced, commercially astute, excels in high-stakes negotiations, agreement among everyone involved, and alliances.",
+      natureHi: "कूटनीतिक, संतुलित, व्यावसायिक रूप से जागरूक, महत्वपूर्ण समझौतों, हितधारक सहमति और गठबंधनों में दक्ष।",
       strengthsEn: [
-        "Exceptional negotiation leverage and win-win contract structuring",
-        "Cross-cultural diplomacy and executive stakeholder alignment",
+        "Exceptional negotiating strength and win-win contract structuring",
+        "Diplomacy and getting senior people on board",
         "High aesthetic and brand perception discernment",
         "Fairness and balance in resolving complex organizational disputes"
       ],
@@ -574,13 +581,13 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "उच्च सौंदर्यबोध और ब्रांड प्रतिष्ठा की गहरी समझ",
         "जटिल संगठनात्मक विवादों को निष्पक्षता और संतुलन से सुलझाना"
       ],
-      workStyleEn: "Collaborative, consultative, and relationship-oriented; works best through dialogue, consensus, and strategic partnerships.",
-      workStyleHi: "सहयोगात्मक, सलाहकारी और संबंध-उन्मुख; संवाद, सहमति और रणनीतिक साझेदारी के माध्यम से सर्वोत्तम कार्य।",
-      environmentEn: "Corporate legal/deal structuring, executive business development, diplomacy, luxury brand management, and strategic consulting.",
-      environmentHi: "कॉर्पोरेट अनुबंध संरचना, व्यावसायिक विकास, कूटनीति, प्रीमियम ब्रांड प्रबंधन और रणनीतिक परामर्श में अनुकूल।",
+      workStyleEn: "Collaborative, consultative, and relationship-oriented; works best through dialogue, consensus, and partnerships.",
+      workStyleHi: "सहयोगात्मक, सलाहकारी और संबंध-उन्मुख; संवाद, सहमति और साझेदारी के माध्यम से सर्वोत्तम कार्य।",
+      environmentEn: "Corporate legal/deal structuring, business development, diplomacy, luxury brand management, and consulting.",
+      environmentHi: "कॉर्पोरेट अनुबंध संरचना, व्यावसायिक विकास, कूटनीति, प्रीमियम ब्रांड प्रबंधन और परामर्श में अनुकूल।",
       leadershipEn: "Egalitarian, diplomatic, and inclusive; creates harmonious environments where diverse views are synthesized.",
       leadershipHi: "समानतावादी, कूटनीतिक और समावेशी; ऐसा वातावरण बनाते हैं जहां विभिन्न दृष्टिकोणों का समन्वय हो सके।",
-      communicationEn: "Polished, persuasive, and tactful; frames proposals constructively to secure stakeholder buy-in.",
+      communicationEn: "Polished, persuasive, and tactful; frames proposals constructively to secure colleague buy-in.",
       communicationHi: "परिष्कृत, प्रभावशाली और शिष्ट; हितधारकों की सहमति प्राप्त करने के लिए प्रस्तावों को सकारात्मक रूप से प्रस्तुत करते हैं।",
       decisionStyleEn: "Balanced and deliberative; weighs all perspectives to find sustainable, equitable outcomes.",
       decisionStyleHi: "संतुलित और विचारशील; स्थायी और न्यायसंगत परिणाम प्राप्त करने के लिए सभी पक्षों पर विचार।",
@@ -610,7 +617,7 @@ function deriveVocationalProfile(data: CareerReportInputData) {
     7: { // Scorpio
       titleEn: "Transformational Strategist & Crisis Resilience Leader",
       titleHi: "परिवर्तनकारी रणनीतिकार एवं संकट प्रबंधन नेतृत्व",
-      natureEn: "Intense, deeply strategic, resilient, excels in high-stakes turnarounds, risk intelligence, confidential negotiations, and complex problem-solving.",
+      natureEn: "Intense, far-sighted, resilient, excels in high-stakes turnarounds, risk intelligence, confidential negotiations, and complex problem-solving.",
       natureHi: "गहन, अत्यधिक रणनीतिक, संकट-सहनशील, कठिन परिस्थितियों के सुधार, जोखिम विश्लेषण, गोपनीय सौदों और जटिल समस्याओं में दक्ष।",
       strengthsEn: [
         "Unshakeable composure and decisiveness during organizational crises",
@@ -630,12 +637,12 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       environmentHi: "जोखिम प्रबंधन, निजी इक्विटी/वेंचर कैपिटल, साइबर सुरक्षा, संस्थागत पुनरुद्धार, फोरेंसिक अनुसंधान और विशेष परामर्श में अनुकूल।",
       leadershipEn: "Commanding, protective, and results-focused; establishes high loyalty and expects unwavering commitment from teams.",
       leadershipHi: "प्रभावशाली, सुरक्षात्मक और परिणाम-केंद्रित; उच्च निष्ठा स्थापित करते हैं और टीम से पूर्ण समर्पण की अपेक्षा रखते हैं।",
-      communicationEn: "Strategic, incisive, and direct; communicates essential truths with minimal fluff.",
+      communicationEn: "Sharp, incisive, and direct; communicates essential truths with minimal fluff.",
       communicationHi: "रणनीतिक, सटीक और प्रत्यक्ष; आवश्यक तथ्यों को बिना किसी लाग-लपेट के संप्रेषित करते हैं।",
       decisionStyleEn: "Intuitive yet rigorously calculated; anticipates hidden variables before committing to action.",
       decisionStyleHi: "सहज किंतु गहन गणना-आधारित; कोई भी कदम उठाने से पहले छिपे हुए पहलुओं का पूर्व-आकलन।",
-      riskOrientationEn: "Strategic and courageous; willing to navigate high-volatility situations when asymmetric upside exists.",
-      riskOrientationHi: "रणनीतिक और साहसी; बड़ा लाभ होने की संभावना पर चुनौतीपूर्ण परिस्थितियों को संभालने में सक्षम।",
+      riskOrientationEn: "Clear-headed and courageous; willing to navigate high-volatility situations when asymmetric upside exists.",
+      riskOrientationHi: "और साहसी; बड़ा लाभ होने की संभावना पर चुनौतीपूर्ण परिस्थितियों को संभालने में सक्षम।",
       challengesEn: [
         "Tendency to maintain excessive confidentiality, creating information silos for teams",
         "Difficulty in letting go of past professional friction or organizational breaches of trust",
@@ -647,8 +654,8 @@ function deriveVocationalProfile(data: CareerReportInputData) {
         "दबाव के दौर में अकेले काम करने का जोखिम"
       ],
       mitigationsEn: [
-        "Establish proactive information-sharing rhythms with key operational deputies",
-        "Adopt structured forgiveness practices to keep strategic focus strictly on future value",
+        "Establish proactive information-sharing rhythms with key key team members",
+        "Adopt structured forgiveness practices to keep focus strictly on future value",
         "Build collaborative touchpoints into multi-month confidential projects"
       ],
       mitigationsHi: [
@@ -658,65 +665,65 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       ]
     },
     8: { // Sagittarius
-      titleEn: "Strategic Visionary & Institutional Advisory Leader",
-      titleHi: "रणनीतिक दूरदर्शी एवं संस्थागत सलाहकार नेतृत्व",
+      titleEn: "Big-Picture Thinker & Advisor Leader",
+      titleHi: "दूरदर्शी एवं संस्थागत सलाहकार नेतृत्व",
       natureEn: "Expansive, principled, philosophically grounded, excels in macro-strategy, international expansion, high-level advisory, and institutional growth.",
       natureHi: "विशाल दृष्टिकोण, सैद्धांतिक, दूरगामी सोच, व्यापक रणनीति, अंतरराष्ट्रीय विस्तार, उच्च-स्तरीय सलाह और संस्थागत विकास में दक्ष।",
       strengthsEn: [
-        "Broad macro-strategic perspective: connects global trends to practical execution",
+        "A broad, big-picture view: connects global trends to practical execution",
         "High ethical reputation and trusted advisory stature across industry circles",
         "Cross-border and cross-cultural expansion acumen",
         "Inspirational mentorship and empowering leadership philosophy"
       ],
       strengthsHi: [
-        "व्यापक रणनीतिक दृष्टिकोण: वैश्विक प्रवृत्तियों को व्यावहारिक निष्पादन से जोड़ना",
+        "व्यापक दृष्टिकोण: वैश्विक प्रवृत्तियों को व्यावहारिक निष्पादन से जोड़ना",
         "उद्योग जगत में उच्च नैतिक प्रतिष्ठा और विश्वसनीय सलाहकारी साख",
         "सीमा पार और विविध संस्कृतियों में विस्तार की गहरी समझ",
         "प्रेरणादायक मार्गदर्शन और सशक्त नेतृत्व दर्शन"
       ],
-      workStyleEn: "Visionary, autonomous, and purpose-driven; thrives when shaping long-term strategic direction and mentoring key executives.",
-      workStyleHi: "दूरदर्शी, स्वायत्त और उद्देश्य-केंद्रित; दीर्घकालिक रणनीतिक दिशा तय करने और वरिष्ठ सहयोगियों के मार्गदर्शन में श्रेष्ठ।",
-      environmentEn: "Higher education/research, international management, strategic consulting, policy/legal leadership, and enterprise expansion advisory.",
-      environmentHi: "उच्च शिक्षा/अनुसंधान, अंतरराष्ट्रीय प्रबंधन, रणनीतिक परामर्श, नीति/कानूनी नेतृत्व और उद्यम विस्तार सलाह में अनुकूल।",
+      workStyleEn: "Visionary, autonomous, and purpose-driven; thrives when shaping long-term direction and mentoring key executives.",
+      workStyleHi: "दूरदर्शी, स्वायत्त और उद्देश्य-केंद्रित; दीर्घकालिक दिशा तय करने और वरिष्ठ सहयोगियों के मार्गदर्शन में श्रेष्ठ।",
+      environmentEn: "Higher education/research, international management, consulting, policy/legal leadership, and enterprise expansion advisory.",
+      environmentHi: "उच्च शिक्षा/अनुसंधान, अंतरराष्ट्रीय प्रबंधन, परामर्श, नीति/कानूनी नेतृत्व और उद्यम विस्तार सलाह में अनुकूल।",
       leadershipEn: "Empowering, visionary, and ethical; leads through wisdom, high standards, and long-term purpose.",
       leadershipHi: "सशक्त, दूरदर्शी और नैतिक; ज्ञान, उच्च मानकों और दीर्घकालिक उद्देश्य के माध्यम से नेतृत्व।",
-      communicationEn: "Inspiring, articulate, and conceptual; explains the 'why' behind major strategic initiatives clearly.",
-      communicationHi: "प्रेरक, स्पष्ट और वैचारिक; प्रमुख रणनीतिक पहलों के पीछे के उद्देश्य को स्पष्टता से समझाते हैं।",
+      communicationEn: "Inspiring, articulate, and conceptual; explains the 'why' behind major initiatives clearly.",
+      communicationHi: "प्रेरक, स्पष्ट और वैचारिक; प्रमुख पहलों के पीछे के उद्देश्य को स्पष्टता से समझाते हैं।",
       decisionStyleEn: "Principle-guided and future-oriented; evaluates decisions against long-term vision and ethical values.",
       decisionStyleHi: "सिद्धांत-आधारित और भविष्योन्मुख; दीर्घकालिक दृष्टिकोण और नैतिक मूल्यों के आधार पर निर्णय।",
-      riskOrientationEn: "Optimistic and calculated; embraces expansion opportunities that align with broad strategic vision.",
-      riskOrientationHi: "आशावादी और सुविचारित; व्यापक रणनीतिक दृष्टि से मेल खाने वाले विस्तार अवसरों का स्वागत।",
+      riskOrientationEn: "Optimistic and calculated; embraces expansion opportunities that align with broad vision.",
+      riskOrientationHi: "आशावादी और सुविचारित; व्यापक दृष्टि से मेल खाने वाले विस्तार अवसरों का स्वागत।",
       challengesEn: [
         "Impatience with granular, repetitive administrative processes",
         "Risk of over-committing to expansive visions before tactical resources are confirmed",
-        "Occasional bluntness when discussing strategic realities or ethical standards"
+        "Occasional bluntness when discussing realities or ethical standards"
       ],
       challengesHi: [
         "बारीक और बार-बार दोहराए जाने वाले प्रशासनिक कार्यों में अधीरता",
         "संसाधन सुनिश्चित होने से पहले अत्यधिक महत्वाकांक्षी योजनाओं के प्रति प्रतिबद्ध होना",
-        "रणनीतिक वास्तविकताओं या मानकों पर चर्चा करते समय कभी-कभी अत्यधिक स्पष्टवादी होना"
+        "वास्तविकताओं या मानकों पर चर्चा करते समय कभी-कभी अत्यधिक स्पष्टवादी होना"
       ],
       mitigationsEn: [
-        "Partner with strong operational chiefs of staff to manage tactical workflows",
-        "Subject expansive proposals to rigorous financial and operational feasibility checks",
+        "Partner with strong organised people to manage tactical workflows",
+        "Subject expansive proposals to rigorous financial and day-to-day feasibility checks",
         "Frame constructive critiques with tactical diplomacy and positive encouragement"
       ],
       mitigationsHi: [
-        "दैनिक परिचालन कार्यों के प्रबंधन के लिए सक्षम और भरोसेमंद सहयोगियों के साथ काम करें",
+        "दैनिक रोज़मर्रा के काम कार्यों के प्रबंधन के लिए सक्षम और भरोसेमंद सहयोगियों के साथ काम करें",
         "महत्वाकांक्षी प्रस्तावों को लागू करने से पहले वित्तीय और व्यावहारिक जांच करें",
         "समीक्षा या सुझाव देते समय कूटनीतिक और उत्साहवर्धक भाषा का प्रयोग करें"
       ]
     },
     9: { // Capricorn
-      titleEn: "Institutional Architect & Executive Governance Leader",
-      titleHi: "संस्थागत वास्तुकार एवं कार्यकारी शासन नेतृत्व",
-      natureEn: "Disciplined, systematic, highly accountable, excels in enterprise governance, milestone delivery, capital stewardship, and long-term scalability.",
+      titleEn: "Organiser & Steady Leader",
+      titleHi: "संस्थागत वास्तुकार एवं शासन नेतृत्व",
+      natureEn: "Disciplined, systematic, highly accountable, excels in running large teams, milestone delivery, looking after money, and long-term scalability.",
       natureHi: "अनुशासित, व्यवस्थित, अत्यधिक जवाबदेह, संस्थागत शासन, लक्ष्यों की प्राप्ति, पूंजी प्रबंधन और दीर्घकालिक विस्तार में दक्ष।",
       strengthsEn: [
         "Exceptional organizational discipline and endurance over multi-year cycles",
         "High accountability: consistently delivers on commitments and milestones",
         "Prudent capital management and sustainable commercial scalability",
-        "Strong structural governance and institutional leadership authority"
+        "Strong structure and institutional leadership authority"
       ],
       strengthsHi: [
         "दीर्घकालिक चक्रों में असाधारण संगठनात्मक अनुशासन और सहनशक्ति",
@@ -726,8 +733,8 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       ],
       workStyleEn: "Structured, milestone-driven, and pragmatic; builds enduring systems that scale reliably over decades.",
       workStyleHi: "संरचित, लक्ष्य-आधारित और व्यावहारिक; ऐसी स्थायी प्रणालियां बनाते हैं जो दशकों तक विश्वसनीयता से कार्य करें।",
-      environmentEn: "Large-scale corporate leadership, infrastructure management, executive finance, governance, and institutional operations.",
-      environmentHi: "बड़े कॉर्पोरेट नेतृत्व, बुनियादी ढांचा प्रबंधन, कार्यकारी वित्त, कॉर्पोरेट शासन और संस्थागत संचालन में अनुकूल।",
+      environmentEn: "Large-scale corporate leadership, infrastructure management, finance, oversight, and institutional operations.",
+      environmentHi: "बड़े कॉर्पोरेट नेतृत्व, बुनियादी ढांचा प्रबंधन, वित्त, कॉर्पोरेट शासन और संस्थागत संचालन में अनुकूल।",
       leadershipEn: "Authoritative, dependable, and merit-focused; sets high benchmarks and leads by unwavering personal standard.",
       leadershipHi: "आधिकारिक, विश्वसनीय और योग्यता-केंद्रित; उच्च मानक स्थापित करते हैं और व्यक्तिगत उदाहरण से नेतृत्व करते हैं।",
       communicationEn: "Concise, professional, and milestone-focused; focuses on concrete metrics and accountability.",
@@ -737,17 +744,17 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       riskOrientationEn: "Calculated, institutional, and patient; prioritizes sustainable enterprise longevity over quick fixes.",
       riskOrientationHi: "सुविचारित, संस्थागत और धैर्यवान; तात्कालिक लाभ के बजाय स्थायी संस्थागत मजबूती को प्राथमिकता।",
       challengesEn: [
-        "Tendency to shoulder excessive operational burdens without delegating early enough",
+        "Tendency to shoulder too much of the workload without delegating early enough",
         "Risk of adopting overly cautious postures during periods of market disruption",
         "Allowing professional duties to overshadow personal wellbeing and rest"
       ],
       challengesHi: [
-        "समय पर काम सौंपे बिना अत्यधिक परिचालन बोझ खुद उठाने की प्रवृत्ति",
+        "समय पर काम सौंपे बिना अत्यधिक रोज़मर्रा के काम बोझ खुद उठाने की प्रवृत्ति",
         "बाजार में तेज बदलाव के समय कभी-कभी अत्यधिक सतर्क रवैया अपनाना",
         "व्यावसायिक जिम्मेदारियों के कारण व्यक्तिगत स्वास्थ्य और विश्राम की उपेक्षा"
       ],
       mitigationsEn: [
-        "Build formal delegation hierarchies and empower operational lieutenants",
+        "Build formal delegation hierarchies and empower reliable team members",
         "Create dedicated innovation budgets to test dynamic market opportunities safely",
         "Treat restorative health and family time as non-negotiable professional requirements"
       ],
@@ -763,16 +770,16 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       natureEn: "Forward-thinking, systems-oriented, intellectually objective, excels in technological transformation, network ecosystems, and market disruption.",
       natureHi: "भविष्योन्मुखी, प्रणाली-उन्मुख, बौद्धिक रूप से निष्पक्ष, तकनीकी परिवर्तन, नेटवर्क पारिस्थितिकी तंत्र और नवाचार में दक्ष।",
       strengthsEn: [
-        "Unconventional strategic foresight: anticipates industry and technology trends",
-        "Ecosystem architecture: builds large-scale collaborative networks",
+        "Unusual foresight: anticipates industry and technology trends",
+        "Building networks of people: builds large-scale collaborative networks",
         "Objective, data-driven problem solving free from emotional bias",
         "High adaptability in driving progressive organizational change"
       ],
       strengthsHi: [
-        "अभूतपूर्व रणनीतिक दूरदर्शिता: उद्योग और प्रौद्योगिकी रुझानों का पूर्व-आकलन",
+        "अभूतपूर्व दूरदर्शिता: उद्योग और प्रौद्योगिकी रुझानों का पूर्व-आकलन",
         "पारिस्थितिकी तंत्र निर्माण: बड़े पैमाने पर सहयोगात्मक नेटवर्क का विकास",
         "बिना किसी व्यक्तिगत पूर्वाग्रह के निष्पक्ष, डेटा-आधारित समस्या समाधान",
-        "प्रगतिशील संगठनात्मक बदलाव लाने में उच्च अनुकूलनशीलता"
+        "प्रगतिशील संगठनात्मक बदलाव लाने में उच्च सुधारशीलता"
       ],
       workStyleEn: "Objective, collaborative, and progressive; thrives when solving complex systemic challenges and building scalable digital/organizational networks.",
       workStyleHi: "निष्पक्ष, सहयोगात्मक और प्रगतिशील; जटिल प्रणालीगत चुनौतियों को हल करने और स्केलेबल नेटवर्क बनाने में श्रेष्ठ।",
@@ -788,12 +795,12 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       riskOrientationHi: "सुविचारित और साहसी; तार्किक आधार होने पर नए और अप्रमाणित विचारों को अपनाने में सहज।",
       challengesEn: [
         "Frustration with rigid, outdated organizational traditions and hierarchies",
-        "Tendency to appear intellectually detached or overly theoretical during operational debates",
+        "Tendency to appear intellectually detached or overly theoretical during day-to-day debates",
         "Difficulty in sustaining patience with slow organizational adoption of new tools"
       ],
       challengesHi: [
         "रूढ़िवादी परंपराओं और अत्यधिक औपचारिक पदक्रम से निराशा",
-        "परिचालन चर्चाओं के दौरान कभी-कभी अत्यधिक सैद्धांतिक या तटस्थ प्रतीत होना",
+        "रोज़मर्रा के काम चर्चाओं के दौरान कभी-कभी अत्यधिक सैद्धांतिक या तटस्थ प्रतीत होना",
         "नए उपकरणों और विचारों को अपनाने में संगठन की धीमी गति से अधीरता"
       ],
       mitigationsEn: [
@@ -808,52 +815,52 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       ]
     },
     11: { // Pisces
-      titleEn: "Strategic Visionary & Creative Purpose Leader",
-      titleHi: "रणनीतिक दूरदर्शी एवं मूल्य-केंद्रित रचनात्मक नेतृत्व",
-      natureEn: "Visionary, empathetic, creative, excels in purpose-driven leadership, global strategy, brand storytelling, and strategic advisory.",
-      natureHi: "दूरदर्शी, संवेदनशील, रचनात्मक, उद्देश्य-संचालित नेतृत्व, वैश्विक रणनीति, ब्रांड प्रस्तुति और रणनीतिक परामर्श में दक्ष।",
+      titleEn: "Creative Leader with a Purpose",
+      titleHi: "दूरदर्शी एवं मूल्य-केंद्रित रचनात्मक नेतृत्व",
+      natureEn: "Visionary, empathetic, creative, excels in purpose-driven leadership, global strategy, brand storytelling, and advisory.",
+      natureHi: "दूरदर्शी, संवेदनशील, रचनात्मक, उद्देश्य-संचालित नेतृत्व, वैश्विक रणनीति, ब्रांड प्रस्तुति और परामर्श में दक्ष।",
       strengthsEn: [
         "High intuitive discernment of market sentiment and cultural trends",
-        "Creative narrative architecture and brand storytelling mastery",
-        "Empathetic, cross-border stakeholder engagement",
-        "Ability to synthesize disparate qualitative signals into coherent strategic vision"
+        "A gift for storytelling and building a brand",
+        "Empathetic, cross-border colleague engagement",
+        "Ability to synthesize disparate qualitative signals into coherent vision"
       ],
       strengthsHi: [
         "बाजार के रुख और सांस्कृतिक प्रवृत्तियों की गहरी सहज समझ",
         "रचनात्मक अभिव्यक्ति और प्रभावशाली ब्रांड आख्यान निर्माण",
         "सहानुभूतिपूर्ण, अंतरराष्ट्रीय हितधारक जुड़ाव",
-        "विविध गुणात्मक संकेतों को एक स्पष्ट रणनीतिक दृष्टि में बदलने की क्षमता"
+        "विविध गुणात्मक संकेतों को एक स्पष्ट दृष्टि में बदलने की क्षमता"
       ],
-      workStyleEn: "Purpose-driven, intuitive, and fluid; thrives in environments where strategic vision and human values take precedence over rigid mechanical routines.",
-      workStyleHi: "उद्देश्य-प्रेरित, सहज और लचीला; ऐसे वातावरण में श्रेष्ठ जहां रणनीतिक दृष्टि और मानवीय मूल्यों को प्राथमिकता मिले।",
+      workStyleEn: "Purpose-driven, intuitive, and fluid; thrives in environments where vision and human values take precedence over rigid mechanical routines.",
+      workStyleHi: "उद्देश्य-प्रेरित, सहज और लचीला; ऐसे वातावरण में श्रेष्ठ जहां दृष्टि और मानवीय मूल्यों को प्राथमिकता मिले।",
       environmentEn: "Strategic brand advisory, creative direction, international consultancy, healthcare/wellness leadership, and purpose-aligned enterprise.",
-      environmentHi: "रणनीतिक ब्रांड परामर्श, रचनात्मक निर्देशन, अंतरराष्ट्रीय कंसल्टेंसी, स्वास्थ्य/कल्याण नेतृत्व और उद्देश्य-आधारित उद्यम में अनुकूल।",
+      environmentHi: "ब्रांड परामर्श, रचनात्मक निर्देशन, अंतरराष्ट्रीय कंसल्टेंसी, स्वास्थ्य/कल्याण नेतृत्व और उद्देश्य-आधारित उद्यम में अनुकूल।",
       leadershipEn: "Inspirational, compassionate, and visionary; leads through shared values, empathy, and inspiring narratives.",
       leadershipHi: "प्रेरणादायक, करुणामय और दूरदर्शी; साझा मूल्यों, सहानुभूति और प्रेरक विचारों से नेतृत्व।",
-      communicationEn: "Evocative, empathetic, and conceptual; connects deeply with stakeholders on human and strategic levels.",
-      communicationHi: "प्रभावशाली, संवेदनशील और वैचारिक; हितधारकों के साथ मानवीय और रणनीतिक स्तर पर गहरा जुड़ाव।",
+      communicationEn: "Evocative, empathetic, and conceptual; connects deeply with the people involved on human and levels.",
+      communicationHi: "प्रभावशाली, संवेदनशील और वैचारिक; हितधारकों के साथ मानवीय और स्तर पर गहरा जुड़ाव।",
       decisionStyleEn: "Holistic and value-aligned; balances qualitative judgment with quantitative data.",
       decisionStyleHi: "समग्र और मूल्य-संरेखित; मात्रात्मक डेटा के साथ-साथ गुणात्मक मूल्यांकन का संतुलन।",
       riskOrientationEn: "Intuitive and mission-focused; embraces uncertainty when an initiative aligns with core purpose.",
       riskOrientationHi: "सहज और मिशन-केंद्रित; मुख्य उद्देश्य से मेल खाने पर अनिश्चितता का सामना करने में सक्षम।",
       challengesEn: [
         "Discomfort with overly aggressive, cut-throat commercial environments",
-        "Risk of unclear operational boundaries or scope creep on major initiatives",
+        "Risk of unclear day-to-day boundaries or scope creep on major initiatives",
         "Managing energy and focus during prolonged periods of dry administrative routine"
       ],
       challengesHi: [
         "अत्यधिक आक्रामक या अस्वस्थ व्यावसायिक माहौल में असहजता",
-        "परियोजनाओं में अस्पष्ट परिचालन सीमाओं या कार्यक्षेत्र के अनावश्यक फैलाव का जोखिम",
+        "परियोजनाओं में अस्पष्ट रोज़मर्रा के काम सीमाओं या कार्यक्षेत्र के अनावश्यक फैलाव का जोखिम",
         "नीरस प्रशासनिक कार्यों के दौरान ऊर्जा और एकाग्रता बनाए रखने की चुनौती"
       ],
       mitigationsEn: [
         "Establish clear, written scope boundaries and contractual definitions before starting projects",
-        "Partner with strong operational executors who handle administrative and financial rigor",
+        "Partner with strong practical, organised people who handle administrative and financial rigor",
         "Protect regular creative and reflective downtime to maintain mental clarity"
       ],
       mitigationsHi: [
         "परियोजना शुरू करने से पहले कार्यक्षेत्र की स्पष्ट लिखित सीमाएं और अनुबंध तय करें",
-        "प्रशासनिक और वित्तीय कार्यों के लिए मजबूत परिचालन सहयोगियों के साथ काम करें",
+        "प्रशासनिक और वित्तीय कार्यों के लिए मजबूत रोज़मर्रा के काम सहयोगियों के साथ काम करें",
         "मानसिक स्पष्टता और ऊर्जा बनाए रखने के लिए नियमित चिंतन और विश्राम का समय रखें"
       ]
     }
@@ -887,7 +894,8 @@ function deriveVocationalProfile(data: CareerReportInputData) {
       endDate: currentPeriodEnd
     },
     upcomingAntardashas,
-    archetype
+    archetype,
+    moonSignIdx: factSheet?.moonProfile?.signIndex ?? factSheet?.moon?.signIndex ?? lagnaSignIdx
   };
 }
 
@@ -895,36 +903,36 @@ function getDashaTheme(mahadasha: string, antardasha: string, isHindi: boolean):
   const pair = `${mahadasha}-${antardasha}`;
   const themesEn: Record<string, string> = {
     "Jupiter-Mercury": "Strategic analytical execution, intellectual clarity, high-impact negotiation, and structured commercial expansion.",
-    "Jupiter-Ketu": "Strategic depth, backend optimization, quality assurance, research focus, and milestone consolidation.",
+    "Jupiter-Ketu": "Strategic depth, behind-the-scenes improvement, quality assurance, research focus, and milestone consolidation.",
     "Jupiter-Venus": "Strategic partnership expansion, high-value commercial alliances, brand elevation, and leadership harmony.",
-    "Jupiter-Sun": "Public recognition, executive authority, organizational visibility, and strategic mandate formalization.",
-    "Jupiter-Moon": "Team alignment, organizational morale, intuitive strategic vision, and sustainable operational rhythm.",
+    "Jupiter-Sun": "Public recognition, authority, organizational visibility, and a formal role.",
+    "Jupiter-Moon": "Team alignment, organizational morale, intuitive vision, and sustainable day-to-day rhythm.",
     "Jupiter-Mars": "High-velocity execution, decisive problem-solving, project breakthrough, and competitive initiative.",
-    "Jupiter-Rahu": "Unconventional innovation, cross-industry breakthrough, digital scaling, and strategic agility.",
-    "Jupiter-Jupiter": "Comprehensive vocational foundation, advisory stature, long-term expansion, and ethical governance.",
-    "Jupiter-Saturn": "Structural consolidation, rigorous operational discipline, milestone accountability, and patient capacity building.",
-    "Saturn-Saturn": "Foundational restructuring, operational discipline, long-term governance, and institutional grounding.",
-    "Saturn-Mercury": "Analytical systems optimization, commercial documentation, process efficiency, and technical precision."
+    "Jupiter-Rahu": "Unconventional innovation, cross-industry breakthrough, digital scaling, and agility.",
+    "Jupiter-Jupiter": "Comprehensive work foundation, advisory stature, long-term expansion, and doing things the right way.",
+    "Jupiter-Saturn": "Structural consolidation, rigorous day-to-day discipline, meeting deadlines, and patient capacity building.",
+    "Saturn-Saturn": "Foundational restructuring, day-to-day discipline, long-term stability, and institutional grounding.",
+    "Saturn-Mercury": "Analytical improving systems, commercial documentation, process efficiency, and technical precision."
   };
 
   const themesHi: Record<string, string> = {
-    "Jupiter-Mercury": "रणनीतिक विश्लेषणात्मक निष्पादन, बौद्धिक स्पष्टता, महत्वपूर्ण बातचीत और संरचित व्यावसायिक विस्तार।",
-    "Jupiter-Ketu": "रणनीतिक गहराई, आंतरिक प्रणाली अनुकूलन, गुणवत्ता नियंत्रण, अनुसंधान और स्थिरता समेकन।",
-    "Jupiter-Venus": "रणनीतिक साझेदारी विस्तार, उच्च-मूल्य व्यावसायिक गठबंधन, ब्रांड प्रतिष्ठा और नेतृत्व सद्भाव।",
-    "Jupiter-Sun": "सार्वजनिक मान्यता, कार्यकारी अधिकार, संगठनात्मक दृश्यता और नेतृत्व भूमिका का सुदृढ़ीकरण।",
-    "Jupiter-Moon": "टीम समन्वय, संगठनात्मक मनोबल, सहज रणनीतिक दृष्टि और स्थायी कार्यप्रवाह।",
+    "Jupiter-Mercury": "विश्लेषणात्मक निष्पादन, बौद्धिक स्पष्टता, महत्वपूर्ण बातचीत और संरचित व्यावसायिक विस्तार।",
+    "Jupiter-Ketu": "गहराई, आंतरिक सिस्टम में सुधार, गुणवत्ता नियंत्रण, अनुसंधान और स्थिरता समेकन।",
+    "Jupiter-Venus": "साझेदारी विस्तार, उच्च-मूल्य व्यावसायिक गठबंधन, ब्रांड प्रतिष्ठा और नेतृत्व सद्भाव।",
+    "Jupiter-Sun": "सार्वजनिक मान्यता, अधिकार, संगठनात्मक दृश्यता और नेतृत्व भूमिका का सुदृढ़ीकरण।",
+    "Jupiter-Moon": "टीम समन्वय, संगठनात्मक मनोबल, सहज दृष्टि और स्थायी कार्यप्रवाह।",
     "Jupiter-Mars": "तीव्र निष्पादन, निर्णायक समस्या समाधान, परियोजना ब्रेकथ्रू और प्रतिस्पर्धात्मक पहल।",
-    "Jupiter-Rahu": "नवाचार, नई तकनीकों को अपनाना, डिजिटल विस्तार और रणनीतिक चपलता।",
-    "Jupiter-Jupiter": "व्यापक व्यावसायिक आधारशिला, सलाहकारी साख, दीर्घकालिक विस्तार और नैतिक शासन।",
-    "Jupiter-Saturn": "संरचनात्मक समेकन, कठोर परिचालन अनुशासन, जवाबदेही और क्षमता निर्माण।",
-    "Saturn-Saturn": "बुनियादी पुनर्गठन, परिचालन अनुशासन, दीर्घकालिक शासन और संस्थागत मजबूती।",
-    "Saturn-Mercury": "विश्लेषणात्मक प्रणाली अनुकूलन, व्यावसायिक दस्तावेज़ीकरण, प्रक्रिया दक्षता और तकनीकी परिशुद्धता।"
+    "Jupiter-Rahu": "नवाचार, नई तकनीकों को अपनाना, डिजिटल विस्तार और चपलता।",
+    "Jupiter-Jupiter": "व्यापक व्यावसायिक आधारशिला, सलाहकारी साख, दीर्घकालिक विस्तार और सही तरीक़े से काम।",
+    "Jupiter-Saturn": "संरचनात्मक समेकन, कठोर रोज़ के काम में अनुशासन, जवाबदेही और क्षमता निर्माण।",
+    "Saturn-Saturn": "बुनियादी पुनर्गठन, रोज़ के काम में अनुशासन, लंबी स्थिरता और संस्थागत मजबूती।",
+    "Saturn-Mercury": "विश्लेषणात्मक सिस्टम में सुधार, व्यावसायिक दस्तावेज़ीकरण, प्रक्रिया दक्षता और तकनीकी परिशुद्धता।"
   };
 
   if (isHindi) {
-    return themesHi[pair] || "स्थिर व्यावसायिक प्रगति, परिचालन दक्षता और संरचित विकास।";
+    return themesHi[pair] || "स्थिर व्यावसायिक प्रगति, काम में कुशलता और संरचित विकास।";
   }
-  return themesEn[pair] || "Steady professional progress, operational efficiency, and structured development.";
+  return themesEn[pair] || "Steady professional progress, day-to-day efficiency, and structured development.";
 }
 
 /**
@@ -936,49 +944,76 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   const isHindi = profile.isHindi;
   const seekerName = profile.seekerName;
   const orderId = data.orderId || 'AK-CAREER-1001';
-  const reportTitle = isHindi ? 'करियर सफलता एवं नेतृत्व रिपोर्ट' : 'Career & Executive Blueprint';
+  const reportTitle = isHindi ? 'करियर एवं धन ब्लूप्रिंट' : 'Career & Wealth Blueprint';
 
   const css = generateDesignSystemCss();
 
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
-  const customerDetailsHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Client Profile Details'}
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(profile.seekerName)}</div>
-        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(profile.dob)}</div>
-        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(profile.tob)}</div>
-        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(profile.pob)}</div>
-        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
-        <div><strong>${isHindi ? 'स्थिति' : 'Status'}:</strong> ${isHindi ? 'प्रामाणिक जन्म कुंडली आधारित' : 'Calculated & Chart-Verified'}</div>
-      </div>
-    </div>
-  `;
-
-  const coverHtml = renderCoverPageContainer(
-    isHindi ? 'करियर एवं नेतृत्व परामर्श रिपोर्ट' : 'Career & Executive Blueprint',
-    isHindi
-      ? 'वैदिक ज्योतिष आधारित रणनीतिक व्यावसायिक एवं कार्यशैली मार्गदर्शन'
-      : 'A Strategic Consultation on Vocational Strengths, Working Style & Career Timing',
-    customerDetailsHtml,
-    isHindi ? 'व्यावसायिक सफलता परामर्श रिपोर्ट' : 'CAREER STRATEGY & VOCATIONAL BLUEPRINT',
-    isHindi ? 'व्यक्तिगत करियर एवं नेतृत्व विश्लेषण' : 'Personalized Vedic Vocational Analysis'
-  );
+  // Career months for the next 12 months from real transits, focused on the 10th, 11th, 6th and 2nd houses.
+  const CAREER_HOUSES = [10, 11, 6, 2];
+  let careerPicks: { best: any[]; careful: any[] } = { best: [], careful: [] };
+  try {
+    const now = new Date();
+    const months = focusMonths(calculateMonthlyTransits({
+      moonSignIndex: (profile as any).moonSignIdx,
+      lagnaSignIndex: profile.lagnaSignIdx,
+      startYear: now.getUTCFullYear(),
+      startMonthIndex: now.getUTCMonth(),
+      months: 12
+    }), CAREER_HOUSES);
+    careerPicks = pickBestAndCarefulMonths(months, 2);
+  } catch (e) { /* summary still renders without month picks */ }
+  const arch = profile.archetype;
+  const coverHtml = renderSummaryFirstPage({
+    isHindi,
+    reportTitle,
+    seekerName,
+    birthLine: buildBirthLine(profile.dob, profile.tob, profile.pob, isHindi),
+    orderId,
+    headline: isHindi ? `${arch.titleHi}। ${arch.natureHi}` : `${arch.titleEn}. ${arch.natureEn}`,
+    keyFacts: [
+      { label: isHindi ? 'करियर भाव (10वां)' : 'Career house (10th)', value: profile.tenthHouseSignName, note: isHindi ? `स्वामी ${profile.tenthHouseRuler}` : `Ruled by ${profile.tenthHouseRuler}` },
+      { label: isHindi ? 'आमदनी भाव (11वां)' : 'Income house (11th)', value: profile.eleventhHouseSignName, note: isHindi ? `स्वामी ${profile.eleventhHouseRuler}` : `Ruled by ${profile.eleventhHouseRuler}` },
+      { label: isHindi ? 'अभी की दशा' : 'Current period', value: `${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}`, note: isHindi ? `${formatReadableDate(profile.currentDasha.endDate, true)} तक` : `Until ${formatReadableDate(profile.currentDasha.endDate, false)}` }
+    ],
+    aboutYouTitle: isHindi ? 'काम में आपकी ताक़त' : 'Your strengths at work',
+    aboutYou: (isHindi ? arch.strengthsHi : arch.strengthsEn).slice(0, 3),
+    bestPeriod: careerPicks.best.length ? {
+      label: isHindi ? 'करियर के लिए सबसे अच्छे महीने' : 'Best months for career moves',
+      when: careerPicks.best.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(careerPicks.best[0], CAREER_HOUSES, isHindi, 'best')
+    } : undefined,
+    carefulPeriod: careerPicks.careful.length ? {
+      label: isHindi ? 'बड़े फ़ैसले टालें' : 'Hold off on big moves',
+      when: careerPicks.careful.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(careerPicks.careful[0], CAREER_HOUSES, isHindi, 'careful')
+    } : undefined,
+    doThis: (isHindi ? arch.mitigationsHi : arch.mitigationsEn).slice(0, 3),
+    contents: [
+      { title: isHindi ? 'आपका करियर प्रोफ़ाइल' : 'Your career profile', page: 2 },
+      { title: isHindi ? 'ताक़त और कार्यशैली' : 'Strengths and working style', page: 3 },
+      { title: isHindi ? 'आगे कैसे बढ़ें' : 'How to grow', page: 4 },
+      { title: isHindi ? 'नेतृत्व और फ़ैसले' : 'Leading and deciding', page: 5 },
+      { title: isHindi ? 'बातचीत और टीम' : 'Communication and teams', page: 6 },
+      { title: isHindi ? 'नौकरी या अपना काम' : 'Job, freelance or business', page: 7 },
+      { title: isHindi ? 'मुश्किलें और हल' : 'Challenges and fixes', page: 8 },
+      { title: isHindi ? 'आपका समय' : 'Your timing', page: 9 },
+      { title: isHindi ? 'कार्य योजना' : 'Action plan', page: 10 }
+    ]
+  });
 
   // ---------------------------------------------------------
-  // Page 2: 1. Career Overview & Vocational Foundations
+  // Page 2: 1. Career Overview & Work Foundations
   // ---------------------------------------------------------
-  const page2Header = renderPageHeader(isHindi ? '1. करियर अवलोकन एवं व्यावसायिक आधार' : '1. Career Overview & Vocational Foundations', orderId);
+  const page2Header = renderPageHeader(isHindi ? 'आपका करियर प्रोफ़ाइल' : 'Your career profile', orderId);
   const page2Footer = renderPageFooter(reportTitle, 2, 11);
 
   const kundliSvg = renderNorthIndianKundliSVG(profile.lagnaSignIdx, profile.housePlanets, isHindi);
 
   const page2Content = renderCard({
-    title: `${getReportSvgIcon('compass', 18, '#78350F')} ${isHindi ? 'व्यावसायिक प्रोफ़ाइल एवं मुख्य कारक' : 'Vocational Profile & Calculated Chart Factors'}`,
+    title: `${getReportSvgIcon('compass', 18, '#78350F')} ${isHindi ? 'व्यावसायिक प्रोफ़ाइल एवं मुख्य कारक' : 'Work Profile & Calculated Chart Factors'}`,
     content: `
       <!-- Calculated Facts Block -->
       <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;" class="avoid-break">
@@ -999,7 +1034,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <!-- Core Archetype & Interpretation -->
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
-          ${isHindi ? 'मुख्य करियर स्वरूप:' : 'Core Vocational Archetype:'} ${isHindi ? profile.archetype.titleHi : profile.archetype.titleEn}
+          ${isHindi ? 'मुख्य करियर स्वरूप:' : 'Core Work Archetype:'} ${isHindi ? profile.archetype.titleHi : profile.archetype.titleEn}
         </div>
         <p style="font-size: 12.5px; color: #451A03; line-height: 1.45; margin: 0 0 6px 0;">
           <strong>${isHindi ? 'ज्योतिषीय व्याख्या:' : 'Astrological Interpretation:'}</strong> ${isHindi ? profile.archetype.natureHi : profile.archetype.natureEn}
@@ -1034,7 +1069,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 3: 2. Professional Strengths & Working Style
   // ---------------------------------------------------------
-  const page3Header = renderPageHeader(isHindi ? '2. आपकी क्षमताएं एवं कार्यशैली' : '2. Natural Strengths & Working Style', orderId);
+  const page3Header = renderPageHeader(isHindi ? 'ताक़त और कार्यशैली' : 'Strengths and working style', orderId);
   const page3Footer = renderPageFooter(reportTitle, 3, 11);
 
   const strengthsListHtml = (isHindi ? profile.archetype.strengthsHi : profile.archetype.strengthsEn)
@@ -1089,7 +1124,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 4: 3. Career Growth Areas & Skill Evolution
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. कौशल विकास एवं करियर में प्रगति' : '3. Developing Your Skills & Growing in Your Career', orderId);
+  const page4Header = renderPageHeader(isHindi ? 'आगे कैसे बढ़ें' : 'How to grow', orderId);
   const page4Footer = renderPageFooter(reportTitle, 4, 11);
 
   const page4Content = renderCard({
@@ -1154,7 +1189,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 5: 4. Leadership & Decision-Making
   // ---------------------------------------------------------
-  const page5Header = renderPageHeader(isHindi ? '4. नेतृत्व एवं निर्णय प्रक्रिया' : '4. Leadership & Decision-Making', orderId);
+  const page5Header = renderPageHeader(isHindi ? 'नेतृत्व और फ़ैसले' : 'Leading and deciding', orderId);
   const page5Footer = renderPageFooter(reportTitle, 5, 11);
 
   const page5Content = renderCard({
@@ -1171,7 +1206,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0;">
           ${isHindi
             ? 'आप अधिकार थोपने के बजाय उदाहरण प्रस्तुत करके और स्पष्ट अपेक्षाएं निर्धारित करके टीमों का नेतृत्व करते हैं।'
-            : 'You lead by demonstrating high personal competence and establishing clear operational benchmarks, earning organic respect rather than relying purely on formal hierarchy.'}
+            : 'You lead by demonstrating high personal competence and establishing clear day-to-day benchmarks, earning organic respect rather than relying purely on formal hierarchy.'}
         </p>
       </div>
 
@@ -1194,12 +1229,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('shield', 15, '#166534')}
-          <span>${isHindi ? 'प्रतिनिधिमंडल एवं टीम समन्वय (Delegation Guidance)' : 'Delegation & Team Trust Protocol'}</span>
+          <span>${isHindi ? 'प्रतिनिधिमंडल एवं टीम समन्वय (Delegation Guidance)' : 'Delegating and trusting your team'}</span>
         </div>
         <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
           ${isHindi
             ? 'सभी कार्यों को व्यक्तिगत रूप से नियंत्रित करने की आदत से बचें। प्रमुख सहयोगियों को स्पष्ट दिशानिर्देश और अपेक्षित परिणाम सौंपें, और नियमित समीक्षा बैठकें निर्धारित करें।'
-            : 'Avoid the bottleneck of micromanaging routine workflows. Delegate tactical execution clearly with defined milestone metrics, reserving your mental energy for high-stakes strategic governance.'}
+            : 'Avoid the bottleneck of micromanaging routine workflows. Delegate tactical execution clearly with defined milestone metrics, reserving your mental energy for the decisions that matter most.'}
         </p>
       </div>
     `
@@ -1208,16 +1243,16 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 6: 5. Communication & Workplace Dynamics
   // ---------------------------------------------------------
-  const page6Header = renderPageHeader(isHindi ? '5. संवाद एवं कार्यस्थल समन्वय' : '5. Communication & Workplace Dynamics', orderId);
+  const page6Header = renderPageHeader(isHindi ? 'बातचीत और टीम' : 'Communication and teams', orderId);
   const page6Footer = renderPageFooter(reportTitle, 6, 11);
 
   const page6Content = renderCard({
-    title: `${getReportSvgIcon('chat', 18, '#78350F')} ${isHindi ? 'संवाद शैली, बातचीत एवं हितधारक प्रबंधन' : 'Communication Cadence & Stakeholder Collaboration'}`,
+    title: `${getReportSvgIcon('chat', 18, '#78350F')} ${isHindi ? 'संवाद शैली, बातचीत एवं हितधारक प्रबंधन' : 'How You Communicate & Work With Others'}`,
     content: `
       <!-- Communication Pattern -->
       <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #1E293B; margin-bottom: 4px;">
-          ${isHindi ? 'संवाद शैली एवं वार्तालाप स्वरूप (Communication Cadence):' : 'Natural Communication Tendencies:'}
+          ${isHindi ? 'आपके बात करने का तरीका:' : 'Natural Communication Tendencies:'}
         </div>
         <p style="font-size: 12.5px; color: #334155; line-height: 1.45; margin: 0 0 6px 0;">
           ${isHindi ? profile.archetype.communicationHi : profile.archetype.communicationEn}
@@ -1245,7 +1280,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
           </div>
           <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 12px;">
             <strong>${isHindi ? '3. सक्रिय एवं नियमित अद्यतन:' : '3. Proactive Milestone Visibility:'}</strong>
-            ${isHindi ? 'वरिष्ठ नेतृत्व और ग्राहकों को प्रगति और संभावित चुनौतियों की पूर्व जानकारी दें।' : 'Provide structured, proactive updates on milestone progress before stakeholders feel the need to inquire.'}
+            ${isHindi ? 'वरिष्ठ नेतृत्व और ग्राहकों को प्रगति और संभावित चुनौतियों की पूर्व जानकारी दें।' : 'Provide structured, proactive updates on milestone progress before the people involved feel the need to inquire.'}
           </div>
         </div>
       </div>
@@ -1254,12 +1289,12 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('lightbulb', 15, '#92400E')}
-          <span>${isHindi ? 'संवाद को प्रभावी बनाने का नियम (Communication Protocol)' : 'Executive Communication Protocol'}</span>
+          <span>${isHindi ? 'संवाद को प्रभावी बनाने का नियम (How to communicate)' : 'How to communicate at work'}</span>
         </div>
         <p style="font-size: 12.5px; color: #78350F; line-height: 1.45; margin: 0;">
           ${isHindi
             ? 'उच्च-स्तरीय वार्ताओं में "पहले उद्देश्य, फिर तर्क, अंत में स्पष्ट मांग" का सूत्र अपनाएं। इससे आपकी बातों में दृढ़ता और प्रभावशीलता बनी रहेगी।'
-            : 'In high-stakes communications, state the strategic objective first, summarize the supporting data briefly, and close with a clear, actionable next step.'}
+            : 'In high-stakes communications, state the objective first, summarize the supporting data briefly, and close with a clear, actionable next step.'}
         </p>
       </div>
     `
@@ -1268,7 +1303,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 7: 6. Business, Entrepreneurship & Organizational Alignment
   // ---------------------------------------------------------
-  const page7Header = renderPageHeader(isHindi ? '6. कार्यस्थल उपयुक्तता एवं व्यवसाय' : '6. Where You Work Best: Jobs, Consulting & Business', orderId);
+  const page7Header = renderPageHeader(isHindi ? 'नौकरी या अपना काम' : 'Job, freelance or business', orderId);
   const page7Footer = renderPageFooter(reportTitle, 7, 11);
 
   const page7Content = renderCard({
@@ -1334,7 +1369,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 8: 7. Career Challenges & Mitigation Strategies
   // ---------------------------------------------------------
-  const page8Header = renderPageHeader(isHindi ? '7. संभावित चुनौतियां एवं समाधान' : '7. Challenges & Helpful Solutions', orderId);
+  const page8Header = renderPageHeader(isHindi ? 'मुश्किलें और हल' : 'Challenges and fixes', orderId);
   const page8Footer = renderPageFooter(reportTitle, 8, 11);
 
   const challengesListHtml = (isHindi ? profile.archetype.challengesHi : profile.archetype.challengesEn)
@@ -1396,7 +1431,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 9: 8. Current Career Phase & 9. Upcoming Timing
   // ---------------------------------------------------------
-  const page9Header = renderPageHeader(isHindi ? '8. वर्तमान समय चक्र एवं 9. आगामी समयरेखा' : '8. Current Life Chapter & 9. Upcoming Timing', orderId);
+  const page9Header = renderPageHeader(isHindi ? 'आपका समय' : 'Your timing', orderId);
   const page9Footer = renderPageFooter(reportTitle, 9, 11);
 
   const upcomingRowsHtml = profile.upcomingAntardashas.map(a => `
@@ -1461,7 +1496,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 10: 10. Practical Career Action Plan
   // ---------------------------------------------------------
-  const page10Header = renderPageHeader(isHindi ? '10. व्यावहारिक करियर कार्ययोजना' : '10. Practical Action Plan', orderId);
+  const page10Header = renderPageHeader(isHindi ? 'कार्य योजना' : 'Action plan', orderId);
   const page10Footer = renderPageFooter(reportTitle, 10, 11);
 
   const page10Content = renderCard({
@@ -1538,7 +1573,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
   // ---------------------------------------------------------
   // Page 11: 11. Closing Guidance & Summary
   // ---------------------------------------------------------
-  const page11Header = renderPageHeader(isHindi ? '11. समापन एवं सारांश' : '11. Closing Guidance & Summary', orderId);
+  const page11Header = renderPageHeader(isHindi ? 'समापन' : 'Before you go', orderId);
   const page11Footer = renderPageFooter(reportTitle, 11, 11);
 
   const closingHtml = renderReportClosingPage({
@@ -1546,19 +1581,19 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
     orderId,
     reportTitle,
     greeting: isHindi ? 'सद्भाव एवं निरंतर प्रगति के साथ,' : 'With Sincere Wishes for Your Continued Growth,',
-    signoffTeam: 'Team AstroKundli AI',
+    signoffTeam: 'Team AstroKundli',
     thankYouMessage: isHindi
-      ? `प्रिय ${escapeHtml(seekerName)}, AstroKundli AI पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
-      : `Dear ${escapeHtml(seekerName)}, thank you for placing your trust in AstroKundli AI.`,
+      ? `प्रिय ${escapeHtml(seekerName)}, AstroKundli पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
+      : `Dear ${escapeHtml(seekerName)}, thank you for choosing AstroKundli.`,
     valueMessage: isHindi
       ? 'हमें पूर्ण विश्वास है कि यह विश्लेषण आपको अपनी स्वाभाविक क्षमताओं को पहचानने, कार्यशैली को अनुकूलित करने और सही समय पर विवेकपूर्ण निर्णय लेने में सहायता करेगा।'
-      : 'We trust that this verified vocational blueprint provides you with practical clarity to leverage your natural working strengths and navigate upcoming timing cycles with confidence.',
+      : 'We hope this report gives you with practical clarity to use your natural working strengths and navigate upcoming timing cycles with confidence.',
     quoteText: isHindi
       ? '"आपकी जन्म कुंडली प्रवृत्तियों और अवसरों की रूपरेखा प्रस्तुत करती है।<br/>आपके निरंतर प्रयास और विवेकपूर्ण निर्णय ही आपकी वास्तविक सफलता का निर्माण करते हैं।"'
       : '"Your birth chart reveals natural tendencies, strengths, and timing cycles.<br/>Your deliberate actions and consistent discipline shape your professional success."',
     wishesMessage: isHindi
       ? 'हम आपकी व्यावसायिक यात्रा में निरंतर सफलता, समृद्धि और संतुष्टि की कामना करते हैं।'
-      : 'We wish you sustained success, strategic clarity, and fulfilling achievements in every step of your career journey.',
+      : 'We wish you steady success and work you find fulfilling in every step of your career journey.',
     crossReportText: isHindi
       ? 'करियर, विवाह, संगतता एवं वार्षिक भविष्यफल मार्गदर्शन के लिए पुनः संपर्क करें'
       : 'Visit us again for personalized guidance on Career, Relationships, Compatibility, and Yearly Forecasts',

@@ -95,7 +95,7 @@ async function runStage7BasicReportValidation() {
   });
 
   assert(htmlEn.length > 5000, `English report generated (${htmlEn.length} bytes)`);
-  assert(htmlEn.includes('Discover Yourself — Basic Kundli Report'), `Contains proper English title`);
+  assert(htmlEn.includes('Discover Yourself — Free Kundli'), `Contains proper English title`);
   assert(htmlEn.includes('Sagittarius'), `Contains Sagittarius Lagna`);
   assert(htmlEn.includes('Taurus'), `Contains Taurus Moon`);
   assert(htmlEn.includes('Rohini'), `Contains Rohini Nakshatra`);
@@ -118,7 +118,7 @@ async function runStage7BasicReportValidation() {
   });
 
   assert(htmlHi.length > 5000, `Hindi report generated (${htmlHi.length} bytes)`);
-  assert(htmlHi.includes('स्वयं को खोजें — बेसिक वैदिक कुंडली'), `Contains proper Hindi title`);
+  assert(htmlHi.includes('स्वयं को खोजें — बेसिक कुंडली'), `Contains proper Hindi title`);
   assert(htmlHi.includes('धनु'), `Contains धनु Lagna`);
   assert(htmlHi.includes('वृषभ'), `Contains वृषभ Moon`);
   assert(htmlHi.includes('रोहिणी'), `Contains रोहिणी Nakshatra`);

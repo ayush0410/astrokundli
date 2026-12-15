@@ -152,10 +152,10 @@ export function calculateIdealCareerPath(params: {
 
   // Customer-friendly primary explanations
   const primaryExplanationsEn: Record<string, string> = {
-    corporate: 'Your birth chart displays exceptional stability for structured corporate organizations, executive management, and operational excellence, making enterprise leadership your most reliable path to sustained career growth.',
+    corporate: 'Your birth chart displays exceptional stability for structured corporate organizations, executive management, and day-to-day excellence, making enterprise leadership your most reliable path to sustained career growth.',
     business: 'Your birth chart shows strong indicators for independent decision-making, commercial growth, and wealth creation, making entrepreneurship your strongest long-term path to personal and financial fulfillment.',
-    consulting: 'Your chart highlights superior analytical intellect, specialized knowledge, and strategic communication ability, indicating highest success as an independent consultant, advisor, or industry subject matter expert.',
-    government: 'Your birth chart aligns powerfully with authority, public sector governance, and administrative policy roles, indicating long-term success, prestige, and institutional stability in government or public service.',
+    consulting: 'Your chart highlights superior analytical intellect, specialized knowledge, and communication ability, indicating highest success as an independent consultant, advisor, or industry subject matter expert.',
+    government: 'Your birth chart aligns powerfully with authority, public sector oversight, and administrative policy roles, indicating long-term success, prestige, and institutional stability in government or public service.',
     familyBusiness: 'Your chart shows deep ancestral asset alignment, commercial heritage, and wealth-building synergies through established family enterprises, capital investments, and intergenerational business expansion.',
     international: 'Your birth chart indicates strong global connectivity, foreign trade alignment, and cross-border opportunities, pointing to high success in multinational corporations, overseas assignments, or international trade.',
     creativeMedia: 'Your chart displays vivid imaginative power, aesthetic refinement, and expressive communication talent, making creative industries, digital media, entertainment, design, or brand marketing your most inspiring path.',
@@ -175,9 +175,9 @@ export function calculateIdealCareerPath(params: {
 
   // Secondary explanations
   const secondaryExplanationsEn: Record<string, string> = {
-    corporate: 'Structured organizational roles provide a highly supportive parallel environment that complements your core ambitions with executive stability and team leverage.',
+    corporate: 'Structured organizational roles provide a highly supportive parallel environment that complements your core ambitions with executive stability and team use.',
     business: 'Commercial initiatives and self-driven ventures offer a highly lucrative secondary channel to monetize your expertise and expand your financial horizon.',
-    consulting: 'Advisory and strategic consulting serve as an excellent flexible vehicle to leverage your deep technical skills and executive authority on high-value engagements.',
+    consulting: 'Advisory and consulting serve as an excellent flexible vehicle to use your deep technical skills and authority on high-value engagements.',
     government: 'Institutional roles or public sector partnerships offer strong structural stability, regulatory authority, and long-term prestige as a complementary pillar.',
     familyBusiness: 'Inherited commercial assets or family investment ventures provide a valuable asset base for passive wealth accumulation and business expansion.',
     international: 'Global projects, cross-border assignments, or international trade ties provide a lucrative secondary dimension to amplify your career reach.',

@@ -345,7 +345,7 @@ export function deriveCompatibilityProfile(
     calculatedFactsEn: [
       `${partnerAName}: Moon in ${moonA.sign} (${moonA.degreeInSign.toFixed(2)}°) • ${moonA.nakshatra} (Pada ${moonA.pada})`,
       `${partnerBName}: Moon in ${moonB.sign} (${moonB.degreeInSign.toFixed(2)}°) • ${moonB.nakshatra} (Pada ${moonB.pada})`,
-      `Lunar Geometric Relationship: House ${moonDistance} disposition (${elemA} + ${elemB} Element Synergy)`,
+      `Lunar Geometric Relationship: House ${moonDistance} disposition (${elemA} + ${elemB} Element Teamwork)`,
       `Nadi & Gana Alignment: ${ashtakoota.kootas.find(k => k.id === 'nadi')?.statusEn || 'Harmonious'} • ${ashtakoota.kootas.find(k => k.id === 'gana')?.statusEn || 'Compatible'}`
     ],
     calculatedFactsHi: [

@@ -615,32 +615,45 @@ export function calculateAshtakootaGunaMilan(
 
   const totalPoints = kootas.reduce((acc, k) => acc + k.obtainedPoints, 0);
 
-  let overallCompatibilityClassEn = 'Needs Patience & Effort';
-  let overallCompatibilityClassHi = 'धैर्य एवं सामंजस्य आवश्यक';
-  let summaryEn = '';
-  let summaryHi = '';
+  // Name the kootas that actually scored full or zero points, so the summary
+  // reflects this couple rather than a fixed sentence per score band.
+  const full = kootas.filter(k => k.obtainedPoints === k.maxPoints).sort((x, y) => y.maxPoints - x.maxPoints);
+  const zero = kootas.filter(k => k.obtainedPoints === 0).sort((x, y) => y.maxPoints - x.maxPoints);
+  const namesEn = (list: typeof kootas) => list.slice(0, 3).map(k => k.nameEn.replace(/\s*Koota$/, '')).join(', ');
+  const namesHi = (list: typeof kootas) => list.slice(0, 3).map(k => k.nameHi.replace(/\s*कूट$/, '')).join(', ');
+  const strongEn = full.length ? ` Full points in ${namesEn(full)}.` : '';
+  const strongHi = full.length ? ` ${namesHi(full)} में पूरे अंक।` : '';
+  const weakEn = zero.length ? ` No points in ${namesEn(zero)}, so that is where to pay attention.` : '';
+  const weakHi = zero.length ? ` ${namesHi(zero)} में शून्य अंक, इसलिए इन बातों पर ध्यान दें।` : '';
+
+  let overallCompatibilityClassEn: string;
+  let overallCompatibilityClassHi: string;
+  let leadEn: string;
+  let leadHi: string;
 
   if (totalPoints >= 28) {
-    overallCompatibilityClassEn = 'Exceptional Traditional Synergy';
-    overallCompatibilityClassHi = 'अति उत्तम पारंपरिक सामंजस्य';
-    summaryEn = `With an impressive score of ${totalPoints} / 36 Gunas, this match demonstrates outstanding traditional alignment across major emotional, genetic, and social dimensions.`;
-    summaryHi = `36 में से ${totalPoints} गुणों के उत्कृष्ट मिलान के साथ, यह संबंध भावनात्मक, सामाजिक और शारीरिक स्तर पर अत्यंत शुभ तालमेल दर्शाता है।`;
+    overallCompatibilityClassEn = 'Excellent match';
+    overallCompatibilityClassHi = 'उत्तम मिलान';
+    leadEn = `${totalPoints} out of 36 is an excellent score.`;
+    leadHi = `36 में से ${totalPoints} गुण बहुत अच्छा मिलान है।`;
   } else if (totalPoints >= 21) {
-    overallCompatibilityClassEn = 'High Harmonious Synergy';
-    overallCompatibilityClassHi = 'उत्तम एवं अनुकूल मिलान';
-    summaryEn = `With ${totalPoints} / 36 Gunas, the charts share strong classical harmony. Key strengths in Gana, Nadi, and Bhakoot provide a resilient domestic and emotional bedrock.`;
-    summaryHi = `36 में से ${totalPoints} गुणों के साथ यह एक बहुत अच्छा और अनुकूल मिलान है। गण, नाड़ी और भकूट के मजबूत बिंदु रिश्ते को स्थिरता प्रदान करते हैं।`;
+    overallCompatibilityClassEn = 'Very good match';
+    overallCompatibilityClassHi = 'बहुत अच्छा मिलान';
+    leadEn = `${totalPoints} out of 36 is a very good score.`;
+    leadHi = `36 में से ${totalPoints} गुण बहुत अच्छा मिलान है।`;
   } else if (totalPoints >= 18) {
-    overallCompatibilityClassEn = 'Auspicious & Balanced Synergy';
-    overallCompatibilityClassHi = 'संतुलित एवं शुभ मिलान';
-    summaryEn = `Scoring ${totalPoints} / 36 Gunas satisfies the classical Vedic threshold (18+), indicating sound foundational compatibility with minor areas for communicative refinement.`;
-    summaryHi = `36 में से ${totalPoints} गुणों के साथ यह संबंध वैदिक शास्त्रों के अनुसार स्वीकृत और संतुलित है। आपसी संवाद से इसे और प्रगाढ़ बनाया जा सकता है।`;
+    overallCompatibilityClassEn = 'Acceptable match';
+    overallCompatibilityClassHi = 'स्वीकार्य मिलान';
+    leadEn = `${totalPoints} out of 36 meets the traditional 18-point mark.`;
+    leadHi = `36 में से ${totalPoints} गुण पारंपरिक 18 अंकों की सीमा पूरी करते हैं।`;
   } else {
-    overallCompatibilityClassEn = 'Requires Conscious Understanding';
-    overallCompatibilityClassHi = 'सजग समझ एवं संवेदनशीलता आवश्यक';
-    summaryEn = `Scoring ${totalPoints} / 36 Gunas highlights contrasting natural rhythms. Conscious communication and mutual respect will be key pillars for long-term harmony.`;
-    summaryHi = `36 में से ${totalPoints} गुण दर्शाते हैं कि दोनों के स्वभाव में भिन्नताएं हैं। खुला संवाद और एक-दूसरे के प्रति आदर इस रिश्ते की मुख्य शक्ति बनेगा।`;
+    overallCompatibilityClassEn = 'Needs work';
+    overallCompatibilityClassHi = 'मेहनत की ज़रूरत';
+    leadEn = `${totalPoints} out of 36 is below the traditional 18-point mark.`;
+    leadHi = `36 में से ${totalPoints} गुण पारंपरिक 18 अंकों से कम हैं।`;
   }
+  const summaryEn = `${leadEn}${strongEn}${weakEn}`;
+  const summaryHi = `${leadHi}${strongHi}${weakHi}`;
 
   return {
     totalPoints,

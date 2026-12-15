@@ -290,7 +290,7 @@ export function calculate12MonthCareerOpportunityCalendar(params: {
   const bestReasonsEn = [
     "Peak window for Promotion, Executive Visibility & Key Decision Sign-offs.",
     "Strong momentum for Salary Negotiation, Contract Expansions & Commercial Deals.",
-    "Favorable alignment for Business Launch, Strategic Job Change & International Reach."
+    "Favorable alignment for Business Launch, Job Change & International Reach."
   ];
 
   const bestReasonsHi = [

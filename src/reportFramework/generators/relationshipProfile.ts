@@ -123,7 +123,7 @@ export function getDashaRelationalTheme(maha: string, antar: string, isHindi: bo
     "Mercury-Rahu": "Exciting conversations, intellectual novelty, diverse social experiences, and creative perspectives.",
     "Mercury-Jupiter": "Inspiring philosophical discussions, mutual mentoring, optimistic life planning, and broad goodwill.",
     "Mercury-Saturn": "Serious, grounded discussions, practical problem-solving, dependability, and mutual accountability.",
-    "Mercury-Mercury": "High mental synergy, active daily communication, shared reading/learning, and social connectivity.",
+    "Mercury-Mercury": "High mental teamwork, active daily communication, shared reading/learning, and social connectivity.",
     "Mercury-Ketu": "Quiet introspection, meaningful non-verbal understanding, and cutting through conversational superficiality.",
     "Mercury-Sun": "Articulate expression of personal goals, mutual encouragement, intellectual pride, and clear agreements.",
 
@@ -155,7 +155,7 @@ export function getDashaRelationalTheme(maha: string, antar: string, isHindi: bo
     "Saturn-Sun": "पारस्परिक भूमिकाओं में स्पष्टता, व्यक्तिगत स्वतंत्रता और कर्तव्यों का संतुलन।",
     "Saturn-Moon": "भावनात्मक धैर्य, शांत व सुसंगत पारिवारिक सुरक्षा और परस्पर संबल।",
     "Saturn-Mars": "मतभेदों का रचनात्मक समाधान, साझा कार्यों में ऊर्जा लगाना और संयम।",
-    "Saturn-Rahu": "बाहरी जिम्मेदारियों में तालमेल, अनुकूलनशीलता और नए साझा नियमों का निर्माण।",
+    "Saturn-Rahu": "बाहरी जिम्मेदारियों में तालमेल, सुधारशीलता और नए साझा नियमों का निर्माण।",
     "Saturn-Jupiter": "जिम्मेदारी के साथ संतुलित विकास, पारिवारिक सुरक्षा और साझा उद्देश्य।",
     "Saturn-Saturn": "मजबूत बुनियादी प्रतिबद्धता, अटूट समर्पण और दीर्घकालिक वैवाहिक आधार।",
 
@@ -583,7 +583,7 @@ export function deriveRelationshipProfile(data: RelationshipReportInputData): De
       natureEn: "Curious, agile, and socially expressive; seeks a wise, purpose-driven, and broad-minded partner who expands their world.",
       natureHi: "जिज्ञासु, बहुआयामी और सामाजिक रूप से सहज; एक विवेकशील, उद्देश्यपूर्ण और व्यापक दृष्टिकोण वाले साथी की चाह रखते हैं।",
       emotionalStyleEn: "Mental, adaptable, and playful; connects through witty exchanges and intellectual bonding.",
-      emotionalStyleHi: "विचारशील, अनुकूलनशील और विनोदप्रिय; बौद्धिक जुड़ाव और सार्थक संवाद के माध्यम से जुड़ते हैं।",
+      emotionalStyleHi: "विचारशील, सुधारशील और विनोदप्रिय; बौद्धिक जुड़ाव और सार्थक संवाद के माध्यम से जुड़ते हैं।",
       communicationStyleEn: "Articulate, varied, and engaging; loves exploring diverse perspectives and sharing insights.",
       communicationStyleHi: "स्पष्ट, विविध और आकर्षक संवाद; नए दृष्टिकोणों और विचारों को साझा करना पसंद करते हैं।",
       partnerNeedsEn: [
@@ -606,7 +606,7 @@ export function deriveRelationshipProfile(data: RelationshipReportInputData): De
       ],
       strengthsHi: [
         "उत्कृष्ट संवाद कौशल और भावनाओं को स्पष्ट रूप से व्यक्त करने की क्षमता",
-        "दैनिक साहचर्य में अनुकूलनशीलता और ताजगी",
+        "दैनिक साहचर्य में सुधारशीलता और ताजगी",
         "साथी के साथ नए विचारों, यात्रा और सीखने के अवसरों की तत्परता",
         "बातचीत के माध्यम से मतभेदों का शीघ्र समाधान"
       ],

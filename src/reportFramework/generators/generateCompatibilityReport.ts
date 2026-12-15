@@ -21,10 +21,11 @@ import {
   renderCallout,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer,
   renderReportClosingPage,
   escapeHtml
 } from '../designSystem/components';
+import { renderSummaryFirstPage, buildBirthLine } from '../designSystem/summaryPage';
+import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type CompatibilityReportInputData,
   deriveCompatibilityProfile,
@@ -46,7 +47,7 @@ function renderPageWrapper(pageNum: number, pageTitle: string, contentHtml: stri
       <div style="min-height: 228mm; padding-top: 6px;">
         ${contentHtml}
       </div>
-      ${renderPageFooter('Confidential Relationship & Compatibility Consultation', pageNum, 12)}
+      ${renderPageFooter('Compatibility Analysis', pageNum, 12)}
     </div>
   `;
 }
@@ -169,46 +170,64 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   // =========================================================================
   // PAGE 1: COVER PAGE (SHARED DESIGN SYSTEM)
   // =========================================================================
-  const customerDetailsHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 14.5px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between;">
-        <span style="display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'जातकों के जन्म विवरण' : 'Seekers Birth Details'}
-        </span>
-        <span style="font-size: 11px; font-weight: 700; color: #64748B;">${escapeHtml(orderId)}</span>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <!-- Partner A -->
-        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px;">
-          <div style="font-weight: 700; color: #78350F; font-size: 12.5px; margin-bottom: 3px;">
-            ${isHindi ? 'प्रथम पक्ष (Seeker 1)' : 'Partner 1'}: ${escapeHtml(partnerA.name)}
-          </div>
-          <div><strong>${isHindi ? 'जन्म तिथि' : 'DOB'}:</strong> ${escapeHtml(partnerA.dob)}</div>
-          <div><strong>${isHindi ? 'जन्म समय' : 'TOB'}:</strong> ${escapeHtml(partnerA.tob)}</div>
-          <div><strong>${isHindi ? 'जन्म स्थान' : 'POB'}:</strong> ${escapeHtml(partnerA.pob)}</div>
-        </div>
-        <!-- Partner B -->
-        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px;">
-          <div style="font-weight: 700; color: #78350F; font-size: 12.5px; margin-bottom: 3px;">
-            ${isHindi ? 'द्वितीय पक्ष (Seeker 2)' : 'Partner 2'}: ${escapeHtml(partnerB.name)}
-          </div>
-          <div><strong>${isHindi ? 'जन्म तिथि' : 'DOB'}:</strong> ${escapeHtml(partnerB.dob)}</div>
-          <div><strong>${isHindi ? 'जन्म समय' : 'TOB'}:</strong> ${escapeHtml(partnerB.tob)}</div>
-          <div><strong>${isHindi ? 'जन्म स्थान' : 'POB'}:</strong> ${escapeHtml(partnerB.pob)}</div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const coverHtml = renderCoverPageContainer(
-    isHindi ? 'कुंडली मिलान एवं युगल अनुकूलता' : 'Partner Compatibility & Matchmaking',
-    isHindi
-      ? 'वैदिक ज्योतिष आधारित प्रामाणिक अष्टकूट मिलान एवं व्यापक संबंध परामर्श'
-      : 'A Comprehensive Vedic Astrological Analysis of Relational Dynamics, Ashtakoota & Mutual Growth',
-    customerDetailsHtml,
-    isHindi ? 'वैदिक अनुकूलता एवं संबंध परामर्श' : 'VEDIC COMPATIBILITY & RELATIONSHIP BLUEPRINT',
-    isHindi ? 'प्रामाणिक युगल मिलान एवं ज्योतिषीय विश्लेषण' : 'Personalized Vedic Matching & Relationship Analysis'
-  );
+  // Shared good months for the relationship: both partners' transits, focused on the 7th, 5th and 11th houses.
+  const LOVE_HOUSES = [7, 5, 11];
+  let couplePicks: { best: MonthlyTransit[]; careful: MonthlyTransit[] } = { best: [], careful: [] };
+  try {
+    const now = new Date();
+    const base = { startYear: now.getUTCFullYear(), startMonthIndex: now.getUTCMonth(), months: 12 };
+    const moonIdx = (fs: any, fallback: number) => fs?.moonProfile?.signIndex ?? fs?.moon?.signIndex ?? fallback;
+    const a = focusMonths(calculateMonthlyTransits({ ...base, moonSignIndex: moonIdx(partnerA.factSheet, partnerA.lagnaSignIdx), lagnaSignIndex: partnerA.lagnaSignIdx }), LOVE_HOUSES);
+    const b = focusMonths(calculateMonthlyTransits({ ...base, moonSignIndex: moonIdx(partnerB.factSheet, partnerB.lagnaSignIdx), lagnaSignIndex: partnerB.lagnaSignIdx }), LOVE_HOUSES);
+    const combined = a.map((m, i) => ({ ...m, score: Math.round((m.score + b[i].score) / 2) }));
+    couplePicks = pickBestAndCarefulMonths(combined, 2);
+  } catch (e) { /* summary still renders without month picks */ }
+  const scoreNote = ashtakoota.totalPoints >= 18
+    ? (isHindi ? '18 या उससे अधिक गुण पारंपरिक रूप से विवाह के लिए स्वीकार्य माने जाते हैं।' : 'Traditionally, 18 or more out of 36 is considered acceptable for marriage.')
+    : (isHindi ? '18 से कम गुण पारंपरिक रूप से कमज़ोर माने जाते हैं; नीचे देखें कि किन बातों पर मेहनत करनी होगी।' : 'Below 18 is traditionally seen as weak; the pages ahead show exactly where the work lies.');
+  const coverHtml = renderSummaryFirstPage({
+    isHindi,
+    reportTitle: isHindi ? 'कुंडली मिलान' : 'Compatibility Analysis',
+    seekerName: `${partnerA.name} & ${partnerB.name}`,
+    birthLine: `${partnerA.name}: ${buildBirthLine(partnerA.dob, partnerA.tob, partnerA.pob, isHindi)}  |  ${partnerB.name}: ${buildBirthLine(partnerB.dob, partnerB.tob, partnerB.pob, isHindi)}`,
+    orderId,
+    headline: isHindi ? ashtakoota.summaryHi : ashtakoota.summaryEn,
+    score: {
+      label: isHindi ? 'गुण मिलान' : 'Gun Milan',
+      value: ashtakoota.totalPoints,
+      max: 36,
+      verdict: `${isHindi ? ashtakoota.overallCompatibilityClassHi : ashtakoota.overallCompatibilityClassEn}. ${scoreNote}`
+    },
+    aboutYouTitle: isHindi ? 'आप दोनों के बारे में' : 'About the two of you',
+    aboutYou: [
+      ...(isHindi ? profile.keyStrengthsHi : profile.keyStrengthsEn).slice(0, 2),
+      ...(isHindi ? profile.growthAreasHi : profile.growthAreasEn).slice(0, 1),
+      isHindi ? manglik.dynamicSummaryHi : manglik.dynamicSummaryEn
+    ].slice(0, 3),
+    bestPeriod: couplePicks.best.length ? {
+      label: isHindi ? 'साथ के लिए अच्छे महीने' : 'Good months for the two of you',
+      when: couplePicks.best.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(couplePicks.best[0], LOVE_HOUSES, isHindi, 'best')
+    } : undefined,
+    carefulPeriod: couplePicks.careful.length ? {
+      label: isHindi ? 'धैर्य वाले महीने' : 'Months to be patient',
+      when: couplePicks.careful.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(couplePicks.careful[0], LOVE_HOUSES, isHindi, 'careful')
+    } : undefined,
+    doThisTitle: isHindi ? 'इस महीने साथ में करें' : 'Try this together this month',
+    doThis: (isHindi ? profile.actionPlan.next30DaysHi : profile.actionPlan.next30DaysEn).slice(0, 3),
+    contents: [
+      { title: isHindi ? 'गुण मिलान और मांगलिक' : 'Gun Milan and Manglik', page: 2 },
+      { title: isHindi ? 'भावनाएं' : 'Emotions', page: 3 },
+      { title: isHindi ? 'बातचीत' : 'Communication', page: 4 },
+      { title: isHindi ? 'प्यार और स्नेह' : 'Affection and romance', page: 5 },
+      { title: isHindi ? 'मतभेद' : 'Disagreements', page: 6 },
+      { title: isHindi ? 'परिवार और पैसा' : 'Family and money', page: 7 },
+      { title: isHindi ? 'लंबा साथ' : 'The long run', page: 8 },
+      { title: isHindi ? 'समय और कार्य योजना' : 'Timing and action plan', page: 9 },
+      { title: isHindi ? 'दोनों की कुंडली' : 'Both birth charts', page: 11 }
+    ]
+  });
 
   // =========================================================================
   // PAGE 2: COUPLE PROFILE & NATAL BIRTH CHARTS (LAGNA KUNDLI)
@@ -268,7 +287,7 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
       isHindi ? 'वैदिक लग्न कुण्डली तुलना' : 'Vedic Natal Chart Architecture',
       isHindi
         ? 'दोनों कुंडलियों का तुलनात्मक अध्ययन यह समझने का आधार है कि व्यक्तित्व, चंद्र मनःस्थिति और जीवन की प्राथमिकताओं में कैसा प्राकृतिक सामंजस्य है। लग्न दृष्टिकोण को दर्शाता है, जबकि चंद्रमा भावनात्मक प्रतिक्रियाओं को संचालित करता है।'
-        : 'The dual birth charts illustrate the foundational energetic architecture of both individuals, serving as the basis for analyzing psychological resonance, emotional pacing, and long-term relational synergy.'
+        : 'The dual birth charts illustrate the foundational energetic design of both individuals, serving as the basis for analyzing psychological resonance, emotional pacing, and long-term relational teamwork.'
     )}
   `;
 
@@ -640,10 +659,10 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     orderId,
     reportTitle: isHindi ? 'कुंडली मिलान एवं युगल अनुकूलता' : 'Partner Compatibility & Matchmaking',
     greeting: isHindi ? 'सद्भाव, प्रेम एवं अटूट सामंजस्य के साथ,' : 'With Sincere Wishes for Lifelong Harmony,',
-    signoffTeam: 'Team AstroKundli AI',
+    signoffTeam: 'Team AstroKundli',
     thankYouMessage: isHindi
-      ? `प्रिय ${escapeHtml(partnerA.name)} एवं ${escapeHtml(partnerB.name)}, AstroKundli AI पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
-      : `Dear ${escapeHtml(partnerA.name)} & ${escapeHtml(partnerB.name)}, thank you for trusting AstroKundli AI for your relationship compatibility analysis.`,
+      ? `प्रिय ${escapeHtml(partnerA.name)} एवं ${escapeHtml(partnerB.name)}, AstroKundli पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
+      : `Dear ${escapeHtml(partnerA.name)} & ${escapeHtml(partnerB.name)}, thank you for choosing AstroKundli for your relationship compatibility analysis.`,
     valueMessage: isHindi
       ? 'हम आशा करते हैं कि यह युगल मिलान एवं ज्योतिषीय विश्लेषण आपके संबंध में आपसी समझ, सम्मान और भावनात्मक सामंजस्य को निरंतर समृद्ध करेगा।'
       : 'We trust that this verified compatibility analysis provides deep clarity to appreciate each other\'s unique nature, navigate life together with empathy, and nurture enduring companionship.',
@@ -686,8 +705,8 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 10px; color: #64748b; line-height: 1.4;">
       <strong>${isHindi ? 'नैतिक ज्योतिषीय घोषणा एवं मर्यादा' : 'Ethical Astrological Declaration'}:</strong>
       ${isHindi
-        ? 'यह परामर्श रिपोर्ट खगोलीय सिद्धांतों पर आधारित प्रवृत्तियों का निष्पक्ष विश्लेषण है। यह किसी भविष्य की अनिवार्य घटना का दावा नहीं करती। विवाह और संबंध मानवीय स्वतंत्रता, प्रेम, आदर और दैनिक समर्पण से निर्मित होते हैं।'
-        : 'This consultation is an objective astrological analysis intended for personal self-discovery and relational understanding. Vedic astrology reveals energetic tendencies and complementary traits, but never negates personal agency, commitment, mutual respect, and free will.'}
+        ? 'यह रिपोर्ट खगोलीय सिद्धांतों पर आधारित प्रवृत्तियों का निष्पक्ष विश्लेषण है। यह किसी भविष्य की अनिवार्य घटना का दावा नहीं करती। विवाह और संबंध मानवीय स्वतंत्रता, प्रेम, आदर और दैनिक समर्पण से निर्मित होते हैं।'
+        : 'This report is an objective astrological analysis intended for personal self-discovery and relational understanding. Vedic astrology reveals energetic tendencies and complementary traits, but never negates personal agency, commitment, mutual respect, and free will.'}
     </div>
   `;
 
@@ -695,42 +714,33 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
   // ASSEMBLE COMPLETE 12-PAGE HTML
   // =========================================================================
   const allPagesHtml = `
-    <!-- Page 1: Cover -->
+    <!-- Page 1: 60-second summary -->
     ${coverHtml}
 
-    <!-- Page 2: Couple Profile & Natal Birth Charts -->
-    ${renderPageWrapper(2, isHindi ? '1. युगल विवरण एवं जन्म कुंडली' : '1. Couple Profile & Natal Birth Charts', page2Html, orderId)}
+    ${renderPageWrapper(2, isHindi ? 'वैदिक गुण मिलान और मांगलिक' : 'Gun Milan and Manglik', page4Html, orderId)}
 
-    <!-- Page 3: Comparative Planetary Positions Table -->
-    ${renderPageWrapper(3, isHindi ? '2. खगोलीय निर्देशांक एवं ग्रह स्थिति सारणी' : '2. Verified Astronomical Coordinates & Planetary Matrix', page3Html, orderId)}
+    ${renderPageWrapper(3, isHindi ? 'भावनाएं' : 'Emotions', page5Html, orderId)}
 
-    <!-- Page 4: Vedic Ashtakoot Milan & Manglik Dynamics -->
-    ${renderPageWrapper(4, isHindi ? '3. वैदिक अष्टकूट मिलान एवं मांगलिक संतुलन' : '3. Vedic Ashtakoota Milan & Manglik Dynamics', page4Html, orderId)}
+    ${renderPageWrapper(4, isHindi ? 'बातचीत' : 'Communication', page6Html, orderId)}
 
-    <!-- Page 5: Emotional Harmony & Lunar Dynamics -->
-    ${renderPageWrapper(5, isHindi ? '4. भावनात्मक सामंजस्य एवं चंद्र प्रभाव' : '4. Emotional Harmony & Lunar Dynamics', page5Html, orderId)}
+    ${renderPageWrapper(5, isHindi ? 'प्यार और स्नेह' : 'Affection and romance', page7Html, orderId)}
 
-    <!-- Page 6: Communication & Cognitive Synergy -->
-    ${renderPageWrapper(6, isHindi ? '5. संवाद एवं बौद्धिक तालमेल' : '5. Communication & Intellectual Alignment', page6Html, orderId)}
+    ${renderPageWrapper(6, isHindi ? 'मतभेद' : 'Disagreements', page8Html, orderId)}
 
-    <!-- Page 7: Affection, Romance & Value Alignment -->
-    ${renderPageWrapper(7, isHindi ? '6. स्नेह, आत्मीयता एवं प्रेम भाषा' : '6. Affection, Romance & Value Alignment', page7Html, orderId)}
+    ${renderPageWrapper(7, isHindi ? 'परिवार और पैसा' : 'Family and money', page9Html, orderId)}
 
-    <!-- Page 8: Energy Dynamics & Conflict Resolution -->
-    ${renderPageWrapper(8, isHindi ? '7. ऊर्जा संतुलन एवं मतभेद निवारण' : '7. Energy Dynamics & Constructive Conflict Resolution', page8Html, orderId)}
+    ${renderPageWrapper(8, isHindi ? 'लंबा साथ' : 'The long run', page10Html, orderId)}
 
-    <!-- Page 9: Family Integration & Financial Teamwork -->
-    ${renderPageWrapper(9, isHindi ? '8. पारिवारिक सुख एवं आर्थिक तालमेल' : '8. Family Harmony & Financial Teamwork', page9Html, orderId)}
+    ${renderPageWrapper(9, isHindi ? 'समय और कार्य योजना' : 'Timing and action plan', page11Html, orderId)}
 
-    <!-- Page 10: Long-Term Partnership & Shared Evolution -->
-    ${renderPageWrapper(10, isHindi ? '9. दीर्घकालिक साझेदारी एवं साझा विकास' : '9. Long-Term Partnership & Shared Evolution', page10Html, orderId)}
+    ${renderPageWrapper(10, isHindi ? 'सारांश' : 'Summary and closing', page12Html, orderId)}
 
-    <!-- Page 11: Dual Dasha Timelines & Action Plan -->
-    ${renderPageWrapper(11, isHindi ? '10. दशा काल एवं व्यावहारिक संबंध कार्य योजना' : '10. Dual Dasha Timelines & Action Plan', page11Html, orderId)}
+    ${renderPageWrapper(11, isHindi ? 'दोनों की कुंडली' : 'Both birth charts', page2Html, orderId)}
 
-    <!-- Page 12: Holistic Summary & Closing Guidance -->
-    ${renderPageWrapper(12, isHindi ? '11. समग्र अनुकूलता सारांश एवं समापन संदेश' : '11. Balanced Compatibility Summary & Closing Wisdom', page12Html, orderId)}
+    ${renderPageWrapper(12, isHindi ? 'ग्रह स्थिति सारणी' : 'Planet positions', page3Html, orderId)}
+
   `;
+
 
   return `
     <!DOCTYPE html>
