@@ -34,6 +34,8 @@ import {
   monthLabel
 } from '../../lib/astrology/monthlyTransits';
 import { renderSummaryFirstPage, buildBirthLine, formatReadableDate, extractSummaryHints } from '../designSystem/summaryPage';
+import { parseReportJson, aiText, aiList, overlayBilingual } from '../designSystem/aiContent';
+import { escapeHtml as esc } from '../designSystem/components';
 
 export interface CareerReportInputData {
   seekerName?: string;
@@ -942,6 +944,30 @@ function getDashaTheme(mahadasha: string, antardasha: string, isHindi: boolean):
 export function generateCompleteCareerReportHTML(data: CareerReportInputData): string {
   const profile = deriveVocationalProfile(data);
   const isHindi = profile.isHindi;
+
+  // Merge the AI-written, person-specific wording over the per-sign template text.
+  const ai = parseReportJson(data.reportText) || {};
+  const archetype: any = { ...profile.archetype };
+  overlayBilingual(archetype, 'title', aiText(ai.title, 3));
+  overlayBilingual(archetype, 'nature', aiText(ai.nature));
+  overlayBilingual(archetype, 'strengths', aiList(ai.strengths, 2));
+  overlayBilingual(archetype, 'workStyle', aiText(ai.workStyle));
+  overlayBilingual(archetype, 'environment', aiText(ai.environment));
+  overlayBilingual(archetype, 'leadership', aiText(ai.leadership));
+  overlayBilingual(archetype, 'communication', aiText(ai.communication));
+  overlayBilingual(archetype, 'decisionStyle', aiText(ai.decisionStyle));
+  overlayBilingual(archetype, 'riskOrientation', aiText(ai.riskOrientation));
+  const aiChallenges = aiList(ai.challenges, 2);
+  const aiMitigations = aiList(ai.mitigations, 2);
+  if (aiChallenges && aiMitigations && aiChallenges.length === aiMitigations.length) {
+    overlayBilingual(archetype, 'challenges', aiChallenges);
+    overlayBilingual(archetype, 'mitigations', aiMitigations);
+  }
+  (profile as any).archetype = archetype;
+  const aiCurrentPeriod = aiText(ai.currentPeriod);
+  const aiPlan = { d30: aiList(ai.next30Days), d90: aiList(ai.next90Days), d365: aiList(ai.next12Months) };
+  const planHtml = (items: string[] | undefined, fallback: string) =>
+    items ? items.map(i => esc(i)).join('<br/>') : fallback;
   const seekerName = profile.seekerName;
   const orderId = data.orderId || 'AK-CAREER-1001';
   const reportTitle = isHindi ? 'करियर एवं धन ब्लूप्रिंट' : 'Career & Wealth Blueprint';
@@ -1457,7 +1483,7 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
           </span>
         </div>
         <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0 0 6px 0;">
-          <strong>${isHindi ? 'मुख्य विषय:' : 'What This Phase Favors:'}</strong> ${getDashaTheme(profile.currentDasha.mahadashaLord, profile.currentDasha.antardashaLord, isHindi)}
+          <strong>${isHindi ? 'मुख्य विषय:' : 'What This Phase Favors:'}</strong> ${aiCurrentPeriod ? esc(aiCurrentPeriod) : getDashaTheme(profile.currentDasha.mahadashaLord, profile.currentDasha.antardashaLord, isHindi)}
         </p>
         <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0;">
           <strong>${isHindi ? 'व्यावहारिक सलाह:' : 'Helpful Suggestion:'}</strong> ${isHindi
@@ -1515,9 +1541,9 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
             </span>
           </div>
           <p style="font-size: 12.5px; color: #78350F; line-height: 1.45; margin: 0;">
-            ${isHindi
+            ${planHtml(aiPlan.d30, isHindi
               ? 'अपने मौजूदा काम का जायजा लें, रुके हुए जरूरी कामों को निपटाएं और अगले 3 महीनों के लिए अपने 3 सबसे जरूरी लक्ष्य तय करें।'
-              : 'Take stock of your current workload, clear out unfinished tasks, and pick your top 3 most important goals for the upcoming quarter.'}
+              : 'Take stock of your current workload, clear out unfinished tasks, and pick your top 3 most important goals for the upcoming quarter.')}
           </p>
         </div>
 
@@ -1532,9 +1558,9 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
             </span>
           </div>
           <p style="font-size: 12.5px; color: #14532D; line-height: 1.45; margin: 0;">
-            ${isHindi
+            ${planHtml(aiPlan.d90, isHindi
               ? 'अपने मुख्य प्रोजेक्ट्स को समय पर पूरा करने पर ध्यान दें, सहयोगियों और वरिष्ठों से अच्छा संपर्क बनाए रखें और एक नया उपयोगी कौशल सीखना शुरू करें।'
-              : 'Focus on delivering your main projects on time, stay in good touch with colleagues and mentors, and begin learning one useful new skill.'}
+              : 'Focus on delivering your main projects on time, stay in good touch with colleagues and mentors, and begin learning one useful new skill.')}
           </p>
         </div>
 
@@ -1549,9 +1575,9 @@ export function generateCompleteCareerReportHTML(data: CareerReportInputData): s
             </span>
           </div>
           <p style="font-size: 12.5px; color: #1E3A8A; line-height: 1.45; margin: 0;">
-            ${isHindi
+            ${planHtml(aiPlan.d365, isHindi
               ? 'अपनी उपलब्धियों के बल पर नई जिम्मेदारियां या पदोन्नति की दिशा में कदम बढ़ाएं, व्यवसाय को आगे ले जाएं और अपनी बचत को लगातार मजबूत करें।'
-              : 'Build on your achievements to explore a promotion, take on greater responsibilities, or grow your business, while steadily putting money into savings.'}
+              : 'Build on your achievements to explore a promotion, take on greater responsibilities, or grow your business, while steadily putting money into savings.')}
           </p>
         </div>
       </div>

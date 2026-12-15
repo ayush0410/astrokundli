@@ -25,6 +25,7 @@ import {
   escapeHtml
 } from '../designSystem/components';
 import { renderSummaryFirstPage, buildBirthLine, extractSummaryHints } from '../designSystem/summaryPage';
+import { parseReportJson, aiText, aiList, overlayBilingual } from '../designSystem/aiContent';
 import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type CompatibilityReportInputData,
@@ -54,7 +55,35 @@ function renderPageWrapper(pageNum: number, pageTitle: string, contentHtml: stri
 
 export function generateCompleteCompatibilityReportHTML(data: CompatibilityReportInputData): string {
   const isHindi = Boolean(data.isHindi || data.lang === 'hi' || (data.lang && data.lang.toLowerCase().includes('hi')));
-  const profile = deriveCompatibilityProfile(data, data.asOfDate);
+  const profile: any = deriveCompatibilityProfile(data, data.asOfDate);
+
+  // Merge the AI-written, couple-specific wording over the template text.
+  // Calculated facts (Gun Milan, Moon signs, Manglik) always stay from the chart engine.
+  const ai = parseReportJson((data as any).reportText) || {};
+  const overlayFactor = (key: string, aiKey: string) => {
+    const src = ai[aiKey];
+    if (!src || typeof src !== 'object') return;
+    const f = { ...profile[key] };
+    overlayBilingual(f, 'astrologicalInterpretation', aiText(src.interpretation));
+    overlayBilingual(f, 'practicalGuidance', aiList(src.guidance, 2));
+    profile[key] = f;
+  };
+  overlayFactor('emotionalCompatibility', 'emotional');
+  overlayFactor('communicationCompatibility', 'communication');
+  overlayFactor('affectionRomanceCompatibility', 'affection');
+  overlayFactor('conflictEnergyCompatibility', 'conflict');
+  overlayFactor('familyFinanceCompatibility', 'familyMoney');
+  overlayFactor('longTermPartnershipCompatibility', 'longTerm');
+  overlayBilingual(profile, 'keyStrengths', aiList(ai.keyStrengths, 2));
+  overlayBilingual(profile, 'growthAreas', aiList(ai.growthAreas, 2));
+  overlayBilingual(profile, 'closingWisdom', aiText(ai.closingNote));
+  if (aiList(ai.next30Days, 2) || aiList(ai.next90Days, 2) || aiList(ai.next12Months, 2)) {
+    const ap = { ...profile.actionPlan };
+    overlayBilingual(ap, 'next30Days', aiList(ai.next30Days, 2));
+    overlayBilingual(ap, 'next90Days', aiList(ai.next90Days, 2));
+    overlayBilingual(ap, 'next1Year', aiList(ai.next12Months, 2));
+    profile.actionPlan = ap;
+  }
 
   const partnerA = profile.partnerA;
   const partnerB = profile.partnerB;
@@ -665,9 +694,9 @@ export function generateCompleteCompatibilityReportHTML(data: CompatibilityRepor
     thankYouMessage: isHindi
       ? `प्रिय ${escapeHtml(partnerA.name)} एवं ${escapeHtml(partnerB.name)}, AstroKundli पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
       : `Dear ${escapeHtml(partnerA.name)} & ${escapeHtml(partnerB.name)}, thank you for choosing AstroKundli for your relationship compatibility analysis.`,
-    valueMessage: isHindi
+    valueMessage: aiText(ai.closingNote) || (isHindi
       ? 'हम आशा करते हैं कि यह युगल मिलान एवं ज्योतिषीय विश्लेषण आपके संबंध में आपसी समझ, सम्मान और भावनात्मक सामंजस्य को निरंतर समृद्ध करेगा।'
-      : 'We trust that this verified compatibility analysis provides deep clarity to appreciate each other\'s unique nature, navigate life together with empathy, and nurture enduring companionship.',
+      : 'We hope this report helps you understand each other a little better and enjoy the life you are building together.'),
     quoteText: isHindi
       ? '"आपकी जन्म कुंडली अवसर और प्रवृत्तियां प्रकट करती है।<br/>आपकी आपसी समझ, समर्पण और आदर ही एक सुखी संबंध का निर्माण करते हैं।"'
       : '"Your birth charts reveal natural tendencies and energetic resonances.<br/>Your mutual respect, conscious communication, and shared commitment shape your enduring union."',

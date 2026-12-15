@@ -8,3 +8,4 @@ export * from './styles';
 export * from './svgComponents';
 export * from './components';
 export * from './summaryPage';
+export * from './aiContent';

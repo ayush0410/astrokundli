@@ -33,6 +33,8 @@ export interface BasicReportInputData {
   reportTitle?: string;
   reportText?: string;
   astroData?: any;
+  /** Date the report is "as of" (defaults to now). Lets tests pin the current Dasha. */
+  asOfDate?: Date;
 }
 
 export const SIGNS_EN = [
@@ -2480,7 +2482,8 @@ export function getPlanetPlacementMeaning(
 /**
  * Derives comprehensive, deterministic Basic Kundli Profile from verified AstrologyFactSheet
  */
-export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) {
+export function deriveBasicProfile(data: BasicReportInputData, asOfDateArg?: Date) {
+  const asOfDate = asOfDateArg || data.asOfDate;
   const seekerName = data.seekerName || data.name || 'Valued Seeker';
   const dob = data.dob || 'Not Provided';
   const pob = data.pob || data.birthPlace || 'Not Provided';
@@ -2756,7 +2759,7 @@ export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) 
 
   const mahaList = factSheet?.mahadashas || [];
   if (mahaList.length > 0) {
-    const nowMs = Date.now();
+    const nowMs = (asOfDate || new Date()).getTime();
     const allFutureAntardashas: any[] = [];
     mahaList.forEach((m: any) => {
       (m.antardashas || []).forEach((a: any) => {

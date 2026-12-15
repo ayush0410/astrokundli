@@ -62,7 +62,9 @@ async function runStage7BasicReportValidation() {
     tob: "03:10",
     pob: "Dumka, Jharkhand, India",
     isHindi: false,
-    orderId: "AK-CANONICAL-TEST"
+    orderId: "AK-CANONICAL-TEST",
+    // Pinned so the expected Jupiter–Mercury period does not expire with the calendar.
+    asOfDate: new Date("2026-06-15T00:00:00Z")
   });
 
   const profileHi = deriveBasicProfile({
@@ -71,7 +73,9 @@ async function runStage7BasicReportValidation() {
     tob: "03:10",
     pob: "Dumka, Jharkhand, India",
     isHindi: true,
-    orderId: "AK-CANONICAL-TEST"
+    orderId: "AK-CANONICAL-TEST",
+    // Pinned so the expected Jupiter–Mercury period does not expire with the calendar.
+    asOfDate: new Date("2026-06-15T00:00:00Z")
   });
 
   assert(profileEn.lagnaSignName === 'Sagittarius', `English Lagna sign is Sagittarius (got: ${profileEn.lagnaSignName})`);
@@ -91,6 +95,7 @@ async function runStage7BasicReportValidation() {
     tob: "03:10",
     pob: "Dumka, Jharkhand, India",
     orderId: "AK-CANONICAL-TEST-EN",
+    asOfDate: new Date("2026-06-15T00:00:00Z"),
     isHindi: false
   });
 
@@ -114,6 +119,7 @@ async function runStage7BasicReportValidation() {
     tob: "03:10",
     pob: "Dumka, Jharkhand, India",
     orderId: "AK-CANONICAL-TEST-HI",
+    asOfDate: new Date("2026-06-15T00:00:00Z"),
     isHindi: true
   });
 

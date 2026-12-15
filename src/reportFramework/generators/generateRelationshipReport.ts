@@ -26,6 +26,7 @@ import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
 import { renderSummaryFirstPage, buildBirthLine, formatReadableDate, extractSummaryHints } from '../designSystem/summaryPage';
+import { parseReportJson, aiText, aiList, overlayBilingual } from '../designSystem/aiContent';
 import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type RelationshipReportInputData,
@@ -86,6 +87,24 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
   const reportTitle = isHindi ? 'वैवाहिक एवं संबंध रिपोर्ट' : 'Marriage & Relationship Blueprint';
 
   const profile = deriveRelationshipProfile(data);
+
+  // Merge the AI-written, person-specific wording over the per-sign template text.
+  const ai = parseReportJson(data.reportText) || {};
+  const ra0: any = { ...profile.relationalArchetype };
+  overlayBilingual(ra0, 'title', aiText(ai.title, 3));
+  overlayBilingual(ra0, 'nature', aiText(ai.nature));
+  overlayBilingual(ra0, 'emotionalStyle', aiText(ai.emotionalStyle));
+  overlayBilingual(ra0, 'communicationStyle', aiText(ai.communicationStyle));
+  overlayBilingual(ra0, 'partnerNeeds', aiList(ai.partnerNeeds, 2));
+  overlayBilingual(ra0, 'strengths', aiList(ai.strengths, 2));
+  overlayBilingual(ra0, 'challenges', aiList(ai.challenges, 2));
+  overlayBilingual(ra0, 'conflictStyle', aiText(ai.conflictStyle));
+  overlayBilingual(ra0, 'commitmentPhilosophy', aiText(ai.commitmentPhilosophy));
+  (profile as any).relationalArchetype = ra0;
+  const aiCurrentPeriod = aiText(ai.currentPeriod);
+  if (aiCurrentPeriod) {
+    (profile as any).currentDasha = { ...profile.currentDasha, themeEn: aiCurrentPeriod, themeHi: aiCurrentPeriod };
+  }
   const css = generateDesignSystemCss();
   const totalPages = 11;
 

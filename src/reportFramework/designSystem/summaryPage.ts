@@ -225,7 +225,7 @@ export function extractSummaryHints(reportText: string | undefined | null): { on
   if (jsonMatch && /"inOneLine"|"thingsPeopleMayNotKnow"/.test(jsonMatch[0])) {
     try {
       const obj = JSON.parse(jsonMatch[0]);
-      const traits = Array.isArray(obj.thingsPeopleMayNotKnow) ? obj.thingsPeopleMayNotKnow.filter((t: any) => typeof t === 'string').slice(0, 3) : [];
+      const traits = Array.isArray(obj.thingsPeopleMayNotKnow) ? obj.thingsPeopleMayNotKnow.filter((t: any) => typeof t === 'string' && t.trim()).map((t: string) => t.trim()).slice(0, 3) : [];
       if (typeof obj.inOneLine === 'string' || traits.length) {
         return { oneLine: typeof obj.inOneLine === 'string' ? obj.inOneLine.trim() : '', traits };
       }

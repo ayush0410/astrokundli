@@ -2125,7 +2125,7 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
     REPORT TYPE: Career & Wealth Blueprint
     TARGET LANGUAGE: ${lang}
     ${buildSpecificityRules(seekerName)}
-    ${buildSummaryMarkerRules(false)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2166,8 +2166,26 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
        - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
        - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
        - Freely use commonly understood everyday words in Devanagari: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल, स्ट्रेस, फोकस.
-    7. STRUCTURE & DEPTH:
-       - Output clear, well-structured paragraphs with clear headings.
+    7. OUTPUT FORMAT: RETURN ONLY ONE VALID JSON OBJECT (no markdown fences, no text before or after). Every string is in the TARGET LANGUAGE, plain everyday words, 1-3 sentences unless noted. Each field must be about THIS person and name the placement it comes from in simple words.
+    {
+      "inOneLine": "string",
+      "thingsPeopleMayNotKnow": ["string", "string", "string"],
+      "title": "3-6 word plain description of how they work (no corporate words)",
+      "nature": "how they naturally work",
+      "strengths": ["3 specific work strengths, one sentence each"],
+      "workStyle": "how they like to organise their day and work",
+      "environment": "the kind of workplace and team where they do best",
+      "leadership": "how they lead or would lead",
+      "communication": "how they talk, write and persuade at work",
+      "decisionStyle": "how they make decisions, and the trap to avoid",
+      "riskOrientation": "how they handle risk, job changes and money bets",
+      "challenges": ["3 specific work habits that hold them back"],
+      "mitigations": ["3 practical fixes, one per challenge, in the same order"],
+      "currentPeriod": "what the current Dasha period means for work, with its end date",
+      "next30Days": ["2-3 concrete actions"],
+      "next90Days": ["2-3 concrete actions"],
+      "next12Months": ["2-3 concrete actions"]
+    }
   `;
 }
 
@@ -2195,7 +2213,7 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
     REPORT TYPE: Relationship & Marriage Blueprint
     TARGET LANGUAGE: ${lang}
     ${buildSpecificityRules(seekerName)}
-    ${buildSummaryMarkerRules(false)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2234,14 +2252,21 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
        - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
        - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
        - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
-    7. STRUCTURED CONTENT:
-       - Provide warm, clear paragraphs covering:
-         * Natural relationship & communication style
-         * Deep dynamic analysis suited to their relationship status (${relStatus})
-         * Core strengths & practical growth areas
-         * Sensitive moments and how to handle them gracefully
-         * Upcoming supportive connection windows
-         * Clear, actionable guidance for immediate and long-term relationship happiness
+    7. OUTPUT FORMAT: RETURN ONLY ONE VALID JSON OBJECT (no markdown fences, no text before or after). Every string is in the TARGET LANGUAGE, plain everyday words, 1-3 sentences unless noted. Fit the advice to their relationship status (${relStatus}). Each field must be about THIS person and name the placement it comes from in simple words.
+    {
+      "inOneLine": "string",
+      "thingsPeopleMayNotKnow": ["string", "string", "string"],
+      "title": "3-6 word plain description of them as a partner",
+      "nature": "how they are in relationships",
+      "emotionalStyle": "how they feel, show and hide emotions",
+      "communicationStyle": "how they talk about feelings and hard topics",
+      "partnerNeeds": ["3 specific things they need from a partner"],
+      "strengths": ["3 specific strengths in a long relationship"],
+      "challenges": ["3 specific patterns that cause friction"],
+      "conflictStyle": "what they do in an argument and one thing to try instead",
+      "commitmentPhilosophy": "how they see commitment, marriage and family",
+      "currentPeriod": "what the current Dasha period means for love and commitment, with its end date"
+    }
   `;
 }
 
@@ -2308,78 +2333,24 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
        - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
     7. TECHNICAL REQUIREMENT:
        - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
-       - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
+       - Use exactly the keys in the JSON schema below. Every string is in the TARGET LANGUAGE.
 
     JSON SCHEMA:
     {
-      "gunMilanScore": "<the exact Gun Milan total from the fact sheet>",
-      "gunRating": "Strong Astakoota Synergy",
-      "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
-      "manglikStatus": "Balanced Mars Energy",
-      "manglikIndication": "Harmonious Energy Balance",
-      "manglikDesc": "2-sentence balanced explanation of Manglik alignment and neutralization.",
-      "traditionalMeetsModern": "Paragraph explaining how classical Vedic principles synthesize into modern relationship dynamics.",
-      "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
-      "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
-      "scorecards": [
-        { "dimension": "Emotional Compatibility", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Communication & Intellect", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Long-term Value Alignment", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Intimacy & Physical Synergy", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Spiritual & Karmic Harmony", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
-      ],
-      "relationshipPillars": [
-        {
-          "title": "1. Emotional Safety & Vulnerability",
-          "items": [
-            { "label": "Natural Interaction", "value": "Specific description of emotional interaction patterns" },
-            { "label": "Biggest Strength", "value": "Core supportive emotional habit" },
-            { "label": "Biggest Challenge", "value": "Key sensitivity or growth area" }
-          ]
-        }
-      ],
-      "complementarySections": [
-        { "title": "${partnerA} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-        { "title": "${partnerB} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-        { "title": "Shared Synergy", "type": "paragraph", "text": "Balanced synergy paragraph" },
-        { "title": "Growth Opportunities", "type": "paragraph", "text": "Thoughtful growth opportunities paragraph" }
-      ],
-      "conflictAnalysis": {
-        "howDisagreementsBegin": "Causal description of root conflict triggers",
-        "partnerAReaction": "Partner A stress response pattern",
-        "partnerBReaction": "Partner B stress response pattern",
-        "whatEscalates": "Specific behaviors that heighten friction",
-        "whatResolvesFastest": "Most effective grounding and de-escalation practice",
-        "communicationSuggestions": ["Actionable suggestion 1", "Actionable suggestion 2", "Actionable suggestion 3"]
-      },
-      "timelineMilestones": [
-        { "title": "1. Relationship Foundation Phase", "description": "Analysis of foundation dynamic" },
-        { "title": "2. Current Chapter Dynamics", "description": "Current relationship phase and transit analysis" },
-        { "title": "3. Growth & Adjustment Window (3–6 Months)", "description": "Upcoming opportunities and sensitivities" },
-        { "title": "4. Future Evolution Window (6–12 Months)", "description": "Longer term partnership development" }
-      ],
-      "strengths": [{ "title": "Mutual Respect & Autonomy", "desc": "Detailed explanation" }],
-      "growthAreas": [{ "title": "Navigating Expressive Differences", "desc": "Detailed explanation" }],
-      "blindSpots": [{ "spot": "1. Unspoken Expectations", "impact": "Impact on harmony", "growth": "Constructive practice" }],
-      "calendarMonths": [
-        { "monthLabel": "Month 1", "focus": "Establishing Emotional Cadence", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 2", "focus": "Verbal Clarity & Planning", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 3", "focus": "Financial & Household Teamwork", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 4", "focus": "Joint Ventures & Shared Goals", "rating": "Growth Window", "note": "Monthly guidance" },
-        { "monthLabel": "Month 5", "focus": "Patience & Deep Listening", "rating": "Patience Needed", "note": "Monthly guidance" },
-        { "monthLabel": "Month 6", "focus": "Intimacy & Emotional Renewal", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 7", "focus": "Aligning Long-Term Visions", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 8", "focus": "Harmonizing External Stresses", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 9", "focus": "Domestic Comfort & Stability", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 10", "focus": "Mutual Backing & Growth", "rating": "Growth Window", "note": "Monthly guidance" },
-        { "monthLabel": "Month 11", "focus": "Shared Values & Reflection", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 12", "focus": "Annual Renewal & Celebration", "rating": "High Synergy", "note": "Monthly guidance" }
-      ],
-      "actionPlan": {
-        "next30Days": ["Action 1", "Action 2"],
-        "next90Days": ["Action 1", "Action 2"],
-        "next12Months": ["Action 1", "Action 2"]
-      }
+      "inOneLine": "one specific sentence about this couple",
+      "thingsPeopleMayNotKnow": ["3 specific observations about how these two work together, each tied to a placement"],
+      "emotional": { "interpretation": "2-3 sentences on how they handle feelings together", "guidance": ["3 concrete habits"] },
+      "communication": { "interpretation": "2-3 sentences on how they talk and decide together", "guidance": ["3 concrete habits"] },
+      "affection": { "interpretation": "2-3 sentences on how each shows love and what each needs", "guidance": ["3 concrete habits"] },
+      "conflict": { "interpretation": "2-3 sentences on how their arguments start, escalate and settle", "guidance": ["3 concrete habits"] },
+      "familyMoney": { "interpretation": "2-3 sentences on family, in-laws, home and money as a team", "guidance": ["3 concrete habits"] },
+      "longTerm": { "interpretation": "2-3 sentences on how the relationship can grow over years", "guidance": ["3 concrete habits"] },
+      "keyStrengths": ["3 specific strengths of this couple"],
+      "growthAreas": ["3 specific things to work on"],
+      "next30Days": ["3 concrete things to do together"],
+      "next90Days": ["3 concrete things to do together"],
+      "next12Months": ["3 concrete things to do together"],
+      "closingNote": "1-2 warm, specific sentences"
     }
   `;
 }
@@ -3310,94 +3281,37 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
              - Eliminate superficial pseudo-astrological buzzwords: "cosmic energy", "divine timing", "universe", "soulmate", "destiny", "written in the stars", "perfect union".
              - Translate planetary positions into observable real-world relationship tendencies: emotional coping habits, communication rhythms, decision styles, conflict behavior, shared priorities, and family dynamics.
           5. TRADITIONAL MEETS MODERN TRANSLATION:
-             - In "traditionalMeetsModern" and throughout, explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
+             - Throughout, explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
           6. DEEP CAUSAL PERSONALIZATION:
              - Avoid generic boilerplate relationship advice (e.g., avoid plain "Have weekly date nights").
              - Every insight and recommendation MUST explain WHY based on the astrological dynamic between ${partnerA} and ${partnerB} (e.g., "Because one partner naturally expresses affection through dependable actions while the other feels valued through verbal appreciation, setting aside dedicated quiet time for verbal expression strengthens emotional security.")
           7. VARIED WRITING STYLE:
              - Vary sentence structures, opening observations, and analytical angles across different sections so the report feels organically written by a human consultant.
-          8. TIMELINE & CALENDAR REALISM:
-             - "timelineMilestones": Use natural, tailored milestone titles suited to their chart dynamic (e.g., "Relationship Foundation", "Current Chapter", "Growth Window", "Adjustment Phase", "Shared Opportunity", "Future Evolution").
-             - "calendarMonths": MUST CONTAIN EXACTLY 12 OBJECTS (Month 1 through Month 12). Base each month's guidance on realistic astrological transits and tendencies — explaining why that month is favorable or sensitive, what to emphasize, and what sensitive reactions to avoid.
           9. PRACTICAL ACTION PLAN:
              - Provide specific, personalized, practical relationship practices directly derived from the compatibility analysis.
 
           CRITICAL TECHNICAL REQUIREMENTS:
           - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
-          - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
+          - Use exactly the keys in the JSON schema below. Every string is in the TARGET LANGUAGE.
           - IF TARGET LANGUAGE IS HINDI ('hi'), WRITE ALL TEXT CONTENT IN DEEPLY THOUGHTFUL, NATURAL, ELEGANT HINDI (देवनागरी).
 
           JSON SCHEMA:
           {
-            "gunMilanScore": "<the exact Gun Milan total from the fact sheet>",
-            "gunRating": "Strong Astakoota Synergy",
-            "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
-            "manglikStatus": "Balanced Mars Energy",
-            "manglikIndication": "Harmonious Energy Balance",
-            "manglikDesc": "2-sentence balanced explanation of Manglik alignment and neutralization.",
-            "traditionalMeetsModern": "Paragraph explaining how classical Vedic principles synthesize into modern relationship dynamics.",
-            "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
-            "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
-            "scorecards": [
-              { "dimension": "Emotional Compatibility", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Communication & Intellect", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Long-term Value Alignment", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Intimacy & Physical Synergy", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Spiritual & Karmic Harmony", "score": "<integer 0-100 from these two charts; use the full range, do not default to the 80s>", "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
-            ],
-            "relationshipPillars": [
-              {
-                "title": "1. Emotional Safety & Vulnerability",
-                "items": [
-                  { "label": "Natural Interaction", "value": "Specific description of emotional interaction patterns" },
-                  { "label": "Biggest Strength", "value": "Core supportive emotional habit" },
-                  { "label": "Biggest Challenge", "value": "Key sensitivity or growth area" }
-                ]
-              }
-            ],
-            "complementarySections": [
-              { "title": "${partnerA} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "${partnerB} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "Shared Synergy", "type": "paragraph", "text": "Balanced synergy paragraph" },
-              { "title": "Growth Opportunities", "type": "paragraph", "text": "Thoughtful growth opportunities paragraph" }
-            ],
-            "conflictAnalysis": {
-              "howDisagreementsBegin": "Causal description of root conflict triggers",
-              "partnerAReaction": "Partner A stress response pattern",
-              "partnerBReaction": "Partner B stress response pattern",
-              "whatEscalates": "Specific behaviors that heighten friction",
-              "whatResolvesFastest": "Most effective grounding and de-escalation practice",
-              "communicationSuggestions": ["Actionable suggestion 1", "Actionable suggestion 2", "Actionable suggestion 3"]
-            },
-            "timelineMilestones": [
-              { "title": "1. Relationship Foundation Phase", "description": "Analysis of foundation dynamic" },
-              { "title": "2. Current Chapter Dynamics", "description": "Current relationship phase and transit analysis" },
-              { "title": "3. Growth & Adjustment Window (3–6 Months)", "description": "Upcoming opportunities and sensitivities" },
-              { "title": "4. Future Evolution Window (6–12 Months)", "description": "Longer term partnership development" }
-            ],
-            "strengths": [{ "title": "Mutual Respect & Autonomy", "desc": "Detailed explanation" }],
-            "growthAreas": [{ "title": "Navigating Expressive Differences", "desc": "Detailed explanation" }],
-            "blindSpots": [{ "spot": "1. Unspoken Expectations", "impact": "Impact on harmony", "growth": "Constructive practice" }],
-            "calendarMonths": [
-              { "monthLabel": "Month 1", "focus": "Establishing Emotional Cadence", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 2", "focus": "Verbal Clarity & Planning", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 3", "focus": "Financial & Household Teamwork", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 4", "focus": "Joint Ventures & Shared Goals", "rating": "Growth Window", "note": "Monthly guidance" },
-              { "monthLabel": "Month 5", "focus": "Patience & Deep Listening", "rating": "Patience Needed", "note": "Monthly guidance" },
-              { "monthLabel": "Month 6", "focus": "Intimacy & Emotional Renewal", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 7", "focus": "Aligning Long-Term Visions", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 8", "focus": "Harmonizing External Stresses", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 9", "focus": "Domestic Comfort & Stability", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 10", "focus": "Career Support & Mutual Backing", "rating": "Growth Window", "note": "Monthly guidance" },
-              { "monthLabel": "Month 11", "focus": "Shared Values & Reflection", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 12", "focus": "Annual Renewal & Celebration", "rating": "High Synergy", "note": "Monthly guidance" }
-            ],
-            "actionPlan": {
-              "next30Days": ["Action 1", "Action 2"],
-              "next90Days": ["Action 1", "Action 2"],
-              "next12Months": ["Action 1", "Action 2"]
-            }
-          }
+      "inOneLine": "one specific sentence about this couple",
+      "thingsPeopleMayNotKnow": ["3 specific observations about how these two work together, each tied to a placement"],
+      "emotional": { "interpretation": "2-3 sentences on how they handle feelings together", "guidance": ["3 concrete habits"] },
+      "communication": { "interpretation": "2-3 sentences on how they talk and decide together", "guidance": ["3 concrete habits"] },
+      "affection": { "interpretation": "2-3 sentences on how each shows love and what each needs", "guidance": ["3 concrete habits"] },
+      "conflict": { "interpretation": "2-3 sentences on how their arguments start, escalate and settle", "guidance": ["3 concrete habits"] },
+      "familyMoney": { "interpretation": "2-3 sentences on family, in-laws, home and money as a team", "guidance": ["3 concrete habits"] },
+      "longTerm": { "interpretation": "2-3 sentences on how the relationship can grow over years", "guidance": ["3 concrete habits"] },
+      "keyStrengths": ["3 specific strengths of this couple"],
+      "growthAreas": ["3 specific things to work on"],
+      "next30Days": ["3 concrete things to do together"],
+      "next90Days": ["3 concrete things to do together"],
+      "next12Months": ["3 concrete things to do together"],
+      "closingNote": "1-2 warm, specific sentences"
+    }
         `;
       } else {
         basePrompt = buildUnifiedReportPrompt(data, astroData, currentDateStr, currentYear);
