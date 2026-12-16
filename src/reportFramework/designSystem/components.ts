@@ -118,7 +118,7 @@ export function renderPageHeader(_title?: string, orderId?: string): string {
   return `
     <div class="page-header-bar avoid-break">
       <span class="brand-name" style="display: flex; align-items: center; gap: 5px;">
-        ${getReportSvgIcon('kundli', 13, '#B45309')} ASTROKUNDLI AI
+        ${getReportSvgIcon('kundli', 13, '#B45309')} ASTROKUNDLI
       </span>
       <span>${orderId ? `ORDER: ${orderId}` : ''}</span>
     </div>
@@ -158,7 +158,7 @@ export function renderCoverPageContainer(
         <!-- Top Branding -->
         <div style="text-align: center; border-bottom: 2px solid ${DESIGN_TOKENS.colors.amber[300]}; padding-bottom: 14px; width: 100%;">
           <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-family: ${DESIGN_TOKENS.typography.fontFamilies.heading}; font-size: 25px; font-weight: 700; color: ${DESIGN_TOKENS.colors.amber[900]}; letter-spacing: 0.12em; text-transform: uppercase;">
-            ${getReportSvgIcon('kundli', 22, '#B45309')} ASTROKUNDLI AI ${getReportSvgIcon('sparkle', 20, '#D97706')}
+            ${getReportSvgIcon('kundli', 22, '#B45309')} ASTROKUNDLI ${getReportSvgIcon('sparkle', 20, '#D97706')}
           </div>
           <div style="font-size: 12.5px; color: ${DESIGN_TOKENS.colors.amber[800]}; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 6px; font-weight: 700;">
             ${subTag}
@@ -188,7 +188,7 @@ export function renderCoverPageContainer(
 
         <!-- Footer Note -->
         <div style="text-align: center; font-size: 12.5px; color: ${DESIGN_TOKENS.colors.slate[600]}; font-weight: 500; margin-top: 4px;">
-          Privately Prepared by AstroKundli AI • <a href="https://astrokundliai.com" target="_blank" style="color: inherit; text-decoration: none; font-weight: 600;">astrokundliai.com</a>
+          Prepared by AstroKundli • <a href="https://astrokundliai.com" target="_blank" style="color: inherit; text-decoration: none; font-weight: 600;">astrokundliai.com</a>
         </div>
 
       </div>
@@ -215,18 +215,18 @@ export interface ReportClosingPageOptions {
 export function renderReportClosingPage(options: ReportClosingPageOptions): string {
   const isHindi = options.isHindi ?? false;
   const greeting = options.greeting || (isHindi ? 'सद्भाव एवं निरंतर प्रगति के साथ,' : 'With Sincere Wishes for Your Continued Growth,');
-  const signoffTeam = options.signoffTeam || 'Team AstroKundli AI';
+  const signoffTeam = options.signoffTeam || 'Team AstroKundli';
   const thankYouMessage = options.thankYouMessage || (
     options.seekerName
       ? (isHindi
-          ? `प्रिय ${escapeHtml(options.seekerName)}, AstroKundli AI पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
-          : `Dear ${escapeHtml(options.seekerName)}, thank you for placing your trust in AstroKundli AI.`)
-      : (isHindi ? 'AstroKundli AI पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।' : 'Thank you for placing your trust in AstroKundli AI.')
+          ? `प्रिय ${escapeHtml(options.seekerName)}, AstroKundli पर विश्वास करने के लिए आपका हृदय से धन्यवाद।`
+          : `Dear ${escapeHtml(options.seekerName)}, thank you for choosing AstroKundli.`)
+      : (isHindi ? 'AstroKundli पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।' : 'Thank you for choosing AstroKundli.')
   );
   const valueMessage = options.valueMessage || (
     isHindi
       ? 'हमें पूर्ण विश्वास है कि यह विश्लेषण आपको अपनी स्वाभाविक क्षमताओं को पहचानने, कार्यशैली को अनुकूलित करने और सही समय पर विवेकपूर्ण निर्णय लेने में सहायता करेगा।'
-      : 'We trust that this verified blueprint provides you with practical clarity to leverage your natural strengths and navigate upcoming timing cycles with confidence.'
+      : 'We hope this report gives you with practical clarity to use your natural strengths and navigate upcoming timing cycles with confidence.'
   );
   const quoteText = options.quoteText || (
     isHindi
@@ -236,7 +236,7 @@ export function renderReportClosingPage(options: ReportClosingPageOptions): stri
   const wishesMessage = options.wishesMessage || (
     isHindi
       ? 'हम आपके जीवन के हर कदम में निरंतर सफलता, समृद्धि और खुशियों की कामना करते हैं।'
-      : 'We wish you sustained success, strategic clarity, and fulfilling achievements in every step of your journey.'
+      : 'We wish you steady success and work you find fulfilling in every step of your journey.'
   );
   const crossReportText = options.crossReportText || (
     isHindi

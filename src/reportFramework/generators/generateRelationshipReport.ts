@@ -19,13 +19,15 @@ import {
   renderCallout,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer,
   renderReportClosingPage,
   escapeHtml
 } from '../designSystem/components';
 import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
+import { renderSummaryFirstPage, buildBirthLine, formatReadableDate, extractSummaryHints } from '../designSystem/summaryPage';
+import { parseReportJson, aiText, aiList, overlayBilingual } from '../designSystem/aiContent';
+import { calculateMonthlyTransits, focusMonths, pickBestAndCarefulMonths, explainFocusedMonth, monthLabel, type MonthlyTransit } from '../../lib/astrology/monthlyTransits';
 import {
   type RelationshipReportInputData,
   deriveRelationshipProfile,
@@ -82,40 +84,94 @@ RELATIONSHIP STATUS CONTEXT: Single Individual
 export function generateCompleteRelationshipReportHTML(data: RelationshipReportInputData): string {
   const isHindi = data.isHindi || data.lang === 'hi' || false;
   const orderId = data.orderId || ('AK-REL-' + Math.floor(1000 + Math.random() * 9000));
-  const reportTitle = isHindi ? 'वैवाहिक एवं संबंध परामर्श रिपोर्ट' : 'Marriage & Relationship Blueprint';
+  const reportTitle = isHindi ? 'वैवाहिक एवं संबंध रिपोर्ट' : 'Marriage & Relationship Blueprint';
 
   const profile = deriveRelationshipProfile(data);
+
+  // Merge the AI-written, person-specific wording over the per-sign template text.
+  const ai = parseReportJson(data.reportText) || {};
+  const ra0: any = { ...profile.relationalArchetype };
+  overlayBilingual(ra0, 'title', aiText(ai.title, 3));
+  overlayBilingual(ra0, 'nature', aiText(ai.nature));
+  overlayBilingual(ra0, 'emotionalStyle', aiText(ai.emotionalStyle));
+  overlayBilingual(ra0, 'communicationStyle', aiText(ai.communicationStyle));
+  overlayBilingual(ra0, 'partnerNeeds', aiList(ai.partnerNeeds, 2));
+  overlayBilingual(ra0, 'strengths', aiList(ai.strengths, 2));
+  overlayBilingual(ra0, 'challenges', aiList(ai.challenges, 2));
+  overlayBilingual(ra0, 'conflictStyle', aiText(ai.conflictStyle));
+  overlayBilingual(ra0, 'commitmentPhilosophy', aiText(ai.commitmentPhilosophy));
+  (profile as any).relationalArchetype = ra0;
+  const aiCurrentPeriod = aiText(ai.currentPeriod);
+  if (aiCurrentPeriod) {
+    (profile as any).currentDasha = { ...profile.currentDasha, themeEn: aiCurrentPeriod, themeHi: aiCurrentPeriod };
+  }
   const css = generateDesignSystemCss();
   const totalPages = 11;
 
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
-  const customerDetailsHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Client Profile Details'}
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(profile.seekerName)}</div>
-        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(profile.dob)}</div>
-        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(profile.tob)}</div>
-        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(profile.pob)}</div>
-        <div><strong>${isHindi ? 'संबंध स्थिति' : 'Relationship Status'}:</strong> ${escapeHtml(formatRelationshipStatus(profile.relationshipStatus, isHindi))}</div>
-        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
-      </div>
-    </div>
-  `;
-
-  const coverHtml = renderCoverPageContainer(
+  const LOVE_HOUSES = [7, 5, 11];
+  let lovePicks: { best: MonthlyTransit[]; careful: MonthlyTransit[] } = { best: [], careful: [] };
+  try {
+    const now = new Date();
+    lovePicks = pickBestAndCarefulMonths(focusMonths(calculateMonthlyTransits({
+      moonSignIndex: profile.moonSignIdx,
+      lagnaSignIndex: profile.lagnaSignIdx,
+      startYear: now.getUTCFullYear(),
+      startMonthIndex: now.getUTCMonth(),
+      months: 12
+    }), LOVE_HOUSES), 2);
+  } catch (e) { /* summary still renders without month picks */ }
+  const ra = profile.relationalArchetype;
+  const hints = extractSummaryHints(data.reportText);
+  const coverHtml = renderSummaryFirstPage({
+    isHindi,
     reportTitle,
-    isHindi
-      ? 'वैदिक ज्योतिष आधारित प्रेम, विवाह और आपसी समझ का व्यक्तिगत मार्गदर्शन'
-      : 'A Personal Guide to Love, Marriage & Everyday Compatibility',
-    customerDetailsHtml,
-    isHindi ? 'संबंध एवं विवाह परामर्श रिपोर्ट' : 'RELATIONSHIP & MARRIAGE HARMONY BLUEPRINT',
-    isHindi ? 'व्यक्तिगत संबंध एवं वैवाहिक विश्लेषण' : 'Personalized Vedic Relationship & Marriage Analysis'
-  );
+    seekerName: profile.seekerName,
+    birthLine: buildBirthLine(profile.dob, profile.tob, profile.pob, isHindi),
+    orderId,
+    headline: hints.oneLine || (isHindi ? `${ra.titleHi}। ${ra.natureHi}` : `${ra.titleEn}. ${ra.natureEn}`),
+    keyFacts: [
+      { label: isHindi ? 'विवाह भाव (7वां)' : 'Marriage house (7th)', value: profile.seventhHouseSignName, note: isHindi ? `स्वामी ${profile.seventhHouseRuler}` : `Ruled by ${profile.seventhHouseRuler}` },
+      { label: isHindi ? 'चंद्र राशि' : 'Moon sign', value: profile.moonSignName, note: isHindi ? 'आप भावनाएं कैसे जीते हैं' : 'How you handle feelings' },
+      { label: isHindi ? 'अभी की दशा' : 'Current period', value: `${profile.currentDasha.mahadashaLord}–${profile.currentDasha.antardashaLord}`, note: isHindi ? `${formatReadableDate(profile.currentDasha.endDate, true)} तक` : `Until ${formatReadableDate(profile.currentDasha.endDate, false)}` }
+    ],
+    aboutYouTitle: isHindi ? 'रिश्तों में आप' : 'You in relationships',
+    aboutYou: [
+      ...hints.traits,
+      ...(isHindi ? ra.strengthsHi : ra.strengthsEn).slice(0, 1),
+      ...(isHindi ? ra.partnerNeedsHi : ra.partnerNeedsEn).slice(0, 1),
+      ...(isHindi ? ra.challengesHi : ra.challengesEn).slice(0, 1)
+    ].slice(0, 3),
+    bestPeriod: lovePicks.best.length ? {
+      label: isHindi ? 'रिश्तों के लिए अच्छे महीने' : 'Good months for love and commitment',
+      when: lovePicks.best.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(lovePicks.best[0], LOVE_HOUSES, isHindi, 'best')
+    } : undefined,
+    carefulPeriod: lovePicks.careful.length ? {
+      label: isHindi ? 'धैर्य रखें' : 'Months to go gently',
+      when: lovePicks.careful.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainFocusedMonth(lovePicks.careful[0], LOVE_HOUSES, isHindi, 'careful')
+    } : undefined,
+    doThis: [
+      isHindi ? ra.communicationStyleHi : ra.communicationStyleEn,
+      isHindi ? ra.conflictStyleHi : ra.conflictStyleEn,
+      isHindi ? ra.commitmentPhilosophyHi : ra.commitmentPhilosophyEn
+    ],
+    doThisTitle: isHindi ? 'आपके लिए काम की बातें' : 'Worth knowing about yourself',
+    contents: [
+      { title: isHindi ? 'आपका रिश्तों का स्वभाव' : 'Your relationship style', page: 2 },
+      { title: isHindi ? 'भावनाएं और बातचीत' : 'Feelings and communication', page: 3 },
+      { title: isHindi ? 'आपको कैसा साथी चाहिए' : 'What you need in a partner', page: 4 },
+      { title: isHindi ? 'आपकी ताक़त' : 'Your strengths', page: 5 },
+      { title: isHindi ? 'चुनौतियां' : 'Challenges', page: 6 },
+      { title: isHindi ? 'मतभेद सुलझाना' : 'Handling disagreements', page: 7 },
+      { title: isHindi ? 'विवाह और परिवार' : 'Marriage and family', page: 8 },
+      { title: isHindi ? 'समय' : 'Timing', page: 9 },
+      { title: isHindi ? 'कार्य योजना' : 'Action plan', page: 10 }
+    ]
+  });
 
   // ---------------------------------------------------------
   // Page 2: 1. Relationship Overview & Astrological Foundations
@@ -455,7 +511,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
 
     <div style="margin-bottom: 12px;">
       <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 6px;">
-        ${isHindi ? 'आगामी संबंध समय चक्र (Deterministic Astrological Sequence):' : 'Upcoming Relationship Timing Sequence (Verified Astrological Engine):'}
+        ${isHindi ? 'आने वाले समय चक्र:' : 'Upcoming relationship timing:'}
       </div>
       <table style="width: 100%; border-collapse: collapse; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; overflow: hidden;">
         <thead>
@@ -537,10 +593,10 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     orderId,
     reportTitle,
     greeting: isHindi ? 'हार्दिक शुभकामनाओं सहित,' : 'With Sincere Wishes for Your Relational Fulfillment,',
-    signoffTeam: 'Team AstroKundli AI',
+    signoffTeam: 'Team AstroKundli',
     thankYouMessage: isHindi
-      ? `प्रिय ${escapeHtml(profile.seekerName)}, AstroKundli AI पर विश्वास करने के लिए धन्यवाद।`
-      : `Dear ${escapeHtml(profile.seekerName)}, thank you for placing your trust in AstroKundli AI.`,
+      ? `प्रिय ${escapeHtml(profile.seekerName)}, AstroKundli पर विश्वास करने के लिए धन्यवाद।`
+      : `Dear ${escapeHtml(profile.seekerName)}, thank you for choosing AstroKundli.`,
     valueMessage: isHindi
       ? 'हमें विश्वास है कि यह प्रामाणिक संबंध एवं वैवाहिक परामर्श आपको अपने स्वाभाविक स्वभाव को समझने, साथी के साथ गहरा सामंजस्य स्थापित करने और आने वाले समय चक्रों में सुखद निर्णय लेने में मार्गदर्शन प्रदान करेगा।'
       : 'We trust that this verified relationship blueprint provides you with practical clarity to nurture your emotional strengths, build deep mutual understanding, and navigate upcoming timing cycles with confidence.',
@@ -567,7 +623,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 2: 1. Relationship Overview & Foundations
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '1. संबंध अवलोकन एवं ज्योतिषीय आधार' : '1. Relationship Overview & Astrological Foundations', orderId)}
+        ${renderPageHeader(isHindi ? 'आपका रिश्तों का स्वभाव' : 'Your relationship style', orderId)}
         ${renderCard({
           title: isHindi ? 'संबंध अवलोकन एवं मूल ज्योतिषीय विन्यास' : 'Relationship Foundations & Chart Configuration',
           subtitle: isHindi ? 'प्रामाणिक जन्म कुंडली, लग्न एवं सप्तम भाव का विश्लेषण' : 'Chart-Verified Partnership Archetype, Ascendant & 7th House Dynamics',
@@ -580,7 +636,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 3: 2. Emotional Temperament & Communication Style
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '2. भावनात्मक स्वभाव एवं संवाद शैली' : '2. Emotional Temperament & Communication Style', orderId)}
+        ${renderPageHeader(isHindi ? 'भावनाएं और बातचीत' : 'Feelings and communication', orderId)}
         ${renderCard({
           title: isHindi ? 'भावनात्मक स्वभाव एवं अभिव्यक्ति का तरीका' : 'Emotional Core & Expressive Dynamics',
           subtitle: isHindi ? 'चन्द्रमा एवं बुध स्थिति द्वारा संचालित भावनात्मक एवं संवादात्मक तालमेल' : 'Moon & Mercury Orientation Shaping Inner Needs & Daily Dialogue',
@@ -593,7 +649,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 4: 3. What You Seek & Need in a Partner
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '3. जीवनसाथी में अपेक्षित गुण एवं अनुकूलता' : '3. What You Seek & Need in a Partner', orderId)}
+        ${renderPageHeader(isHindi ? 'आपको कैसा साथी चाहिए' : 'What you need in a partner', orderId)}
         ${renderCard({
           title: isHindi ? 'आदर्श जीवनसाथी प्रोफ़ाइल एवं सामंजस्य आवश्यकताएं' : 'Ideal Partner Alignment & Compatibility Pillars',
           subtitle: isHindi ? 'सप्तम भाव एवं शुक्र के आधार पर अनुकूल साथी के लक्षण' : 'Key Relational Requirements & Value Alignment Guided by 7th House & Venus',
@@ -606,7 +662,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 5: 4. Strengths in Long-Term Partnerships
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '4. दीर्घकालिक संबंधों में आपकी स्वाभाविक ताकत' : '4. Strengths in Long-Term Partnerships', orderId)}
+        ${renderPageHeader(isHindi ? 'आपकी ताक़त' : 'Your strengths', orderId)}
         ${renderCard({
           title: isHindi ? 'प्राकृतिक संबंध संपदा एवं समर्पण' : 'Core Relational Assets & Sustained Dedication',
           subtitle: isHindi ? 'रिश्ते को सुदृढ़, स्थिर और सुखद बनाए रखने वाले आपके मुख्य गुण' : 'Key Strengths Enhancing Emotional Safety, Devotion & Mutual Growth',
@@ -619,7 +675,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 6: 5. Potential Relationship Challenges & Growth Areas
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '5. संबंध चुनौतियां एवं सुधार के क्षेत्र' : '5. Potential Relationship Challenges & Growth Areas', orderId)}
+        ${renderPageHeader(isHindi ? 'चुनौतियां' : 'Challenges', orderId)}
         ${renderCard({
           title: isHindi ? 'संवेदनशील बिंदु, अंध बिंदु एवं संतुलन रणनीतियां' : 'Relational Blind Spots & Constructive Reframing',
           subtitle: isHindi ? 'मतभेदों से बचने और भावनात्मक परिपक्वता विकसित करने के व्यावहारिक उपाय' : 'Identifying Friction Patterns, Managing Sensitivity & Enhancing Harmony',
@@ -632,7 +688,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 7: 6. Conflict Resolution & Communication Patterns
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '6. विवाद समाधान एवं शांतिपूर्ण संवाद' : '6. Conflict Resolution & Communication Patterns', orderId)}
+        ${renderPageHeader(isHindi ? 'मतभेद सुलझाना' : 'Handling disagreements', orderId)}
         ${renderCard({
           title: isHindi ? 'मतभेद समाधान एवं रचनात्मक बातचीत के नियम' : 'Constructive De-escalation & Peaceful Dialogue Protocols',
           subtitle: isHindi ? 'तनावपूर्ण परिस्थितियों में गरिमा और आपसी समझ बनाए रखने के सिद्धांत' : 'Navigating Differences with Empathy, Clarity & Emotional Maturity',
@@ -645,7 +701,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 8: 7. Commitment, Marriage & Partnership Tendencies
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '7. वैवाहिक प्रतिबद्धता एवं पारिवारिक दृष्टिकोण' : '7. Commitment, Marriage & Partnership Tendencies', orderId)}
+        ${renderPageHeader(isHindi ? 'विवाह और परिवार' : 'Marriage and family', orderId)}
         ${renderCard({
           title: isHindi ? 'स्थायी प्रतिबद्धता, पारिवारिक मूल्य एवं घरेलू शांति' : 'Long-Term Commitment, Family Values & Domestic Haven',
           subtitle: isHindi ? 'द्वितीय एवं चतुर्थ भाव के संयोजन से घरेलू सौहार्द का निर्माण' : 'Synthesizing Domestic Stability, Shared Financial Security & Lasting Trust',
@@ -658,7 +714,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 9: 8. Relationship Timing Themes & 9. Current & Upcoming Dasha Sequence
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '8. संबंध समय चक्र एवं 9. आगामी दशा अनुक्रम' : '8. Relationship Timing Themes & 9. Dasha Sequence', orderId)}
+        ${renderPageHeader(isHindi ? 'समय' : 'Timing', orderId)}
         ${renderCard({
           title: isHindi ? 'सक्रिय दशा चरण एवं आगामी संबंध समय चक्र' : 'Deterministic Timing Cycles & Upcoming Phases',
           subtitle: isHindi ? 'विमशोत्तरी दशा प्रणाली आधारित प्रामाणिक समय विश्लेषण' : 'Astrologically Verified Mahadasha & Antardasha Relationship Transitions',
@@ -671,7 +727,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 10: 10. Practical Relationship Action Plan (30 / 90 / 365 Days)
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '10. व्यावहारिक संबंध कार्य योजना (30 / 90 / 365 दिन)' : '10. Practical Relationship Action Plan (30 / 90 / 365 Days)', orderId)}
+        ${renderPageHeader(isHindi ? 'कार्य योजना' : 'Action plan', orderId)}
         ${renderCard({
           title: isHindi ? 'चरणबद्ध संबंध कार्य योजना' : 'Structured Action Plan (30 / 90 / 365 Days)',
           subtitle: isHindi ? 'दैनिक एवं मासिक जीवन में सामंजस्य बढ़ाने के व्यावहारिक कदम' : 'High-Impact Relational Habits, Connection Rituals & Shared Milestones',
@@ -684,7 +740,7 @@ export function generateCompleteRelationshipReportHTML(data: RelationshipReportI
     // Page 11: 11. Closing Guidance & Consultative Summary
     `
       <div class="report-paper avoid-break">
-        ${renderPageHeader(isHindi ? '11. निष्कर्ष एवं शुभकामनाएं' : '11. Closing Guidance & Best Wishes', orderId)}
+        ${renderPageHeader(isHindi ? 'समापन' : 'Before you go', orderId)}
         ${renderCard({
           title: isHindi ? 'परामर्श सारांश एवं अंतिम मार्गदर्शन' : 'Consultative Summary & Relational Agency',
           subtitle: isHindi ? 'व्यक्तिगत जिम्मेदारी एवं प्रेमपूर्ण यात्रा की शुभकामनाएं' : 'Empowering Reflections on Love, Mutual Respect & Lifelong Harmony',

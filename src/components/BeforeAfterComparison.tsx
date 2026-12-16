@@ -10,78 +10,78 @@ interface BeforeAfterComparisonProps {
 export default function BeforeAfterComparison({ lang, onCtaClick }: BeforeAfterComparisonProps) {
   const content = {
     en: {
-      badge: "Vedic Guidance Impact",
-      title: "Why 10,000+ People Depend On Authentic Kundli Reports",
-      subtitle: "Stop navigating major life decisions blindfolded. Discover how celestial planetary alignment transforms your choices.",
-      withoutHeader: "Without Kundli Insights",
-      withoutSub: "Trial & Error Decisions",
-      withHeader: "With Authentic Blueprint",
-      withSub: "99.8% Planetary Math",
-      recommended: "RECOMMENDED",
-      cta: "Unlock My Vedic Blueprint Now",
+      badge: "Why a full chart",
+      title: "A sun-sign horoscope vs. your own chart",
+      subtitle: "Newspaper horoscopes are written for 1 in 12 people. Your report is worked out from your exact birth date, time and place.",
+      withoutHeader: "Sun-sign horoscope",
+      withoutSub: "Same text for everyone with your sign",
+      withHeader: "Your AstroKundli report",
+      withSub: "Calculated from your birth details",
+      recommended: "YOUR CHART",
+      cta: "Get my free Kundli",
       rows: [
         {
-          category: "Career & Wealth",
-          without: "Uncertainty about career growth & job transition timing",
-          with: "Exact month-by-month career & wealth acceleration windows"
+          category: "Career & money",
+          without: "General advice like \"a good week for work\"",
+          with: "Which periods suit a job change, a raise request or new work"
         },
         {
-          category: "Relationships & Marriage",
-          without: "Anxiety regarding relationship compatibility & marriage delays",
-          with: "Deep relationship compatibility match clarity & harmony guidance"
+          category: "Relationships",
+          without: "Sign-to-sign compatibility lists",
+          with: "Your relationship style and, for couples, 36-point Gun Milan"
         },
         {
-          category: "Life Timing & Decisions",
-          without: "Financial investments made during unfavorable planetary periods",
-          with: "Advance awareness of major life phases & favorable timing"
+          category: "Timing",
+          without: "Weekly or monthly predictions",
+          with: "Your running Dasha period and the months that stand out this year"
         },
         {
-          category: "Overcoming Setbacks",
-          without: "Confusion about missing opportunities or recurring setbacks",
-          with: "Clear roadmap based on 99.8% accurate planetary math"
+          category: "Personality",
+          without: "12 personality types",
+          with: "Ascendant, Moon sign and Nakshatra read together"
         },
         {
-          category: "Vedic Remedies",
-          without: "Guessing life remedies without chart alignment",
-          with: "Actionable simple remedies & guidance for your chart"
+          category: "Remedies",
+          without: "Generic lucky colours and numbers",
+          with: "A few simple, practical suggestions tied to your chart"
         }
       ]
     },
     hi: {
-      badge: "वैदिक मार्गदर्शन का प्रभाव",
-      title: "10,000+ लोग प्रामाणिक कुंडली रिपोर्ट पर भरोसा क्यों करते हैं?",
-      subtitle: "जीवन के महत्वपूर्ण निर्णय अंधेरे में लेना बंद करें। जानें कि कैसे ग्रहों की स्थिति आपके निर्णयों को सही दिशा देती है।",
-      withoutHeader: "बिना कुंडली अंतर्दृष्टि के",
-      withoutSub: "अनुमानों पर आधारित जीवन",
-      withHeader: "प्रामाणिक वैदिक ब्लूप्रिंट",
-      withSub: "99.8% सटीक ग्रह गणित",
-      recommended: "अनुशंसित",
-      cta: "अभी अपना वैदिक ब्लूप्रिंट अनलॉक करें",
+      badge: "पूरी कुंडली क्यों",
+      title: "राशिफल बनाम आपकी अपनी कुंडली",
+      subtitle: "अख़बार का राशिफल हर 12 में से 1 व्यक्ति के लिए लिखा जाता है। आपकी रिपोर्ट आपकी सही जन्म तिथि, समय और स्थान से बनती है।",
+      withoutHeader: "राशिफल",
+      withoutSub: "आपकी राशि वाले सभी के लिए एक जैसा",
+      withHeader: "आपकी AstroKundli रिपोर्ट",
+      withSub: "आपके जन्म विवरण से गणना",
+      recommended: "आपकी कुंडली",
+      cta: "मुफ़्त कुंडली पाएं",
       rows: [
         {
-          category: "करियर और धन",
-          without: "करियर वृद्धि और नौकरी बदलने के सही समय पर अनिश्चितता",
-          with: "महीने-दर-महीने करियर और धन वृद्धि के सटीक अवसर समय"
+          category: "करियर और पैसा",
+          without: "\"काम के लिए अच्छा सप्ताह\" जैसी सामान्य बातें",
+          with: "नौकरी बदलने, प्रमोशन या नए काम के लिए कौन-सा समय ठीक है"
         },
         {
-          category: "रिश्ते और विवाह",
-          without: "रिश्तों की अनुकूलता और विवाह में देरी को लेकर चिंता",
-          with: "गहन संबंध अनुकूलता स्पष्टता एवं सामंजस्य मार्गदर्शन"
+          category: "रिश्ते",
+          without: "राशि-से-राशि मिलान की सूचियां",
+          with: "आपका रिश्तों का स्वभाव और जोड़ों के लिए 36 गुण मिलान"
         },
         {
-          category: "जीवन का सही समय",
-          without: "प्रतिकूल ग्रह अवधि के दौरान किए गए वित्तीय निवेश",
-          with: "जीवन के महत्वपूर्ण चरणों और अनुकूल समय की अग्रिम जानकारी"
+          category: "समय",
+          without: "साप्ताहिक या मासिक भविष्यवाणी",
+          with: "आपकी चल रही दशा और इस साल के ख़ास महीने"
         },
         {
-          category: "बाधाओं का समाधान",
-          without: "बार-बार आने वाली बाधाओं और छुपे अवसरों को न समझ पाना",
-          with: "99.8% सटीक ग्रह गणित पर आधारित स्पष्ट मार्गदर्शिका"
+          category: "स्वभाव",
+          without: "12 तरह के व्यक्तित्व",
+          with: "लग्न, चंद्र राशि और नक्षत्र को साथ में पढ़ा गया"
         },
         {
-          category: "वैदिक उपाय",
-          without: "बिना कुंडली विश्लेषण के उपाय चुनना",
-          with: "आपकी जन्मपत्री के अनुकूल व्यावहारिक उपाय एवं मार्गदर्शन"
+          category: "उपाय",
+          without: "सामान्य शुभ रंग और अंक",
+          with: "आपकी कुंडली से जुड़े कुछ आसान, व्यावहारिक सुझाव"
         }
       ]
     }
@@ -90,7 +90,7 @@ export default function BeforeAfterComparison({ lang, onCtaClick }: BeforeAfterC
   const t = content[lang];
 
   return (
-    <section className="py-12 sm:py-20 px-3 sm:px-6 relative overflow-hidden bg-gradient-to-b from-[#08051e] via-[#0d0933] to-[#08051e] border-y border-amber-500/10">
+    <section className="py-12 sm:py-20 px-3 sm:px-6 relative overflow-hidden bg-gradient-to-b from-[#0f1422] via-[#111827] to-[#0f1422] border-y border-amber-500/10">
       {/* Background glow effects */}
       <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-80 sm:w-96 h-80 sm:h-96 bg-rose-900/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute top-1/2 right-1/4 -translate-y-1/2 w-80 sm:w-96 h-80 sm:h-96 bg-emerald-900/10 rounded-full blur-3xl pointer-events-none" />
@@ -111,7 +111,7 @@ export default function BeforeAfterComparison({ lang, onCtaClick }: BeforeAfterC
         </div>
 
         {/* Side-by-Side Comparison Matrix */}
-        <div className="bg-[#0f0b2e]/90 rounded-2xl sm:rounded-3xl border border-purple-800/40 shadow-2xl p-2.5 sm:p-6 backdrop-blur-md">
+        <div className="bg-[#0f0b2e]/90 rounded-2xl sm:rounded-3xl border border-slate-800/40 shadow-2xl p-2.5 sm:p-6 backdrop-blur-md">
           {/* Table Header Row */}
           <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-3 sm:mb-5">
             {/* Left Header - Without */}
@@ -176,12 +176,12 @@ export default function BeforeAfterComparison({ lang, onCtaClick }: BeforeAfterC
           </div>
 
           {/* Bottom CTA */}
-          <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-purple-800/30 text-center">
+          <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-slate-800/30 text-center">
             <button
               onClick={onCtaClick}
               className="w-full sm:w-auto px-8 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold uppercase tracking-wider text-xs sm:text-sm shadow-xl shadow-amber-500/25 transition-all inline-flex items-center justify-center gap-2 cursor-pointer border border-amber-300/30 hover:scale-[1.02] active:scale-[0.98]"
             >
-              <Sparkles className="w-4 h-4 text-amber-200" />
+             
               <span>{t.cta}</span>
               <ArrowRight className="w-4 h-4" />
             </button>

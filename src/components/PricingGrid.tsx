@@ -42,9 +42,9 @@ export default function PricingGrid({
               onClick={() => onSelectPlan(plan)}
               className={`relative p-6 sm:p-5 rounded-[28px] border transition-all duration-300 flex flex-col justify-between text-left cursor-pointer group ${
                 isYearly
-                  ? 'bg-gradient-to-br from-[#120738] via-[#0c0528] to-[#040114] border-amber-500/70 shadow-[0_0_30px_rgba(245,158,11,0.18)] hover:shadow-[0_0_40px_rgba(245,158,11,0.3)] ring-1 ring-amber-500/30'
+                  ? 'bg-gradient-to-br from-[#120738] via-[#0c0528] to-[#040114] border-amber-500/70 ring-1 ring-amber-500/30'
                   : isSelected
-                  ? 'bg-gradient-to-br from-[#0e0730] to-[#040114] border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.2)] ring-1 ring-amber-400/20'
+                  ? 'bg-gradient-to-br from-[#0e0730] to-[#040114] border-amber-400 ring-1 ring-amber-400/20'
                   : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/10 hover:border-amber-400/40 shadow-md'
               }`}
             >
@@ -60,7 +60,7 @@ export default function PricingGrid({
                   </span>
                 ) : plan.id === 'match' ? (
                   <span className="px-3 py-0.5 rounded-full font-extrabold uppercase tracking-widest text-[9px] shadow-md text-white bg-amber-700 block text-center whitespace-nowrap">
-                    {lang === 'en' ? "Most Popular" : "सबसे लोकप्रिय"}
+                    {lang === 'en' ? "For couples" : "जोड़ों के लिए"}
                   </span>
                 ) : plan.id === 'marriage' ? (
                   <span className="px-3 py-0.5 rounded-full font-extrabold uppercase tracking-widest text-[9px] shadow-md text-white bg-rose-600 block text-center whitespace-nowrap">
@@ -68,7 +68,7 @@ export default function PricingGrid({
                   </span>
                 ) : plan.id === 'career' ? (
                   <span className="px-3 py-0.5 rounded-full font-extrabold uppercase tracking-widest text-[9px] shadow-md text-white bg-amber-600 block text-center whitespace-nowrap">
-                    {lang === 'en' ? "Wealth Code" : "धन योग"}
+                    {lang === 'en' ? "Career & money" : "करियर एवं धन"}
                   </span>
                 ) : plan.badge ? (
                   <span className="px-3 py-0.5 rounded-full font-extrabold uppercase tracking-widest text-[9px] shadow-md text-white bg-amber-800 block text-center whitespace-nowrap">

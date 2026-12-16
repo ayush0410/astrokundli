@@ -10,7 +10,6 @@ import {
   renderCard,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer,
   renderReportClosingPage,
   escapeHtml
 } from '../designSystem/components';
@@ -19,6 +18,21 @@ import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
 import { calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData } from '../../lib/astrology';
+import {
+  calculateMonthlyTransits,
+  pickBestAndCarefulMonths,
+  explainMonth,
+  mainAreaHouse,
+  monthLabel,
+  rankLabels,
+  AREA_GUIDE,
+  type MonthlyTransit
+} from '../../lib/astrology/monthlyTransits';
+import {
+  renderSummaryFirstPage,
+  buildBirthLine,
+  shortSentence
+} from '../designSystem/summaryPage';
 
 export function extractHousePlanets(factSheet: any): Record<number, string[]> {
   const housePlanets: Record<number, string[]> = {};
@@ -604,6 +618,21 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
   const dynamicEngineResult = deriveDynamicYearlyLifeAreas(factSheet, currentYear, isHindi, seed);
   const { momentum, biggestOpportunity, biggestChallenge, biggestLesson, formattedDimensions, deepDiveAreas } = dynamicEngineResult;
 
+  // Real month-by-month transits (Gochara from the natal Moon) for the forecast year.
+  let monthlyTransits: MonthlyTransit[] = [];
+  try {
+    monthlyTransits = calculateMonthlyTransits({
+      moonSignIndex: factSheet?.moonProfile?.signIndex ?? factSheet?.moon?.signIndex ?? astroData?.moonSignIdx ?? 0,
+      lagnaSignIndex: factSheet?.ascendant?.signIndex ?? ascendantSignIdx,
+      startYear: currentYear,
+      startMonthIndex: 0,
+      months: 12
+    });
+  } catch (e) {
+    monthlyTransits = [];
+  }
+  const monthRank = monthlyTransits.length === 12 ? rankLabels(monthlyTransits, isHindi) : [];
+
   // 5. 4-Quarter Practical Roadmap
   const quarters = [
     {
@@ -659,7 +688,7 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     { badge: "Mindful Pacing", bg: "#FFFBEB", border: "#FDE68A", color: "#92400E", themeEn: "Review & Budget Check", themeHi: "खर्चों पर नजर और समीक्षा", oppEn: "Check your monthly expenses and cut down on waste.", oppHi: "मासिक खर्चों की जांच करें और गैर-जरूरी खर्च कम करें।", avoidEn: "Signing contracts or agreeing to deals in a rush.", avoidHi: "बिना सोचे-समझे किसी कागज या सौदे पर हामी न भरें।", moveEn: "Review your recurring subscriptions and bills.", moveHi: "अपने गैर-जरूरी सब्सक्रिप्शन और बिलों की समीक्षा करें।", whyEn: "Planetary cycles suggest double-checking details before making new commitments.", whyHi: "ग्रहों की चाल नए वादे करने से पहले हर बात की दोबारा जांच करने की सलाह देती है।" },
     { badge: "High Alignment", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Family & Heartfelt Connections", themeHi: "परिवार और आत्मीय संबंध", oppEn: "Spend quality time with family, mentors, and good friends.", oppHi: "परिवार, बड़े-बुजुर्गों और अच्छे दोस्तों के साथ समय बिताएं।", avoidEn: "Bringing office frustration into home discussions.", avoidHi: "दफ्तर का गुस्सा या तनाव घर की बातचीत में न लाएं।", moveEn: "Plan a simple dinner or outing with loved ones.", moveHi: "परिजनों के साथ एक सादा डिनर या छोटी यात्रा की योजना बनाएं।", whyEn: "The planets favor warmth, mutual understanding, and family harmony.", whyHi: "ग्रहों का प्रभाव घर में सुख, शांति और आपसी प्रेम बढ़ाने वाला है।" },
     { badge: "Patience Phase", bg: "#FEF2F2", border: "#FECACA", color: "#B91C1C", themeEn: "Rest & Stress Relief", themeHi: "आराम और सेहत की संभाल", oppEn: "Finish current work quietly instead of starting big new things.", oppHi: "नया काम शुरू करने के बजाय पुराने काम निपटाने पर ध्यान दें।", avoidEn: "Skipping meals or staying up too late working.", avoidHi: "देर रात तक जागने और खानपान में लापरवाही से बचें।", moveEn: "Keep weekends free for rest, quiet walks, and proper sleep.", moveHi: "सप्ताहांत में भरपूर नींद, हल्की सैर और आराम को प्राथमिकता दें।", whyEn: "Planetary movements indicate a need to rest your body and recharge your mind.", whyHi: "ग्रहों के संकेत बताते हैं कि शरीर को थकान से बचाना और आराम देना जरूरी है।" },
-    { badge: "Strategic Reflection", bg: "#F3E8FF", border: "#DDD6FE", color: "#6B21A8", themeEn: "Mid-Year Reflection", themeHi: "साल के बीच का आत्ममंथन", oppEn: "Look back at what worked well in the first half of the year.", oppHi: "देखें कि साल की पहली छमाही में क्या अच्छा रहा और क्या सीखा।", avoidEn: "Feeling bad about goals that took a little longer.", avoidHi: "जो काम समय पर पूरे नहीं हुए, उन पर निराश न हों।", moveEn: "Adjust your goals for the rest of the year based on where you are.", moveHi: "अपनी आज की स्थिति के अनुसार आने वाले महीनों के लक्ष्य तय करें।", whyEn: "Reflective planetary energy helps you see things clearly and plan wisely.", whyHi: "ग्रहों की शांत ऊर्जा आपको सही समझ और समझदारी से सोचने में मदद करती है।" },
+    { badge: "Reflection", bg: "#F3E8FF", border: "#DDD6FE", color: "#6B21A8", themeEn: "Mid-Year Reflection", themeHi: "साल के बीच का आत्ममंथन", oppEn: "Look back at what worked well in the first half of the year.", oppHi: "देखें कि साल की पहली छमाही में क्या अच्छा रहा और क्या सीखा।", avoidEn: "Feeling bad about goals that took a little longer.", avoidHi: "जो काम समय पर पूरे नहीं हुए, उन पर निराश न हों।", moveEn: "Adjust your goals for the rest of the year based on where you are.", moveHi: "अपनी आज की स्थिति के अनुसार आने वाले महीनों के लक्ष्य तय करें।", whyEn: "Reflective planetary energy helps you see things clearly and plan wisely.", whyHi: "ग्रहों की शांत ऊर्जा आपको सही समझ और समझदारी से सोचने में मदद करती है।" },
     { badge: "Peak Velocity", bg: "#ECFDF5", border: "#A7F3D0", color: "#047857", themeEn: "Progress & Recognition", themeHi: "पहचान और काम में सराहना", oppEn: "Share your good work and discuss your future growth with seniors.", oppHi: "अपने अच्छे काम को सबके सामने लाएं और वरिष्ठों से बात करें।", avoidEn: "Being shy about your real achievements and hard work.", avoidHi: "अपनी वास्तविक मेहनत और उपलब्धियों को बताने में संकोच न करें।", moveEn: "Showcase a finished project or share your key results.", moveHi: "अपने पूरे हुए काम या प्रोजेक्ट को आत्मविश्वास के साथ साझा करें।", whyEn: "Planetary support in your career area brings respect and appreciation.", whyHi: "करियर भाव में ग्रहों का सहयोग सम्मान और सराहना दिलाने में सहायक है।" },
     { badge: "Steady Setup", bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8", themeEn: "Learning & New Skills", themeHi: "नया सीखना और हुनर बढ़ाना", oppEn: "Read useful books, take a course, or learn a practical skill.", oppHi: "अच्छी किताबें पढ़ें, कोई कोर्स करें या कोई व्यावहारिक हुनर सीखें।", avoidEn: "Scattering your focus on too many hobbies at the same time.", avoidHi: "एक साथ बहुत सारी चीजों में हाथ डालकर ध्यान न भटकाएं।", moveEn: "Dedicate 3 to 4 hours each week to practice your new skill.", moveHi: "हर हफ्ते 3-4 घंटे नए हुनर के अभ्यास के लिए जरूर निकालें।", whyEn: "Your mind is sharp and receptive, making it very easy to learn.", whyHi: "आपका मन एकाग्र और सीखने के लिए तैयार है, जिससे नई बातें जल्दी समझ आएंगी।" },
     { badge: "High Alignment", bg: "#FEF3C7", border: "#FDE68A", color: "#B45309", themeEn: "Savings & Long-Term Security", themeHi: "बचत और भविष्य की सुरक्षा", oppEn: "Look into safe ways to invest or build your family savings.", oppHi: "परिवार की सुरक्षा के लिए सुरक्षित बचत और निवेश के विकल्प देखें।", avoidEn: "Get-rich-quick schemes or gambling on risky bets.", avoidHi: "जल्दी अमीर बनने के चक्कर में किसी जोखिम भरे सौदे में न पड़ें।", moveEn: "Put aside an extra portion of income into your emergency savings.", moveHi: "अपनी कमाई का एक अतिरिक्त हिस्सा इमरजेंसी फंड में डालें।", whyEn: "Favorable aspects support building stable, lasting assets for your family.", whyHi: "ग्रहों का शुभ प्रभाव परिवार के लिए स्थायी और सुरक्षित बचत का समर्थन करता है।" },
@@ -669,6 +698,24 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
 
   const monthlyCalendar = monthNamesEn.map((mEn, idx) => {
     const cfg = monthConfigs[idx];
+    const mt = monthlyTransits[idx];
+    if (mt && monthRank[idx]) {
+      const rank = monthRank[idx];
+      const area = AREA_GUIDE[mainAreaHouse(mt, rank.tone, true)];
+      const careArea = AREA_GUIDE[mainAreaHouse(mt, 'careful', true)];
+      return {
+        monthName: isHindi ? `${monthNamesHi[idx]} ${currentYear}` : `${mEn} ${currentYear}`,
+        badgeText: rank.text,
+        bg: rank.bg,
+        border: rank.border,
+        color: rank.color,
+        primaryTheme: isHindi ? area.themeHi : area.themeEn,
+        bestActions: isHindi ? area.doHi : area.doEn,
+        avoid: isHindi ? careArea.avoidHi : careArea.avoidEn,
+        oneSmartMove: isHindi ? area.doHi : area.doEn,
+        explanation: explainMonth(mt, isHindi, rank.tone) || (isHindi ? cfg.whyHi : cfg.whyEn)
+      };
+    }
     return {
       monthName: isHindi ? `${monthNamesHi[idx]} ${currentYear}` : `${mEn} ${currentYear}`,
       badgeText: cfg.badge,
@@ -714,6 +761,24 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       carefulAbout: isHindi ? "साल के अंत में बिना तैयारी के कोई नया जोखिम न लें; जो हासिल किया है, उसे संभालें।" : "Avoid taking sudden risks or overspending right at the year's end; focus on peace of mind."
     }
   ];
+
+  // Opportunity windows from the real transit picture (strongest months of the year).
+  const transitWindows = (() => {
+    if (monthlyTransits.length !== 12) return [] as typeof oppPool;
+    const top = [...monthlyTransits].sort((a, b) => b.score - a.score || a.monthIndex - b.monthIndex).slice(0, 4)
+      .sort((a, b) => a.monthIndex - b.monthIndex);
+    return top.map((mt, i) => {
+      const area = AREA_GUIDE[mainAreaHouse(mt, 'best', true)];
+      const careArea = AREA_GUIDE[mainAreaHouse(mt, 'careful', true)];
+      return {
+        title: `${i + 1}. ${isHindi ? area.themeHi : area.themeEn}`,
+        period: monthLabel(mt, isHindi),
+        whySupportive: explainMonth(mt, isHindi, 'best'),
+        howToMaximize: isHindi ? area.doHi : area.doEn,
+        carefulAbout: isHindi ? careArea.avoidHi : careArea.avoidEn
+      };
+    });
+  })();
 
   // 8. Challenges & Preparation (Personal human situations)
   const challenges = [
@@ -968,8 +1033,8 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     if (Array.isArray(parsed.quarters) && parsed.quarters.length >= 4) {
       resQuarters = parsed.quarters.map((q: any, idx: number) => ({
         quarter: q.quarter || quarters[idx]?.quarter || `Q${idx+1}`,
-        titleEn: q.titleEn || q.title || quarters[idx]?.titleEn || `Q${idx+1}: Strategic Setup`,
-        titleHi: q.titleHi || q.title || quarters[idx]?.titleHi || `Q${idx+1}: रणनीतिक तैयारी`,
+        titleEn: q.titleEn || q.title || quarters[idx]?.titleEn || `Q${idx+1}`,
+        titleHi: q.titleHi || q.title || quarters[idx]?.titleHi || `Q${idx+1}: तैयारी`,
         primaryTheme: q.primaryTheme || quarters[idx]?.primaryTheme || '',
         majorOpportunity: q.majorOpportunity || quarters[idx]?.majorOpportunity || '',
         potentialChallenge: q.potentialChallenge || quarters[idx]?.potentialChallenge || '',
@@ -982,12 +1047,13 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     if (Array.isArray(parsed.monthlyCalendar) && parsed.monthlyCalendar.length >= 12) {
       resMonthlyCalendar = parsed.monthlyCalendar.map((m: any, idx: number) => {
         const defaultCfg = monthConfigs[idx % monthConfigs.length];
+        const rank = monthRank[idx];
         return {
           monthName: m.monthName || (isHindi ? `${monthNamesHi[idx]} ${currentYear}` : `${monthNamesEn[idx]} ${currentYear}`),
-          badgeText: m.badgeText || defaultCfg.badge,
-          bg: m.bg || defaultCfg.bg,
-          border: m.border || defaultCfg.border,
-          color: m.color || defaultCfg.color,
+          badgeText: rank ? rank.text : (m.badgeText || defaultCfg.badge),
+          bg: rank ? rank.bg : (m.bg || defaultCfg.bg),
+          border: rank ? rank.border : (m.border || defaultCfg.border),
+          color: rank ? rank.color : (m.color || defaultCfg.color),
           primaryTheme: m.primaryTheme || (isHindi ? defaultCfg.themeHi : defaultCfg.themeEn),
           bestActions: m.bestActions || (isHindi ? defaultCfg.oppHi : defaultCfg.oppEn),
           avoid: m.avoid || (isHindi ? defaultCfg.avoidHi : defaultCfg.avoidEn),
@@ -997,7 +1063,7 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       });
     }
 
-    let resOppWindows = oppPool;
+    let resOppWindows = transitWindows.length ? transitWindows : oppPool;
     if (Array.isArray(parsed.opportunityWindows) && parsed.opportunityWindows.length > 0) {
       resOppWindows = parsed.opportunityWindows.map((w: any, idx: number) => ({
         title: w.title || `Opportunity Window ${idx+1}`,
@@ -1078,7 +1144,8 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
       moonSignName: isHindi ? (SIGNS_HI[factSheet?.moonProfile?.signIndex ?? factSheet?.moon?.signIndex] || factSheet?.moonProfile?.sign || factSheet?.moon?.sign || 'वृषभ') : (factSheet?.moonProfile?.sign || factSheet?.moon?.sign || 'Taurus'),
       moonNakshatra: factSheet?.moonProfile?.nakshatra ? `${factSheet.moonProfile.nakshatra} (Pada ${factSheet.moonProfile.pada || 1})` : (factSheet?.moon?.nakshatra ? `${factSheet.moon.nakshatra} (Pada ${factSheet.moon.pada || 1})` : 'Rohini'),
       currentDashaText: factSheet?.currentDasha ? `${factSheet.currentDasha.activeMahadasha}–${factSheet.currentDasha.activeAntardasha}` : 'Active Timing Period',
-      housePlanets: extractHousePlanets(factSheet)
+      housePlanets: extractHousePlanets(factSheet),
+      monthlyTransits
     };
   }
 
@@ -1098,7 +1165,7 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     deepDiveAreas,
     quarters,
     monthlyCalendar,
-    opportunityWindows: oppPool,
+    opportunityWindows: transitWindows.length ? transitWindows : oppPool,
     challenges,
     insights,
     turningPoints,
@@ -1112,7 +1179,8 @@ export function calculateYearlyLifeProfile(data: YearlyForecastReportInputData) 
     moonSignName: isHindi ? (SIGNS_HI[factSheet?.moonProfile?.signIndex ?? factSheet?.moon?.signIndex] || factSheet?.moonProfile?.sign || factSheet?.moon?.sign || 'वृषभ') : (factSheet?.moonProfile?.sign || factSheet?.moon?.sign || 'Taurus'),
     moonNakshatra: factSheet?.moonProfile?.nakshatra ? `${factSheet.moonProfile.nakshatra} (Pada ${factSheet.moonProfile.pada || 1})` : (factSheet?.moon?.nakshatra ? `${factSheet.moon.nakshatra} (Pada ${factSheet.moon.pada || 1})` : 'Rohini'),
     currentDashaText: factSheet?.currentDasha ? `${factSheet.currentDasha.activeMahadasha}–${factSheet.currentDasha.activeAntardasha}` : 'Active Timing Period',
-    housePlanets: extractHousePlanets(factSheet)
+    housePlanets: extractHousePlanets(factSheet),
+    monthlyTransits
   };
 }
 
@@ -1140,7 +1208,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   const profile = calculateYearlyLifeProfile(data);
 
   const reportTitle = data.reportTitle || (isHindi ? `${currentYear} वार्षिक जीवन पूर्वानुमान` : `${currentYear} Yearly Forecast`);
-  const subtitle = isHindi ? 'व्यक्तिगत एआई-संचालित वार्षिक जीवन परामर्श' : 'Personalized AI-Powered Annual Life Consultation';
+  const subtitle = isHindi ? 'आपका साल, महीने-दर-महीने' : 'Your year, month by month';
 
   const css = generateDesignSystemCss();
 
@@ -1150,71 +1218,96 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
-  const customerDetailsHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 15px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('user', 16, '#78350F')} ${isHindi ? 'ग्राहक विवरण' : 'Customer Details'}
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(seekerName)}</div>
-        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(dob)}</div>
-        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(tob)}</div>
-        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(pob)}</div>
-        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
-        <div><strong>${isHindi ? 'स्थिति' : 'Status'}:</strong> Verified Annual Consultation</div>
-      </div>
-    </div>
-  `;
-
-  const coverHtml = renderCoverPageContainer(
+  const yearTransits: MonthlyTransit[] = (profile as any).monthlyTransits || [];
+  const picks = yearTransits.length === 12 ? pickBestAndCarefulMonths(yearTransits, 2) : { best: [], careful: [] };
+  const firstName = (seekerName || '').trim().split(/\s+/)[0] || seekerName;
+  const coverHtml = renderSummaryFirstPage({
+    isHindi,
     reportTitle,
-    subtitle,
-    customerDetailsHtml,
-    isHindi ? 'वार्षिक जीवन परामर्श रिपोर्ट' : 'ANNUAL LIFE STRATEGY REPORT',
-    isHindi ? 'व्यक्तिगत एआई-संचालित वार्षिक पूर्वानुमान' : 'Personalized AI-Powered Annual Life Strategy'
-  );
+    seekerName,
+    birthLine: buildBirthLine(dob, tob, pob, isHindi),
+    orderId,
+    headline: isHindi
+      ? `${firstName}, ${currentYear} आपके लिए: ${profile.momentum.titleHi}। ${profile.momentum.descHi || ''}`
+      : `${firstName}, your ${currentYear} in a line: ${profile.momentum.titleEn}. ${profile.momentum.descEn || ''}`,
+    aboutYouTitle: isHindi ? 'इस साल की तीन बातें' : 'Three things about your year',
+    aboutYou: [
+      `${isHindi ? 'सबसे बड़ा मौका' : 'Biggest opportunity'}: ${shortSentence(profile.biggestOpportunity, 130)}`,
+      `${isHindi ? 'सबसे बड़ी चुनौती' : 'Biggest challenge'}: ${shortSentence(profile.biggestChallenge, 130)}`,
+      `${isHindi ? 'सबसे बड़ा सबक' : 'Biggest lesson'}: ${shortSentence(profile.biggestLesson, 130)}`
+    ],
+    bestPeriod: picks.best.length ? {
+      label: isHindi ? 'सबसे अच्छे महीने' : 'Your best months',
+      when: picks.best.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainMonth(picks.best[0], isHindi, 'best')
+    } : undefined,
+    carefulPeriod: picks.careful.length ? {
+      label: isHindi ? 'सावधानी वाले महीने' : 'Months to go slow',
+      when: picks.careful.map(m => monthLabel(m, isHindi)).join(' · '),
+      why: explainMonth(picks.careful[0], isHindi, 'careful')
+    } : undefined,
+    doThisTitle: isHindi ? 'अगले 30 दिनों में करें' : 'Do this in the next 30 days',
+    doThis: [
+      ...(profile.blueprint || []).slice(0, 2).map((bp: any) => bp.action),
+      picks.best.length ? (isHindi
+        ? `${monthLabel(picks.best[0], true)} को कैलेंडर में चिह्नित करें: ${AREA_GUIDE[mainAreaHouse(picks.best[0], 'best')].doHi}`
+        : `Mark ${monthLabel(picks.best[0], false)} in your calendar: ${AREA_GUIDE[mainAreaHouse(picks.best[0], 'best')].doEn}`) : ''
+    ],
+    contents: [
+      { title: isHindi ? 'आपका साल एक नज़र में' : 'Your year at a glance', page: 2 },
+      { title: isHindi ? 'महीने-दर-महीने' : 'Month by month', page: 3 },
+      { title: isHindi ? 'सबसे अच्छे समय' : 'Your best windows', page: 4 },
+      { title: isHindi ? 'ख़ास तारीख़ें' : 'Key dates', page: 5 },
+      { title: isHindi ? 'करियर, पैसा, रिश्ते, सेहत' : 'Career, money, love, health', page: 6 },
+      { title: isHindi ? 'मौसम-दर-मौसम' : 'Season by season', page: 7 },
+      { title: isHindi ? 'मुश्किलें और तैयारी' : 'Hard patches and how to prepare', page: 8 },
+      { title: isHindi ? 'हमने आपके बारे में क्या देखा' : 'What your chart says about you', page: 9 },
+      { title: isHindi ? 'आपकी कार्य योजना' : 'Your action plan', page: 10 },
+      { title: isHindi ? 'आपकी जन्म कुंडली' : 'Your birth chart', page: 11 }
+    ]
+  });
 
   // ---------------------------------------------------------
   // Page 2: 1. Natal Birth Chart & Astrological Foundations
   // ---------------------------------------------------------
-  const page2Header = renderPageHeader(isHindi ? '1. जन्म कुंडली एवं खगोलीय आधार' : '1. Natal Birth Chart & Strategic Foundations', orderId);
-  const page2Footer = renderPageFooter(reportTitle, 2, TOTAL_PAGES);
+  const page2Header = renderPageHeader(isHindi ? 'आपकी जन्म कुंडली' : 'Your birth chart', orderId);
+  const page2Footer = renderPageFooter(reportTitle, 11, TOTAL_PAGES);
 
   const kundliSvg = renderNorthIndianKundliSVG(profile.lagnaSignIdx, profile.housePlanets, isHindi);
 
   const page2Content = renderCard({
-    title: `${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'वार्षिक जन्म कुंडली एवं खगोलीय निर्देशांक' : 'Natal Birth Chart & Calculated Astrological Factors'}`,
+    title: `${getReportSvgIcon('compass', 16, '#78350F')} ${isHindi ? 'वार्षिक जन्म कुंडली एवं खगोलीय निर्देशांक' : 'Your birth chart'}`,
     content: `
       <!-- Calculated Facts Block -->
       <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('verified', 15, '#0284C7')}
-          <span>${isHindi ? 'गणना किए गए जन्म कुंडली तथ्य (Verified Natal Coordinates)' : 'Verified Natal Astrological Factors'}</span>
+          <span>${isHindi ? 'आपके जन्म विवरण से गणना' : 'Calculated from your birth details'}</span>
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; color: #334155; line-height: 1.4;">
-          <div><strong>${isHindi ? 'लग्न राशि (Ascendant):' : 'Ascendant (Orientation):'}</strong> ${profile.lagnaSignName} (${profile.lagnaDegree.toFixed(2)}°)</div>
+          <div><strong>${isHindi ? 'लग्न राशि (Ascendant):' : 'Ascendant:'}</strong> ${profile.lagnaSignName} (${profile.lagnaDegree.toFixed(2)}°)</div>
           <div><strong>${isHindi ? 'लग्न नक्षत्र:' : 'Ascendant Nakshatra:'}</strong> ${profile.lagnaNakshatra}</div>
-          <div><strong>${isHindi ? 'चंद्र राशि (Moon Sign):' : 'Moon Sign (Mindset):'}</strong> ${profile.moonSignName}</div>
+          <div><strong>${isHindi ? 'चंद्र राशि (Moon Sign):' : 'Moon sign:'}</strong> ${profile.moonSignName}</div>
           <div><strong>${isHindi ? 'चंद्र नक्षत्र (Birth Star):' : 'Moon Nakshatra:'}</strong> ${profile.moonNakshatra}</div>
-          <div><strong>${isHindi ? 'सक्रिय दशा काल:' : 'Active Timing Phase (Dasha):'}</strong> ${profile.currentDashaText}</div>
-          <div><strong>${isHindi ? 'पूर्वानुमान वर्ष:' : 'Forecast Horizon:'}</strong> ${currentYear} (Nirayana Ephemeris)</div>
+          <div><strong>${isHindi ? 'सक्रिय दशा काल:' : 'Current Dasha period:'}</strong> ${profile.currentDashaText}</div>
+          <div><strong>${isHindi ? 'पूर्वानुमान वर्ष:' : 'Forecast year:'}</strong> ${currentYear}</div>
         </div>
       </div>
 
       <!-- Astrological Foundation & Core Alignment Note -->
       <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 4px;">
-          ${isHindi ? 'वार्षिक रणनीतिक आधार एवं कुंडली संरेखण' : 'Natal Chart Architecture & Strategic Life Alignment'}
+          ${isHindi ? 'इस कुंडली को कैसे पढ़ें' : 'How to read this chart'}
         </div>
         <p style="font-size: 12px; color: #451A03; line-height: 1.45; margin: 0 0 6px 0;">
           ${isHindi
             ? `आपकी जन्म कुंडली में लग्न <strong>${profile.lagnaSignName}</strong> और चंद्र राशि <strong>${profile.moonSignName}</strong> का विन्यास आपकी स्वाभाविक विचारशैली, नेतृत्व क्षमता और जीवन की प्राथमिकताओं को रेखांकित करता है।`
-            : `Your Vedic birth chart configuration with <strong>${profile.lagnaSignName}</strong> Ascendant and <strong>${profile.moonSignName}</strong> Moon sign establishes the structural baseline for your operational temperament, strategic instincts, and emotional resilience.`}
+            : `Your Vedic birth chart configuration with <strong>${profile.lagnaSignName}</strong> Ascendant and <strong>${profile.moonSignName}</strong> Moon sign sets the tone for how you act, how you react, and what steadies you.`}
         </p>
         <p style="font-size: 12px; color: #451A03; line-height: 1.45; margin: 0;">
           ${isHindi
             ? `वर्ष ${currentYear} का यह परामर्श आपके जन्म कालीन ग्रहों और सक्रिय दशा चक्र (${profile.currentDashaText}) के साथ गोचरीय गतिकी का सामंजस्य स्थापित करके तैयार किया गया है।`
-            : `This ${currentYear} annual strategy consultation correlates your foundational natal placements and active timing period (${profile.currentDashaText}) with forward planetary transits to provide actionable decision frameworks.`}
+            : `This forecast reads your birth chart together with your current planetary period (${profile.currentDashaText}) and where the planets actually move during ${currentYear}.`}
         </p>
       </div>
 
@@ -1223,16 +1316,16 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
         ${kundliSvg}
       </div>
 
-      <!-- Practical Consultation Application Callout -->
+      <!-- Practical Report Application Callout -->
       <div style="background: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 8px; padding: 10px 14px;" class="avoid-break">
         <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
           ${getReportSvgIcon('lightbulb', 15, '#166534')}
-          <span>${isHindi ? 'व्यावहारिक वार्षिक मार्गदर्शन (Annual Strategic Application)' : 'Annual Strategic Consultation Framework'}</span>
+          <span>${isHindi ? 'इस रिपोर्ट का उपयोग कैसे करें' : 'How to use this report'}</span>
         </div>
         <p style="font-size: 12px; color: #14532D; line-height: 1.45; margin: 0;">
           ${isHindi
             ? 'अपनी प्राथमिक ऊर्जा को उन क्षेत्रों में केंद्रित करें जहां आपकी स्वाभाविक क्षमताएं और सक्रिय समय-खिड़कियां एक साथ संरेखित होती हैं। विस्तृत त्रैमासिक एवं मासिक विवरण अगले पृष्ठों में प्रस्तुत हैं।'
-            : 'Focus high-leverage energy on sectors where your natural strengths and supportive timing windows converge. Subsequent sections detail quarter-by-quarter trajectories, high-support windows, and risk management protocols.'}
+            : 'Start with page 1, then put your best and go-slow months in your calendar. Come back to the month-by-month page at the start of each month.'}
         </p>
       </div>
     `
@@ -1241,14 +1334,14 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 3: 2. Annual Strategic Overview & Executive Dashboard
   // ---------------------------------------------------------
-  const page3Header = renderPageHeader(isHindi ? '2. वार्षिक पूर्वालोकन एवं लाइफ डैशबोर्ड' : '2. Annual Strategic Overview & Dashboard', orderId);
-  const page3Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
+  const page3Header = renderPageHeader(isHindi ? 'आपका साल एक नज़र में' : 'Your year at a glance', orderId);
+  const page3Footer = renderPageFooter(reportTitle, 2, TOTAL_PAGES);
 
   const yearScoreCard = `
     <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-bottom: 7px;" class="avoid-break">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #FEF3C7; padding-bottom: 4px; margin-bottom: 6px;">
         <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; display: flex; align-items: center; gap: 6px;">
-          ${getReportSvgIcon('sparkle', 16, '#78350F')} ${isHindi ? `वार्षिक रणनीतिक गति (${currentYear})` : `Annual Strategic Momentum (${currentYear})`}
+          ${getReportSvgIcon('sparkle', 16, '#78350F')} ${isHindi ? `आपके ${currentYear} का मिज़ाज` : `The mood of your ${currentYear}`}
         </div>
         <span style="font-size: 10.5px; font-weight: 800; background: #FEF3C7; color: #78350F; border: 1px solid #FDE68A; padding: 2px 8px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.5px;">
           ${profile.momentum.type}
@@ -1280,7 +1373,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   const execSummaryHtml = `
     <div style="background: #FFFDF5; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 12px; margin-bottom: 7px;" class="avoid-break">
       <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #FEF3C7; padding-bottom: 3px;">
-        ${getReportSvgIcon('sparkle', 15, '#78350F')} ${isHindi ? 'कार्यकारी सारांश' : 'Executive Strategy Summary'}
+        ${getReportSvgIcon('sparkle', 15, '#78350F')} ${isHindi ? 'संक्षेप में' : 'In short'}
       </div>
       <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #1E293B; line-height: 1.38;">
         <div style="background: #FFFFFF; border: 1px solid #FEF3C7; border-radius: 6px; padding: 5px 8px;">
@@ -1308,7 +1401,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   const dashboardGridHtml = `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px;" class="avoid-break">
       <div style="font-family: 'Cinzel', serif; font-size: 13.5px; font-weight: 700; color: #78350F; margin-bottom: 6px; border-bottom: 1px solid #F1F5F9; padding-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-        ${getReportSvgIcon('compass', 15, '#78350F')} ${isHindi ? 'प्रीमियम लाइफ डैशबोर्ड' : 'Life Dimensions Dashboard'}
+        ${getReportSvgIcon('compass', 15, '#78350F')} ${isHindi ? 'हर क्षेत्र की स्थिति' : 'Where each area stands'}
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
         ${profile.selectedDimensions.map(dim => `
@@ -1326,8 +1419,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page3Content = `
     ${renderSectionHeader(
-      isHindi ? `वार्षिक रणनीतिक पूर्वालोकन (${currentYear})` : `Annual Strategic Overview (${currentYear})`,
-      isHindi ? 'समग्र ऊर्जा, मुख्य अवसर एवं लाइफ डैशबोर्ड' : 'Strategic Momentum, Core Executive Themes & Life Dimensions Dashboard'
+      isHindi ? `आपका ${currentYear} एक नज़र में` : `Your ${currentYear} at a glance`,
+      isHindi ? 'साल का मिज़ाज, सबसे बड़ा मौका और हर क्षेत्र की स्थिति' : 'The mood of the year, the big opportunity, and where each area stands'
     )}
     ${yearScoreCard}
     ${execSummaryHtml}
@@ -1337,8 +1430,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 4: Life Area Deep Dive (CUSTOM fields per area)
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. जीवन क्षेत्रों का गहन विश्लेषण' : '3. Life Area Deep Dive', orderId);
-  const page4Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
+  const page4Header = renderPageHeader(isHindi ? 'करियर, पैसा, रिश्ते, सेहत' : 'Career, money, love, health', orderId);
+  const page4Footer = renderPageFooter(reportTitle, 6, TOTAL_PAGES);
 
   const deepDiveCardsHtml = profile.deepDiveAreas.map((area) => `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px;" class="avoid-break">
@@ -1365,8 +1458,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page4Content = `
     ${renderSectionHeader(
-      isHindi ? 'मुख्य जीवन क्षेत्रों का गहन विश्लेषण' : 'Priority Life Area Deep Dive',
-      isHindi ? 'इस वर्ष के सबसे महत्वपूर्ण क्षेत्रों का विस्तृत रणनीतिक विश्लेषण' : 'Strategic Breakdown of Highest-Impact Life Sectors'
+      isHindi ? 'इस साल सबसे ज़रूरी क्षेत्र' : 'The areas that matter most this year',
+      isHindi ? 'हर क्षेत्र में क्या उम्मीद करें और क्या करें' : 'What to expect in each area and what to do about it'
     )}
     ${deepDiveCardsHtml}
   `;
@@ -1374,8 +1467,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 5: Quarter-wise Life Strategy
   // ---------------------------------------------------------
-  const page5Header = renderPageHeader(isHindi ? '4. त्रैमासिक जीवन रणनीति' : '4. Quarter-wise Life Strategy', orderId);
-  const page5Footer = renderPageFooter(reportTitle, 5, TOTAL_PAGES);
+  const page5Header = renderPageHeader(isHindi ? 'मौसम-दर-मौसम' : 'Season by season', orderId);
+  const page5Footer = renderPageFooter(reportTitle, 7, TOTAL_PAGES);
 
   const quartersCardsHtml = profile.quarters.map((q) => `
     <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px;" class="avoid-break">
@@ -1423,8 +1516,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page5Content = `
     ${renderSectionHeader(
-      isHindi ? 'चारों तिमाहियों की जीवन रणनीति' : '4-Quarter Strategic Roadmap',
-      isHindi ? 'हर तिमाही की मुख्य थीम, अवसर, चुनौतियाँ एवं सर्वोत्तम निर्णय' : 'Quarterly Themes, Major Opportunities, Risks & Strategic Recommendations'
+      isHindi ? 'आपका साल, मौसम-दर-मौसम' : 'Your year, season by season',
+      isHindi ? 'हर तीन महीने में किस पर ध्यान दें' : 'What to focus on in each three-month stretch'
     )}
     ${quartersCardsHtml}
   `;
@@ -1432,8 +1525,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 6: 12-Month Energy Calendar
   // ---------------------------------------------------------
-  const page6Header = renderPageHeader(isHindi ? '5. 12-महीने का ऊर्जा कैलेंडर' : '5. 12-Month Energy Calendar', orderId);
-  const page6Footer = renderPageFooter(reportTitle, 6, TOTAL_PAGES);
+  const page6Header = renderPageHeader(isHindi ? 'महीने-दर-महीने' : 'Month by month', orderId);
+  const page6Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
 
   const monthsGridHtml = `
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
@@ -1458,8 +1551,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page6Content = `
     ${renderSectionHeader(
-      isHindi ? '12 महीने का विस्तृत ऊर्जा कैलेंडर' : '12-Month Energy & Timing Calendar',
-      isHindi ? 'माह-दर-माह ऊर्जा स्तर, सर्वोत्तम कदम एवं सावधानियां' : 'Month-by-Month Energy Level, Best Actions & Precautions'
+      isHindi ? 'महीने-दर-महीने' : 'Month by month',
+      isHindi ? 'हर महीने का मिज़ाज असली ग्रह गोचर (चंद्र राशि से) पर आधारित है' : 'Each month is rated from the real planetary transits over your Moon sign'
     )}
     ${monthsGridHtml}
   `;
@@ -1467,8 +1560,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 7: Opportunity Windows
   // ---------------------------------------------------------
-  const page7Header = renderPageHeader(isHindi ? '6. अवसर की समयावधियां' : '6. Opportunity Windows', orderId);
-  const page7Footer = renderPageFooter(reportTitle, 7, TOTAL_PAGES);
+  const page7Header = renderPageHeader(isHindi ? 'सबसे अच्छे समय' : 'Your best windows', orderId);
+  const page7Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
 
   const oppWindowsCardsHtml = profile.opportunityWindows.map(win => `
     <div style="background: #FFFFFF; border: 1px solid #BBF7D0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;" class="avoid-break">
@@ -1482,15 +1575,15 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
       </div>
       <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #1E293B; line-height: 1.38;">
         <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 4px 6px; border-radius: 5px;">
-          <strong style="color: #15803D;">${isHindi ? 'यह अवधि क्यों सहायक है:' : 'Why This Period Is Supportive:'}</strong>
+          <strong style="color: #15803D;">${isHindi ? 'यह अवधि क्यों सहायक है:' : 'Why it works:'}</strong>
           <span style="display: block; margin-top: 1px; color: #14532D;">${win.whySupportive}</span>
         </div>
         <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 4px 6px; border-radius: 5px;">
-          <strong style="color: #1D4ED8;">${isHindi ? 'इसका अधिकतम लाभ कैसे उठाएं:' : 'How To Maximize This Opportunity:'}</strong>
+          <strong style="color: #1D4ED8;">${isHindi ? 'इसका अधिकतम लाभ कैसे उठाएं:' : 'What to do:'}</strong>
           <span style="display: block; margin-top: 1px; color: #1E3A8A;">${win.howToMaximize}</span>
         </div>
         <div style="background: #FFFBEB; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
-          <strong style="color: #B45309;">${isHindi ? 'किन बातों में सावधानी रखें:' : 'What To Be Careful About:'}</strong>
+          <strong style="color: #B45309;">${isHindi ? 'किन बातों में सावधानी रखें:' : 'Watch out for:'}</strong>
           <span style="display: block; margin-top: 1px; color: #78350F;">${win.carefulAbout}</span>
         </div>
       </div>
@@ -1499,8 +1592,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page7Content = `
     ${renderSectionHeader(
-      isHindi ? 'वर्ष की मुख्य अवसर समयावधियां' : 'High-Support Opportunity Windows',
-      isHindi ? 'करियर, संपत्ति, संबंध एवं विकास के सबसे शुभ चरण' : 'Targeted Timing Windows for Career Elevation, Wealth & Personal Expansion'
+      isHindi ? 'आपके सबसे अच्छे समय' : 'Your best windows',
+      isHindi ? 'जब हालात आपके पक्ष में हों, तब क्या करें' : 'When things lean your way, and how to use them'
     )}
     ${oppWindowsCardsHtml}
   `;
@@ -1508,7 +1601,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 8: Challenges & Preparation
   // ---------------------------------------------------------
-  const page8Header = renderPageHeader(isHindi ? '7. चुनौतियाँ एवं अग्रिम तैयारी' : '7. Challenges & Preparation', orderId);
+  const page8Header = renderPageHeader(isHindi ? 'मुश्किलें और तैयारी' : 'Hard patches and how to prepare', orderId);
   const page8Footer = renderPageFooter(reportTitle, 8, TOTAL_PAGES);
 
   const challengesCardsHtml = profile.challenges.map(ch => `
@@ -1539,8 +1632,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page8Content = `
     ${renderSectionHeader(
-      isHindi ? 'संभावित चुनौतियाँ एवं अग्रिम तैयारी' : 'Foreseen Challenges & Strategic Preparation',
-      isHindi ? 'शांत, आश्वस्त एवं व्यावहारिक रणनीतियों से जोखिमों का प्रबंधन' : 'Calm, Reassuring & Actionable Guidance for Navigating Friction Points'
+      isHindi ? 'मुश्किल दौर और तैयारी' : 'Hard patches and how to prepare',
+      isHindi ? 'शुरुआती संकेत और आसान बचाव' : 'Early signs to watch for and simple ways to soften them'
     )}
     ${challengesCardsHtml}
   `;
@@ -1548,7 +1641,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 9: Surprisingly Accurate Insights
   // ---------------------------------------------------------
-  const page9Header = renderPageHeader(isHindi ? '8. व्यक्तिगत व्यवहारिक अंतर्दृष्टि' : '8. Surprisingly Accurate Insights', orderId);
+  const page9Header = renderPageHeader(isHindi ? 'हमने आपके बारे में क्या देखा' : 'What your chart says about you', orderId);
   const page9Footer = renderPageFooter(reportTitle, 9, TOTAL_PAGES);
 
   const insightsGridHtml = `
@@ -1568,8 +1661,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page9Content = `
     ${renderSectionHeader(
-      isHindi ? 'व्यक्तिगत व्यवहारिक अंतर्दृष्टि' : 'Surprisingly Accurate Personality & Behavioral Insights',
-      isHindi ? 'आपकी निर्णय शैली, तनाव प्रतिक्रिया, स्वाभाविक क्षमताएं और आदतें' : 'Deep Personal Observations Mapping Your Behavioral Style, Habits & Core Drivers'
+      isHindi ? 'आपकी कुंडली आपके बारे में क्या कहती है' : 'What your chart says about you',
+      isHindi ? 'आप कैसे फ़ैसले लेते हैं, तनाव में कैसे रहते हैं और क्या आपको ताक़त देता है' : 'How you decide, how you handle stress, and what keeps you going'
     )}
     ${insightsGridHtml}
   `;
@@ -1577,8 +1670,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 10: Annual Turning Points
   // ---------------------------------------------------------
-  const page10Header = renderPageHeader(isHindi ? '9. वार्षिक महत्वपूर्ण मोड़' : '9. Annual Turning Points', orderId);
-  const page10Footer = renderPageFooter(reportTitle, 10, TOTAL_PAGES);
+  const page10Header = renderPageHeader(isHindi ? 'ख़ास तारीख़ें' : 'Key dates', orderId);
+  const page10Footer = renderPageFooter(reportTitle, 5, TOTAL_PAGES);
 
   const turningPointsCardsHtml = profile.turningPoints.map((tp) => `
     <div style="background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;" class="avoid-break">
@@ -1593,13 +1686,13 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 10.5px; color: #1E293B; line-height: 1.35;">
         <div style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #166534; display: flex; align-items: center; gap: 3px;">
-            ${getReportSvgIcon('rocket', 11, '#166534')} ${isHindi ? 'अवसर एवं फोकस:' : 'Opportunity Focus:'}
+            ${getReportSvgIcon('rocket', 11, '#166534')} ${isHindi ? 'अवसर एवं फोकस:' : 'Good for:'}
           </strong>
           <div style="margin-top: 1px; color: #14532D;">${tp.opportunity}</div>
         </div>
         <div style="background: #FFFDF5; border: 1px solid #FDE68A; padding: 4px 6px; border-radius: 5px;">
           <strong style="color: #92400E; display: flex; align-items: center; gap: 3px;">
-            ${getReportSvgIcon('sparkle', 11, '#92400E')} ${isHindi ? 'ज्योतिषीय कारण (Why):' : 'Astrological Reason:'}
+            ${getReportSvgIcon('sparkle', 11, '#92400E')} ${isHindi ? 'ज्योतिषीय कारण (Why):' : 'Why:'}
           </strong>
           <div style="margin-top: 1px; color: #78350F;">${tp.reason}</div>
         </div>
@@ -1615,8 +1708,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page10Content = `
     ${renderSectionHeader(
-      isHindi ? 'वार्षिक महत्वपूर्ण मोड़ एवं मुख्य तिथियां' : 'Annual Turning Points & Critical Timing Windows',
-      isHindi ? 'वर्ष के 5-7 सबसे महत्वपूर्ण निर्णय चरण एवं समय-सीमाएं' : 'High-Impact Decision Windows Throughout the Coming Year'
+      isHindi ? 'इस साल की ख़ास तारीख़ें' : 'Key dates this year',
+      isHindi ? 'जब आपका दशा-काल बदलता है और प्राथमिकताएं बदलती हैं' : 'When your planetary period changes and priorities shift'
     )}
     ${turningPointsCardsHtml}
   `;
@@ -1624,8 +1717,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 11: Personal Success Blueprint (Action Plan)
   // ---------------------------------------------------------
-  const page11Header = renderPageHeader(isHindi ? '10. व्यक्तिगत सफलता ब्लूप्रिंट' : '10. Personal Success Blueprint', orderId);
-  const page11Footer = renderPageFooter(reportTitle, 11, TOTAL_PAGES);
+  const page11Header = renderPageHeader(isHindi ? 'आपकी कार्य योजना' : 'Your action plan', orderId);
+  const page11Footer = renderPageFooter(reportTitle, 10, TOTAL_PAGES);
 
   const blueprintCardsHtml = profile.blueprint.map(bp => `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;" class="avoid-break">
@@ -1656,8 +1749,8 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
 
   const page11Content = `
     ${renderSectionHeader(
-      isHindi ? 'व्यक्तिगत वार्षिक सफलता ब्लूप्रिंट' : 'Personalized Annual Action Plan & Success Blueprint',
-      isHindi ? 'प्रत्येक सिफारिश का स्पष्ट कारण और समय-सीमा' : 'Clear Time-Horizon Milestones with Explicit Rationale Connected to Earlier Findings'
+      isHindi ? 'आपकी कार्य योजना' : 'Your action plan',
+      isHindi ? 'अगले 30 दिन, 90 दिन और बाक़ी साल' : 'The next 30 days, the next 90 days, and the rest of the year'
     )}
     ${blueprintCardsHtml}
   `;
@@ -1665,7 +1758,7 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
   // ---------------------------------------------------------
   // Page 12: Closing Page
   // ---------------------------------------------------------
-  const page12Header = renderPageHeader(isHindi ? '11. समापन' : '11. Closing Statement & Guidance', orderId);
+  const page12Header = renderPageHeader(isHindi ? 'समापन' : 'Before you go', orderId);
   const page12Footer = renderPageFooter(reportTitle, 12, TOTAL_PAGES);
 
   const closingHtml = renderReportClosingPage({
@@ -1673,10 +1766,10 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
     orderId,
     reportTitle,
     greeting: isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,',
-    signoffTeam: 'Team AstroKundli AI',
+    signoffTeam: 'Team AstroKundli',
     thankYouMessage: isHindi
-      ? `प्रिय ${escapeHtml(seekerName)}, AstroKundli AI पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।`
-      : `Dear ${escapeHtml(seekerName)}, thank you for placing your trust in AstroKundli AI.`,
+      ? `प्रिय ${escapeHtml(seekerName)}, AstroKundli पर विश्वास करने के लिए आपका हार्दिक धन्यवाद।`
+      : `Dear ${escapeHtml(seekerName)}, thank you for choosing AstroKundli.`,
     valueMessage: isHindi
       ? 'हम ईमानदारी से आशा करते हैं कि यह व्यक्तिगत वार्षिक परामर्श आपको बुद्धिमानी से जीवन निर्णय लेने और आत्मविश्वास से अपने लक्ष्यों की ओर बढ़ने में मदद करेगा।'
       : 'We sincerely hope this personalized annual forecast report helps you make wiser life choices and move confidently toward your highest goals.',
@@ -1704,85 +1797,75 @@ export function generateCompleteYearlyForecastReportHTML(data: YearlyForecastRep
       </style>
     </head>
     <body class="report-body">
-      <!-- Page 1: Cover -->
+      <!-- Page 1: 60-second summary -->
       ${coverHtml}
 
-      <!-- Page 2: Natal Birth Chart & Foundations -->
-      <div class="report-paper avoid-break">
-        ${page2Header}
-        ${page2Content}
-        ${page2Footer}
-      </div>
-
-      <!-- Page 3: Year At A Glance & Dashboard -->
       <div class="report-paper avoid-break">
         ${page3Header}
         ${page3Content}
         ${page3Footer}
       </div>
 
-      <!-- Page 4: Life Area Deep Dive -->
-      <div class="report-paper avoid-break">
-        ${page4Header}
-        ${page4Content}
-        ${page4Footer}
-      </div>
-
-      <!-- Page 5: Quarter-wise Life Strategy -->
-      <div class="report-paper avoid-break">
-        ${page5Header}
-        ${page5Content}
-        ${page5Footer}
-      </div>
-
-      <!-- Page 6: 12-Month Energy Calendar -->
       <div class="report-paper avoid-break">
         ${page6Header}
         ${page6Content}
         ${page6Footer}
       </div>
 
-      <!-- Page 7: Opportunity Windows -->
       <div class="report-paper avoid-break">
         ${page7Header}
         ${page7Content}
         ${page7Footer}
       </div>
 
-      <!-- Page 8: Challenges & Preparation -->
-      <div class="report-paper avoid-break">
-        ${page8Header}
-        ${page8Content}
-        ${page8Footer}
-      </div>
-
-      <!-- Page 9: Surprisingly Accurate Insights -->
-      <div class="report-paper avoid-break">
-        ${page9Header}
-        ${page9Content}
-        ${page9Footer}
-      </div>
-
-      <!-- Page 10: Annual Turning Points -->
       <div class="report-paper avoid-break">
         ${page10Header}
         ${page10Content}
         ${page10Footer}
       </div>
 
-      <!-- Page 11: Personal Success Blueprint -->
+      <div class="report-paper avoid-break">
+        ${page4Header}
+        ${page4Content}
+        ${page4Footer}
+      </div>
+
+      <div class="report-paper avoid-break">
+        ${page5Header}
+        ${page5Content}
+        ${page5Footer}
+      </div>
+
+      <div class="report-paper avoid-break">
+        ${page8Header}
+        ${page8Content}
+        ${page8Footer}
+      </div>
+
+      <div class="report-paper avoid-break">
+        ${page9Header}
+        ${page9Content}
+        ${page9Footer}
+      </div>
+
       <div class="report-paper avoid-break">
         ${page11Header}
         ${page11Content}
         ${page11Footer}
       </div>
 
-      <!-- Page 12: Closing Page -->
+      <div class="report-paper avoid-break">
+        ${page2Header}
+        ${page2Content}
+        ${page2Footer}
+      </div>
+
       <div class="report-paper avoid-break">
         ${page12Header}
         ${closingHtml}
         ${page12Footer}
       </div>
+
     </body>
     </html>
   `;

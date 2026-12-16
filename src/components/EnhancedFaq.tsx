@@ -21,17 +21,17 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
   const faqs = [
     {
       category: 'accuracy',
-      qEn: 'Why should I use AstroKundli AI instead of a general AI tool?',
-      qHi: 'मुझे सामान्य AI टूल के बजाय AstroKundli AI का उपयोग क्यों करना चाहिए?',
-      aEn: "General AI tools can answer astrology questions, but you still need to provide the right context, know what to ask, and make sense of the response. AstroKundli AI is designed specifically around Vedic astrology: your birth details are used to calculate your chart first, and the resulting astrological factors are then organized into a structured, personalized report. You don't need to know astrology or formulate detailed prompts.",
-      aHi: 'सामान्य AI टूल ज्योतिष संबंधी सवालों के जवाब दे सकते हैं, लेकिन आपको सही संदर्भ प्रदान करना होता है, यह जानना होता है कि क्या पूछना है, और उत्तर को समझना होता है। AstroKundli AI को विशेष रूप से वैदिक ज्योतिष के आधार पर तैयार किया गया है: पहले आपके जन्म विवरण से आपकी कुंडली की गणना की जाती है, और फिर प्राप्त ज्योतिषीय कारकों को एक संरचित, व्यक्तिगत रिपोर्ट में व्यवस्थित किया जाता है। आपको ज्योतिष जानने या विस्तृत प्रॉम्प्ट बनाने की आवश्यकता नहीं है।'
+      qEn: 'Why use AstroKundli instead of asking a chatbot?',
+      qHi: 'चैटबॉट से पूछने के बजाय AstroKundli क्यों?',
+      aEn: "A chatbot can talk about astrology, but it does not calculate your chart, and you have to know what to ask. AstroKundli first calculates your planets, houses and Dasha periods from your birth details, then writes them up in a fixed structure for the area you chose, so you get the same depth whether or not you know astrology.",
+      aHi: "चैटबॉट ज्योतिष की बात कर सकता है, लेकिन वह आपकी कुंडली की गणना नहीं करता और आपको पता होना चाहिए कि क्या पूछना है। AstroKundli पहले आपके जन्म विवरण से ग्रह, भाव और दशा की गणना करता है, फिर उन्हें आपके चुने हुए विषय के लिए एक तय ढांचे में लिखता है।"
     },
     {
       category: 'accuracy',
       qEn: 'How are the Vedic Kundli calculations performed?',
       qHi: 'वैदिक कुंडली की गणनाएं कैसे की जाती हैं?',
-      aEn: 'Our reports utilize high-precision planetary ephemeris algorithms combined with classical Brihat Parashara Hora Shastra principles. Calculations account for exact latitude, longitude, and timezone down to the second, calculating your Ascendant, houses, Nakshatras, and Vimshottari Dashas before AI interpretation.',
-      aHi: 'हमारी रिपोर्ट्स उच्च-सटीक प्लेनेटरी एफामेरिस एल्गोरिदम और शास्त्रीय बृहत् पराशर होरा शास्त्र के सिद्धांतों का उपयोग करती हैं। गणनाएं सेकंड तक सटीक अक्षांश, देशांतर और समय क्षेत्र पर आधारित होती हैं, जिससे AI व्याख्या से पहले आपके लग्न, भाव, नक्षत्र और विंशोत्तरी दशा की सटीक गणना की जाती है।'
+      aEn: "Planet positions are calculated from your exact date, time and place using the astronomy-engine ephemeris, converted to sidereal with Lahiri Ayanamsa. Houses are whole-sign and timing uses Vimshottari Dasha. Monthly guidance uses the real positions of the planets in each month. The written interpretation is then produced with AI from these calculated factors.",
+      aHi: "ग्रहों की स्थिति आपकी सही तारीख़, समय और स्थान से astronomy-engine एफ़ेमेरिस द्वारा गणना कर लाहिड़ी अयनांश से निरयन में बदली जाती है। भाव पूर्ण-राशि पद्धति से और समय विंशोत्तरी दशा से निकाला जाता है। मासिक मार्गदर्शन हर महीने ग्रहों की असली स्थिति पर आधारित है। फिर इन गणनाओं से लिखित व्याख्या AI की मदद से बनती है।"
     },
     {
       category: 'delivery',
@@ -44,15 +44,15 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
       category: 'accuracy',
       qEn: 'What if I do not know my exact time of birth?',
       qHi: 'यदि मुझे अपना सटीक जन्म समय नहीं पता तो क्या करें?',
-      aEn: 'If you do not know your exact birth minute, simply select the "Exact Time Unknown" checkbox during order entry. Our system automatically applies a standard 12:00 PM noon birth chart baseline for reliable Lagna estimation.',
-      aHi: 'यदि आपको अपना सटीक जन्म समय नहीं पता है, तो बस विवरण भरते समय "सटीक समय नहीं पता" वाले बॉक्स को टिक करें। हमारा सिस्टम सटीक लग्न अनुमान के लिए स्वचालित रूप से 12:00 बजे दोपहर के मानक चार्ट का उपयोग करता है।'
+      aEn: "Tick \"Exact Time Unknown\" and we use 12:00 noon. Your Moon sign, Nakshatra and monthly transit guidance usually stay reliable, but your Ascendant and anything based on houses may be off. If you find your birth time later, contact us with your order ID.",
+      aHi: "\"सटीक समय नहीं पता\" चुनें, तब हम दोपहर 12:00 बजे का समय लेते हैं। आपकी चंद्र राशि, नक्षत्र और मासिक गोचर आमतौर पर सही रहते हैं, लेकिन लग्न और भावों पर आधारित बातें बदल सकती हैं। बाद में जन्म समय मिल जाए तो ऑर्डर आईडी के साथ हमसे संपर्क करें।"
     },
     {
       category: 'privacy',
       qEn: 'Is my personal birth data kept private and confidential?',
       qHi: 'क्या मेरा व्यक्तिगत विवरण निजी और सुरक्षित रहता है?',
-      aEn: '100% Yes. We strictly respect your privacy and do not sell, share, or monetize your personal details. All birth information is encrypted via 256-bit SSL protocols and used solely for generating your report.',
-      aHi: '100% हाँ। हम आपकी गोपनीयता का सम्मान करते हैं और आपके विवरण को साझा या बेचते नहीं हैं। सभी जानकारी 256-बिट SSL प्रोटोकॉल से एन्क्रिप्टेड रहती है और केवल आपकी रिपोर्ट बनाने के लिए उपयोग की जाती है।'
+      aEn: "Yes. Your details are used only to make your report and are never sold or shared for marketing. Data is sent over HTTPS. To write the interpretation, your name and chart details are sent to Google's Gemini API, and payments are handled by Razorpay.",
+      aHi: "हाँ। आपका विवरण केवल आपकी रिपोर्ट बनाने के लिए उपयोग होता है, कभी बेचा या मार्केटिंग के लिए साझा नहीं किया जाता। डेटा HTTPS से भेजा जाता है। व्याख्या लिखने के लिए आपका नाम और कुंडली विवरण Google की Gemini API को भेजे जाते हैं, और भुगतान Razorpay संभालता है।"
     },
     {
       category: 'privacy',
@@ -175,10 +175,10 @@ export default function EnhancedFaq({ lang }: EnhancedFaqProps) {
             </div>
             <div>
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                {lang === 'en' ? "Trusted by 10,000+ Users Across India & Worldwide" : "भारत एवं विश्वभर में 10,000+ उपयोगकर्ताओं द्वारा विश्वसनीय"}
+                {lang === 'en' ? "Still have a question?" : "अभी भी कोई सवाल है?"}
               </h4>
               <p className="text-[11px] text-slate-300 mt-0.5">
-                {lang === 'en' ? "Authentic, Encrypted & Verified Vedic Astrology Reports" : "प्रामाणिक, एन्क्रिप्टेड एवं सत्यापित वैदिक ज्योतिष रिपोर्ट"}
+                {lang === 'en' ? "Start with the free Kundli and see the format before you pay for anything." : "पहले मुफ़्त कुंडली लें और कुछ भी ख़रीदने से पहले रिपोर्ट का प्रारूप देखें।"}
               </p>
             </div>
           </div>

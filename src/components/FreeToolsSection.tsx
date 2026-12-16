@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles, Sun, Heart, Users } from 'lucide-react';
 
 interface FreeToolsSectionProps {
   lang: 'en' | 'hi';
@@ -17,7 +17,7 @@ export default function FreeToolsSection({
   const cards = [
     {
       id: 'free-kundli',
-      icon: '🔮',
+      icon: <Sun className="w-5 h-5 text-amber-500" />,
       title: lang === 'en' ? 'Get Your Free Kundli' : 'मुफ़्त कुंडली प्राप्त करें',
       desc: lang === 'en' 
         ? 'Discover your personality, strengths and key life themes.' 
@@ -28,7 +28,7 @@ export default function FreeToolsSection({
     },
     {
       id: 'zodiac-comp',
-      icon: '❤️',
+      icon: <Heart className="w-5 h-5 text-amber-500" />,
       title: lang === 'en' ? 'Check Zodiac Compatibility' : 'राशि अनुकूलता जांचें',
       desc: lang === 'en' 
         ? 'See how well two zodiac signs match.' 
@@ -42,7 +42,7 @@ export default function FreeToolsSection({
     },
     {
       id: 'find-match',
-      icon: '💫',
+      icon: <Users className="w-5 h-5 text-amber-500" />,
       title: lang === 'en' ? 'Find Your Best Match' : 'अपना सर्वश्रेष्ठ साथी खोजें',
       desc: lang === 'en' 
         ? 'Discover zodiac signs that may be a good match for you.' 

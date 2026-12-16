@@ -4,155 +4,162 @@
 @theme {
   --font-sans: "Inter", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Playfair Display", "Noto Sans Devanagari", ui-serif, Georgia, serif;
-  --color-gold-deep: #fbbf24; /* Bright gold */
-  --color-amber-vibrant: #a78bfa; /* Glowing violet */
-  --color-charcoal: #f1f5f9; /* Contrast white text */
-  --color-solar-bg: #030014; /* Deep midnight-violet-black */
+  --color-gold-deep: #e8b04b; /* Warm gold */
+  --color-amber-vibrant: #e8b04b;
+  --color-charcoal: #e5e7eb;
+  --color-solar-bg: #0b0f19; /* Neutral ink */
 }
 
+/*
+ * Site theme: calm dark ink with a single warm accent (saffron/gold).
+ * Deliberately no neon glows, purple tints, glassmorphism or multi-colour
+ * gradients: those read as "AI template" and undermine trust.
+ */
 :root {
   color-scheme: dark;
+  --ink: #0b0f19;
+  --ink-raised: #121826;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --gold: #e8b04b;
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #030014;
+  background-color: var(--ink);
 }
 
 body {
-  background: #030014 !important;
-  color: #f1f5f9 !important;
+  background: var(--ink) !important;
+  color: #e5e7eb !important;
 }
 
-/* Cosmic Cyberpunk Background Overrides for Hardcoded Light Classes */
-.bg-\[\#fffbeb\], 
+/* Light-designed sections rendered on the dark theme */
+.bg-\[\#fffbeb\],
 .bg-\[\#fffcf5\],
 .bg-amber-50,
 .bg-slate-50 {
-  background-color: #030014 !important;
-  background-image: radial-gradient(circle at 50% 50%, #0c0633 0%, #030014 100%) !important;
+  background-color: var(--ink) !important;
+  background-image: none !important;
 }
 
-/* Glassmorphism Dark Neon Oracle Cards (Replaces standard White backgrounds) */
+/* Cards: solid surface, hairline border, no glow */
 .bg-white {
-  background-color: rgba(10, 8, 32, 0.8) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(139, 92, 246, 0.25) !important;
-  box-shadow: 0 0 30px rgba(139, 92, 246, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.05) !important;
+  background-color: var(--ink-raised) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
 }
 
-/* Typography & Contrast Overrides for Dark Mode */
-.text-slate-900, 
-.text-slate-800, 
-.text-slate-700, 
+.text-slate-900,
+.text-slate-800,
+.text-slate-700,
 .text-\[\#0F172A\] {
-  color: #f1f5f9 !important;
+  color: #f3f4f6 !important;
 }
 
-.text-slate-600, 
-.text-slate-500, 
+.text-slate-600,
+.text-slate-500,
 .text-slate-400 {
-  color: #94a3b8 !important;
+  color: #9ca3af !important;
 }
 
-/* Rich gold for headings that used dark amber colors */
-.text-amber-950, 
-.text-amber-900, 
-.text-amber-800, 
+/* Headings that used dark amber in the light design */
+.text-amber-950,
+.text-amber-900,
+.text-amber-800,
 .text-amber-700 {
-  color: #fbbf24 !important;
-  text-shadow: 0 0 10px rgba(251, 191, 36, 0.25) !important;
+  color: var(--gold) !important;
 }
 
-/* Glowing Neon Purple for highlight text colors */
-.text-amber-600, 
+.text-amber-600,
 .text-amber-500 {
-  color: #a78bfa !important;
-  text-shadow: 0 0 12px rgba(167, 139, 250, 0.4) !important;
+  color: var(--gold) !important;
 }
 
-/* Borders */
-.border-amber-100, 
-.border-amber-200, 
-.border-amber-100\/30, 
+.border-amber-100,
+.border-amber-200,
+.border-amber-100\/30,
 .border-amber-100\/20,
 .border-slate-100,
 .border-slate-200 {
-  border-color: rgba(139, 92, 246, 0.25) !important;
+  border-color: var(--line) !important;
 }
 
-/* Glowing Neon Rings & Celestial Circles */
-.border-amber-600\/10 {
-  border-color: rgba(167, 139, 250, 0.3) !important;
-  box-shadow: 0 0 20px rgba(167, 139, 250, 0.1) !important;
-}
-
+.border-amber-600\/10,
 .border-amber-600\/5 {
-  border-color: rgba(56, 189, 248, 0.2) !important;
-  box-shadow: 0 0 30px rgba(56, 189, 248, 0.05) !important;
+  border-color: var(--line) !important;
 }
 
-/* Forms and Inputs */
+/* Forms and inputs */
 input, select, textarea {
-  background-color: rgba(15, 12, 45, 0.8) !important;
+  background-color: #0f1422 !important;
   color: #ffffff !important;
-  border: 1px solid rgba(139, 92, 246, 0.35) !important;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6) !important;
-  transition: all 0.3s ease !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  transition: border-color 0.15s ease !important;
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #38bdf8 !important; /* Glowing Celestial Blue */
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.45), inset 0 2px 4px rgba(0, 0, 0, 0.6) !important;
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 3px rgba(232, 176, 75, 0.15) !important;
   outline: none !important;
 }
 
-/* Header & Navigation styling */
 header {
-  background-color: rgba(3, 0, 20, 0.85) !important;
-  backdrop-filter: blur(16px) !important;
-  border-bottom: 1px solid rgba(139, 92, 246, 0.2) !important;
+  background-color: rgba(11, 15, 25, 0.96) !important;
+  border-bottom: 1px solid var(--line) !important;
 }
 
 header span.text-\[\#0F172A\] {
   color: #ffffff !important;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
 }
 
 header button, header a {
-  color: #cbd5e1 !important;
+  color: #d1d5db !important;
 }
 
 header button:hover, header a:hover {
-  color: #a78bfa !important;
-  text-shadow: 0 0 8px rgba(167, 139, 250, 0.3) !important;
+  color: var(--gold) !important;
 }
 
-/* Dropdowns & Modals */
 .absolute.bg-white,
 .fixed.bg-white {
-  background-color: rgba(12, 8, 38, 0.95) !important;
-  backdrop-filter: blur(24px) !important;
-  border: 1px solid rgba(167, 139, 250, 0.3) !important;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(139, 92, 246, 0.15) !important;
-}
-
-/* Mobile Sidebar Specific */
-.fixed .bg-\[\#fffbeb\] {
-  background-color: #05021a !important;
-  border-left: 1px solid rgba(167, 139, 250, 0.2) !important;
-}
-
-/* Buttons and primary elements */
-button.bg-gradient-to-r {
-  background-image: linear-gradient(to right, #7c3aed, #db2777, #f59e0b) !important; /* Cyberpunk purple-pink-gold */
-  box-shadow: 0 4px 25px rgba(124, 58, 237, 0.4) !important;
+  background-color: #121826 !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5) !important;
 }
 
-button.bg-gradient-to-r:hover {
-  box-shadow: 0 6px 30px rgba(219, 39, 119, 0.55) !important;
-  transform: translateY(-1px);
+.fixed .bg-\[\#fffbeb\] {
+  background-color: var(--ink) !important;
+  border-left: 1px solid var(--line) !important;
+}
+
+/* Primary buttons: one solid accent colour, no gradient, no glow */
+button.bg-gradient-to-r,
+a.bg-gradient-to-r {
+  background-image: none !important;
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  border: 1px solid transparent !important;
+}
+
+button.bg-gradient-to-r:hover,
+a.bg-gradient-to-r:hover {
+  background-color: var(--accent-hover) !important;
+  box-shadow: none !important;
+  transform: none;
+}
+
+/* Calm down decorative effects used across sections */
+[class*="drop-shadow-"] {
+  --tw-drop-shadow: none !important;
+}
+.blur-3xl.rounded-full,
+.blur-\[100px\],
+.blur-\[120px\] {
+  display: none !important;
 }
 
 /* Custom Scrollbar */
@@ -160,18 +167,17 @@ button.bg-gradient-to-r:hover {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #030014;
+  background: #0b0f19;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e1b4b;
+  background: #1f2937;
   border-radius: 10px;
-  border: 1px solid rgba(139, 92, 246, 0.1);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #7c3aed;
+  background: #374151;
 }
 
-/* AI Report Styling - Styled like a premium dark oracle neural printout */
+/* On-screen report styling */
 .markdown-body {
   line-height: 1.8;
   color: #e2e8f0;
@@ -184,9 +190,8 @@ button.bg-gradient-to-r:hover {
   color: #fbbf24;
   margin-top: 2rem;
   margin-bottom: 1rem;
-  border-bottom: 2px solid rgba(167, 139, 250, 0.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   padding-bottom: 0.5rem;
-  text-shadow: 0 0 15px rgba(251, 191, 36, 0.3);
 }
 
 .markdown-body h2 {
@@ -196,14 +201,13 @@ button.bg-gradient-to-r:hover {
   color: #f59e0b;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
-  text-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
 }
 
 .markdown-body h3 {
   font-family: var(--font-serif);
   font-size: 1.25rem;
   font-weight: 700;
-  color: #a78bfa;
+  color: #e5e7eb;
   margin-top: 1rem;
 }
 
@@ -225,19 +229,18 @@ button.bg-gradient-to-r:hover {
 .markdown-body strong {
   color: #fbbf24;
   font-weight: 700;
-  text-shadow: 0 0 6px rgba(251, 191, 36, 0.15);
 }
 
 .markdown-body em {
-  color: #38bdf8;
+  color: #e5e7eb;
 }
 
 .markdown-body blockquote {
-  border-left: 4px solid #7c3aed;
+  border-left: 3px solid #d97706;
   padding-left: 1rem;
   font-style: italic;
   color: #cbd5e1;
-  background-color: rgba(124, 58, 237, 0.05);
+  background-color: rgba(255, 255, 255, 0.03);
   border-radius: 4px;
   margin: 1.5rem 0;
   padding-top: 0.5rem;
@@ -260,7 +263,7 @@ button.bg-gradient-to-r:hover {
     opacity: 1 !important;
     z-index: 9999 !important;
     width: 100% !important;
-    background: #030014 !important;
+    background: #0b0f19 !important;
     display: block !important;
   }
 
@@ -275,9 +278,9 @@ button.bg-gradient-to-r:hover {
 /* Google Maps Autocomplete Dropdown Styling */
 .pac-container {
   border-radius: 12px;
-  background-color: #0b0826 !important;
-  border: 1px solid rgba(167, 139, 250, 0.3);
-  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(139, 92, 246, 0.15);
+  background-color: #121826 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   font-family: var(--font-sans);
   margin-top: 4px;
   z-index: 9999;
@@ -288,7 +291,7 @@ button.bg-gradient-to-r:hover {
   cursor: pointer;
   display: flex;
   align-items: center;
-  border-top: 1px solid rgba(167, 139, 250, 0.15);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   color: #cbd5e1 !important;
 }
 
@@ -297,7 +300,7 @@ button.bg-gradient-to-r:hover {
 }
 
 .pac-item:hover {
-  background-color: rgba(167, 139, 250, 0.15) !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 .pac-icon {
@@ -311,5 +314,5 @@ button.bg-gradient-to-r:hover {
 }
 
 .pac-matched {
-  color: #fbbf24 !important;
+  color: #e8b04b !important;
 }

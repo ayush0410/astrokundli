@@ -12,6 +12,7 @@
  */
 
 import { generateCompleteBasicReportHTML } from './generators/generateBasicReport';
+import { getForecastYear } from '../lib/forecastYear';
 import { generateCompleteYearlyForecastReportHTML } from './generators/generateYearlyForecastReport';
 import { generateCompleteCareerReportHTML } from './generators/generateCareerReport';
 import { generateCompleteRelationshipReportHTML } from './generators/generateRelationshipReport';
@@ -57,8 +58,8 @@ export const SAMPLE_REPORTS_METADATA: Record<SamplePlanId, SampleReportMetadata>
   },
   yearly: {
     id: 'yearly',
-    titleEn: '2026 Yearly Life Forecast Blueprint',
-    titleHi: '2026 वार्षिक जीवन पूर्वानुमान ब्लूप्रिंट',
+    titleEn: `${getForecastYear()} Life Forecast`,
+    titleHi: `${getForecastYear()} वार्षिक जीवन पूर्वानुमान`,
     subtitleEn: 'Quarter-by-quarter transit roadmap, dasha timeline, career & relationship transitions',
     subtitleHi: 'त्रैमासिक गोचर रोडमैप, दशा समय-चक्र, करियर और संबंध परिवर्तन',
     pagesCount: 12,
@@ -221,9 +222,9 @@ export function generateSampleReportHTML(planId: string, isHindi: boolean = fals
         tob: DUMMY_PERSON_A.tob,
         pob: DUMMY_PERSON_A.pob,
         birthPlace: DUMMY_PERSON_A.pob,
-        forecastYear: 2026,
+        forecastYear: getForecastYear(),
         isHindi,
-        orderId: isHindi ? 'SAMPLE-YEARLY-HI-2026' : 'SAMPLE-YEARLY-EN-2026'
+        orderId: isHindi ? `SAMPLE-YEARLY-HI-${getForecastYear()}` : `SAMPLE-YEARLY-EN-${getForecastYear()}`
       });
       break;
 

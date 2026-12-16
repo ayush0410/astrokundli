@@ -21,6 +21,9 @@ import { generateCompleteBasicReportHTML } from "./src/reportFramework/generator
 import { generateCompleteRelationshipReportHTML, buildRelationshipPromptInstructions } from "./src/reportFramework/generators/generateRelationshipReport";
 import { generateCompleteCompatibilityReportHTML } from "./src/reportFramework/generators/generateCompatibilityReport";
 import { generateCompleteYearlyForecastReportHTML } from "./src/reportFramework/generators/generateYearlyForecastReport";
+import { getForecastYear } from "./src/lib/forecastYear";
+import { PLAN_PRICES_INR, resolvePlanId, priceAfterCoupon, type PlanId } from "./src/lib/pricing";
+import { calculateMonthlyTransits, formatMonthlyTransitsForPrompt } from "./src/lib/astrology/monthlyTransits";
 import { buildTransactionalReportEmailHtml, getReportTitleName, getTransactionalEmailSubject } from "./src/reportFramework/emailTemplate";
 import { calculateAstrologyFactSheet, calculateAstrologyFactSheetSafe, convertFactSheetToLegacyAstroData, formatAstrologyFactSheetForPrompt } from "./src/lib/astrology";
 import { validateAndSanitizeReportText } from "./src/reportFramework/engine/outputValidator";
@@ -577,6 +580,70 @@ export async function createExpressApp() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Payment integrity helpers
+  // The browser decides nothing about price: plan -> server price -> coupon.
+  // ---------------------------------------------------------------------------
+  const paymentTestModeAllowed = process.env.NODE_ENV !== 'production' || process.env.TEST_MODE === 'true';
+
+  const canonicalPlanName = (planId: PlanId, forecastYear: number): string => ({
+    basic: 'Discover Yourself',
+    yearly: `${forecastYear} Life Forecast`,
+    match: 'Compatibility Analysis',
+    marriage: 'Relationship & Marriage Blueprint',
+    career: 'Career & Wealth Blueprint',
+  } as Record<PlanId, string>)[planId];
+
+  /** Server-side price for a plan after an optional coupon (validated against Firestore). */
+  async function computeServerPrice(planId: PlanId, couponCode?: string | null): Promise<{ amount: number; couponApplied: string | null }> {
+    const base = PLAN_PRICES_INR[planId];
+    if (!couponCode || base === 0) return { amount: base, couponApplied: null };
+    try {
+      const code = String(couponCode).toUpperCase().trim();
+      const snap = await getDoc(doc(db, 'coupons', code));
+      if (snap.exists() && !snap.data().used) {
+        return { amount: priceAfterCoupon(base, snap.data().discount || 100), couponApplied: code };
+      }
+    } catch (e: any) {
+      console.warn('[PRICING] Coupon lookup failed, charging full price:', e?.message);
+    }
+    return { amount: base, couponApplied: null };
+  }
+
+  /**
+   * Confirm a paid order really was paid, for the right order and at least the right amount.
+   * Accepts either the flag set by /verify-payment or a direct check with Razorpay.
+   */
+  async function confirmPaidOrder(orderId: string, paymentId: string | undefined, existing: any, minAmountInr: number): Promise<{ ok: boolean; reason?: string; amountInr?: number }> {
+    if (existing?.paymentVerified === true) {
+      return { ok: true, amountInr: Number(existing.expectedAmount ?? existing.amount) || minAmountInr };
+    }
+    const isTestPayment = typeof paymentId === 'string' && paymentId.startsWith('pay_test_');
+    if (isTestPayment) {
+      return paymentTestModeAllowed ? { ok: true, amountInr: minAmountInr } : { ok: false, reason: 'Test payments are not accepted.' };
+    }
+    if (!paymentId) return { ok: false, reason: 'Missing payment ID.' };
+    if (!key_id || !key_secret) return { ok: false, reason: 'Payment gateway not configured.' };
+    try {
+      const razorpay = new Razorpay({ key_id, key_secret });
+      const payment: any = await razorpay.payments.fetch(paymentId);
+      if (!payment || !['captured', 'authorized'].includes(payment.status)) {
+        return { ok: false, reason: `Payment status is ${payment?.status || 'unknown'}.` };
+      }
+      const order: any = payment.order_id ? await razorpay.orders.fetch(payment.order_id) : null;
+      if (!order || (order.receipt !== orderId && order.notes?.custom_order_id !== orderId)) {
+        return { ok: false, reason: 'Payment does not belong to this order.' };
+      }
+      if (Number(payment.amount) < Math.round(minAmountInr * 100)) {
+        return { ok: false, reason: 'Amount paid is lower than the plan price.' };
+      }
+      return { ok: true, amountInr: Number(payment.amount) / 100 };
+    } catch (e: any) {
+      console.error('[PAYMENT-CHECK] Razorpay lookup failed:', e?.message);
+      return { ok: false, reason: 'Could not confirm payment with Razorpay.' };
+    }
+  }
+
   // Mount API routes on the router
   apiRouter.get("/razorpay-key", (req, res) => {
     res.json({ keyId: key_id || '', isTestMode: !key_id || !key_secret || process.env.TEST_MODE === 'true' });
@@ -614,7 +681,27 @@ export async function createExpressApp() {
         !key_id ||
         !key_secret;
 
-      const finalAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+      if (useTestMode && !paymentTestModeAllowed) {
+        console.error('[CREATE-ORDER-ERR] Razorpay keys missing in production; refusing to create a test-mode order.');
+        return res.status(503).json({ error: "Payment gateway is temporarily unavailable. Please try again." });
+      }
+
+      // Never trust the browser's amount: price comes from the plan, minus a validated coupon.
+      const planId = resolvePlanId(req.body.planId, plan);
+      if (!planId) {
+        return res.status(400).json({ error: "Unknown report plan." });
+      }
+      if (PLAN_PRICES_INR[planId] === 0) {
+        return res.status(400).json({ error: "This report is free and does not need a payment order." });
+      }
+      const priced = await computeServerPrice(planId, couponCode);
+      const finalAmount = priced.amount;
+      const clientAmount = typeof amount === 'number' ? amount : parseFloat(amount);
+      if (Number.isFinite(clientAmount) && clientAmount !== finalAmount) {
+        console.warn(`[CREATE-ORDER] Client sent amount ${clientAmount} for ${planId}; charging server price ${finalAmount}.`);
+      }
+      const forecastYearForOrder = Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear();
+      const planNameForOrder = resolvePlanId(null, plan) === planId && plan ? plan : canonicalPlanName(planId, forecastYearForOrder);
 
       let orderDataResult: any;
 
@@ -676,12 +763,17 @@ export async function createExpressApp() {
         tob: tob || '',
         birthPlace: birthPlace || '',
         lang: lang || 'English',
-        plan: plan || 'Premium Report',
+        plan: planNameForOrder,
+        planId,
+        forecastYear: forecastYearForOrder,
+        expectedAmount: finalAmount,
+        razorpayOrderId: orderDataResult.id,
+        paymentVerified: false,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
         partnerTob: partnerTob || null,
         partnerBirthPlace: partnerBirthPlace || null,
-        couponCode: couponCode || null,
+        couponCode: priced.couponApplied,
         status: 'failed', // Default to failed until payment succeeds and overwrites it in queue-report
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -694,17 +786,28 @@ export async function createExpressApp() {
     }
   });
 
-  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), (req, res) => {
+  apiRouter.post("/verify-payment", rateLimiter(15, 60 * 1000), async (req, res) => {
     try {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = req.body;
       
       if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
         return res.status(400).json({ success: false, error: "Missing Razorpay payment verification parameters" });
       }
 
+      // Record the verified payment on our order, so /queue-report can trust it.
+      const markVerified = async () => {
+        if (!orderId) return;
+        const ref = doc(db, 'reports', String(orderId).toUpperCase().trim());
+        const snap = await getDoc(ref);
+        if (snap.exists() && snap.data().razorpayOrderId === razorpay_order_id) {
+          await updateDoc(ref, { paymentVerified: true, paymentId: razorpay_payment_id, updatedAt: serverTimestamp() });
+        }
+      };
+
       if (!key_secret) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.warn("[VERIFY-PAYMENT] RAZORPAY_KEY_SECRET missing in dev environment. Allowing test fallback.");
+        if (paymentTestModeAllowed && String(razorpay_order_id).startsWith('order_test_')) {
+          console.warn("[VERIFY-PAYMENT] Test mode: accepting test payment without signature.");
+          await markVerified();
           return res.json({ success: true, isTestMode: true });
         }
         return res.status(500).json({ success: false, error: "Razorpay secret key not configured on server" });
@@ -715,7 +818,11 @@ export async function createExpressApp() {
       const expectedSignature = hmac.digest("hex");
 
       if (expectedSignature === razorpay_signature) {
+        await markVerified();
         res.json({ success: true, isTestMode: false });
+      } else if (paymentTestModeAllowed && String(razorpay_order_id).startsWith('order_test_')) {
+        await markVerified();
+        res.json({ success: true, isTestMode: true });
       } else {
         res.status(400).json({ success: false, error: "Invalid payment signature mismatch" });
       }
@@ -1413,6 +1520,42 @@ Keep the tone warm, positive, respectful, and helpful.`
     }
   }
 
+
+/**
+ * Shared prompt rules that make reports feel personal instead of generic.
+ * The summary markers are parsed by the report generators for page 1.
+ */
+function buildSpecificityRules(seekerName: string): string {
+  return `
+    SPECIFICITY RULES (MOST IMPORTANT):
+    - Every observation must be tied to a specific placement in the fact sheet (sign, house, Nakshatra, Dasha) and explained in plain words.
+    - Do NOT write anything that would be true for almost anyone ("you value relationships", "you work hard", "balance is important"). If a sentence could be pasted into another person's report unchanged, rewrite it or drop it.
+    - Include at least two observations that would surprise or delight ${seekerName}: a concrete habit, preference or reaction that follows from their chart.
+    - Prefer concrete examples from Indian everyday life (family WhatsApp groups, office appraisals, festive spending, EMIs, in-laws, exam season) over abstract wording.
+    - Use real dates and month names whenever you talk about timing. Never write "Month 1" or "Q3" without the actual months.
+    - Do not praise the report itself (no "surprisingly accurate", "verified", "premium").
+  `;
+}
+
+function buildSummaryMarkerRules(isJson: boolean): string {
+  if (isJson) {
+    return `
+    PAGE-1 SUMMARY FIELDS (add these two keys to the JSON object):
+    - "inOneLine": one specific sentence that sums the reader up, naming something concrete from their chart in plain words.
+    - "thingsPeopleMayNotKnow": an array of exactly 3 short, specific traits, each tied to a different placement.
+    `;
+  }
+  return `
+    START YOUR RESPONSE WITH EXACTLY THESE LINES (keep the two marker labels in English even when writing in Hindi; the text after them follows the target language):
+    IN ONE LINE: <one specific sentence that sums the reader up, naming something concrete from their chart in plain words>
+    THINGS PEOPLE MAY NOT KNOW ABOUT YOU:
+    - <specific trait tied to one placement>
+    - <specific trait tied to a different placement>
+    - <specific trait tied to a third placement>
+    Then continue with the rest of the report.
+  `;
+}
+
 function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: string, currentYear: number): string {
   const seekerName = data.name || data.seekerName || 'Seeker';
   const dob = data.dob || 'Not Provided';
@@ -1449,7 +1592,22 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
       ? `${astroData.factSheet.currentDasha.activeMahadasha} Mahadasha, ${astroData.factSheet.currentDasha.activeAntardasha} Antardasha`
       : 'Active Dasha cycle';
 
+    let monthlyTransitBlock = '';
+    try {
+      monthlyTransitBlock = formatMonthlyTransitsForPrompt(calculateMonthlyTransits({
+        moonSignIndex: natalMoonSignIdx,
+        lagnaSignIndex: natalAscSignIdx,
+        startYear: currentYear,
+        startMonthIndex: 0,
+        months: 12
+      }));
+    } catch (e) { monthlyTransitBlock = ''; }
+
     transitBlock = `
+    MONTH-BY-MONTH TRANSITS FOR ${currentYear} (REAL POSITIONS ON THE 15TH OF EACH MONTH, HOUSES COUNTED FROM THE NATAL MOON):
+${monthlyTransitBlock}
+    - Write each month's theme, best action, what to avoid and explanation so they match that month's supportive and challenging transits above. Higher-scoring months must read as better months; lower-scoring months must read as slower ones. Mention Mercury retrograde months for paperwork and communication.
+
     EXACT ANNUAL TRANSIT ACTIVATIONS FOR ${currentYear} (CALCULATED DETERMINISTICALLY):
     - Jupiter (Guru) transit: In ${tp.Jupiter.sign} (${tp.Jupiter.degreeInSign.toFixed(1)}°) -> Placed in House ${jupH_Lagna} from Ascendant, and House ${jupH_Moon} from Moon.
     - Saturn (Shani) transit: In ${tp.Saturn.sign} (${tp.Saturn.degreeInSign.toFixed(1)}°) -> Placed in House ${satH_Lagna} from Ascendant, and House ${satH_Moon} from Moon.
@@ -1469,6 +1627,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: ${currentYear} Life Forecast Report
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
 
     ${factSheetPrompt}
 
@@ -1658,7 +1817,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
       "monthlyCalendar": [
         {
           "monthName": "January ${currentYear}",
-          "badgeText": "Steady Setup",
+          "badgeText": "2-3 word label for this month",
           "bg": "#EFF6FF",
           "border": "#BFDBFE",
           "color": "#1D4ED8",
@@ -1670,7 +1829,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "February ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1682,7 +1841,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "March ${currentYear}",
-          "badgeText": "Peak Velocity",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF3C7",
           "border": "#FDE68A",
           "color": "#B45309",
@@ -1694,7 +1853,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "April ${currentYear}",
-          "badgeText": "Mindful Pacing",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FFFBEB",
           "border": "#FDE68A",
           "color": "#92400E",
@@ -1706,7 +1865,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "May ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1718,7 +1877,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "June ${currentYear}",
-          "badgeText": "Patience Phase",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF2F2",
           "border": "#FECACA",
           "color": "#B91C1C",
@@ -1730,7 +1889,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "July ${currentYear}",
-          "badgeText": "Strategic Reflection",
+          "badgeText": "2-3 word label for this month",
           "bg": "#F3E8FF",
           "border": "#DDD6FE",
           "color": "#6B21A8",
@@ -1742,7 +1901,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "August ${currentYear}",
-          "badgeText": "Peak Velocity",
+          "badgeText": "2-3 word label for this month",
           "bg": "#ECFDF5",
           "border": "#A7F3D0",
           "color": "#047857",
@@ -1754,7 +1913,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "September ${currentYear}",
-          "badgeText": "Steady Setup",
+          "badgeText": "2-3 word label for this month",
           "bg": "#EFF6FF",
           "border": "#BFDBFE",
           "color": "#1D4ED8",
@@ -1766,7 +1925,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "October ${currentYear}",
-          "badgeText": "High Alignment",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FEF3C7",
           "border": "#FDE68A",
           "color": "#B45309",
@@ -1778,7 +1937,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "November ${currentYear}",
-          "badgeText": "Consolidation",
+          "badgeText": "2-3 word label for this month",
           "bg": "#F8FAFC",
           "border": "#CBD5E1",
           "color": "#334155",
@@ -1790,7 +1949,7 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
         },
         {
           "monthName": "December ${currentYear}",
-          "badgeText": "Renewal",
+          "badgeText": "2-3 word label for this month",
           "bg": "#FFFDF5",
           "border": "#FDE68A",
           "color": "#78350F",
@@ -1876,27 +2035,27 @@ function buildYearlyForecastPrompt(data: any, astroData: any, currentDateStr: st
           "observation": "Relational commitment style observation"
         },
         {
-          "category": "Core Operational Blind Spot",
+          "category": "A blind spot",
           "observation": "Key blind spot and growth awareness"
         }
       ],
       "turningPoints": [
         {
-          "timeWindow": "Primary Active Period (e.g. January 1 – November 27, 2026)",
+          "timeWindow": "Exact dates of the current Dasha sub-period within the year, from the fact sheet",
           "title": "1. A Good Time to Grow and Explore New Opportunities",
           "opportunity": "Plain language opportunity for career, money, or personal growth",
           "reason": "Simple astrological explanation of what the chart indicates",
           "action": "Practical step the user can take"
         },
         {
-          "timeWindow": "Phase Transition Point (e.g. November 27, 2026)",
+          "timeWindow": "Exact date the next Dasha sub-period begins, if it falls in the year",
           "title": "2. Time for Review and New Priorities",
           "opportunity": "Helpful turning point in daily life",
           "reason": "Simple astrological explanation",
           "action": "Practical, realistic step"
         },
         {
-          "timeWindow": "Subsequent Sub-Period (e.g. November 27 – December 31, 2026)",
+          "timeWindow": "Exact dates of the following sub-period within the year",
           "title": "3. Focused Work and Skill Building",
           "opportunity": "Opportunity to learn and refine skills",
           "reason": "Simple astrological explanation",
@@ -1965,6 +2124,8 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: Career & Wealth Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2005,8 +2166,26 @@ function buildCareerPrompt(data: any, astroData: any, currentDateStr: string, cu
        - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
        - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
        - Freely use commonly understood everyday words in Devanagari: करियर, सेविंग्स, बजट, प्लानिंग, टीम, पार्टनर, रिश्ते, सपोर्ट, गोल, स्ट्रेस, फोकस.
-    7. STRUCTURE & DEPTH:
-       - Output clear, well-structured paragraphs with clear headings.
+    7. OUTPUT FORMAT: RETURN ONLY ONE VALID JSON OBJECT (no markdown fences, no text before or after). Every string is in the TARGET LANGUAGE, plain everyday words, 1-3 sentences unless noted. Each field must be about THIS person and name the placement it comes from in simple words.
+    {
+      "inOneLine": "string",
+      "thingsPeopleMayNotKnow": ["string", "string", "string"],
+      "title": "3-6 word plain description of how they work (no corporate words)",
+      "nature": "how they naturally work",
+      "strengths": ["3 specific work strengths, one sentence each"],
+      "workStyle": "how they like to organise their day and work",
+      "environment": "the kind of workplace and team where they do best",
+      "leadership": "how they lead or would lead",
+      "communication": "how they talk, write and persuade at work",
+      "decisionStyle": "how they make decisions, and the trap to avoid",
+      "riskOrientation": "how they handle risk, job changes and money bets",
+      "challenges": ["3 specific work habits that hold them back"],
+      "mitigations": ["3 practical fixes, one per challenge, in the same order"],
+      "currentPeriod": "what the current Dasha period means for work, with its end date",
+      "next30Days": ["2-3 concrete actions"],
+      "next90Days": ["2-3 concrete actions"],
+      "next12Months": ["2-3 concrete actions"]
+    }
   `;
 }
 
@@ -2033,6 +2212,8 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
     RELATIONSHIP STATUS: ${relStatus}
     REPORT TYPE: Relationship & Marriage Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2071,14 +2252,21 @@ function buildRelationshipPrompt(data: any, astroData: any, currentDateStr: stri
        - If TARGET LANGUAGE is Hindi ('hi'), write in fluent, warm, everyday Hindi (सहज बोलचाल की हिंदी).
        - Do NOT use hyper-formal, archaic, or textbook Sanskrit words.
        - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
-    7. STRUCTURED CONTENT:
-       - Provide warm, clear paragraphs covering:
-         * Natural relationship & communication style
-         * Deep dynamic analysis suited to their relationship status (${relStatus})
-         * Core strengths & practical growth areas
-         * Sensitive moments and how to handle them gracefully
-         * Upcoming supportive connection windows
-         * Clear, actionable guidance for immediate and long-term relationship happiness
+    7. OUTPUT FORMAT: RETURN ONLY ONE VALID JSON OBJECT (no markdown fences, no text before or after). Every string is in the TARGET LANGUAGE, plain everyday words, 1-3 sentences unless noted. Fit the advice to their relationship status (${relStatus}). Each field must be about THIS person and name the placement it comes from in simple words.
+    {
+      "inOneLine": "string",
+      "thingsPeopleMayNotKnow": ["string", "string", "string"],
+      "title": "3-6 word plain description of them as a partner",
+      "nature": "how they are in relationships",
+      "emotionalStyle": "how they feel, show and hide emotions",
+      "communicationStyle": "how they talk about feelings and hard topics",
+      "partnerNeeds": ["3 specific things they need from a partner"],
+      "strengths": ["3 specific strengths in a long relationship"],
+      "challenges": ["3 specific patterns that cause friction"],
+      "conflictStyle": "what they do in an argument and one thing to try instead",
+      "commitmentPhilosophy": "how they see commitment, marriage and family",
+      "currentPeriod": "what the current Dasha period means for love and commitment, with its end date"
+    }
   `;
 }
 
@@ -2105,6 +2293,8 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
     PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
     REPORT TYPE: Relationship Compatibility Blueprint
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(`${partnerA} and ${partnerB}`)}
+    ${buildSummaryMarkerRules(true)}
 
     ${factSheetPrompt}
 
@@ -2143,78 +2333,24 @@ function buildCompatibilityPrompt(data: any, astroData: any, currentDateStr: str
        - Freely use commonly understood everyday words in Devanagari: पार्टनर, रिश्ते, सपोर्ट, गोल, बातचीत, प्यार, समझदारी, भरोसा.
     7. TECHNICAL REQUIREMENT:
        - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
-       - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
+       - Use exactly the keys in the JSON schema below. Every string is in the TARGET LANGUAGE.
 
     JSON SCHEMA:
     {
-      "gunMilanScore": 28,
-      "gunRating": "Strong Astakoota Synergy",
-      "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
-      "manglikStatus": "Balanced Mars Energy",
-      "manglikIndication": "Harmonious Energy Balance",
-      "manglikDesc": "2-sentence balanced explanation of Manglik alignment and neutralization.",
-      "traditionalMeetsModern": "Paragraph explaining how classical Vedic principles synthesize into modern relationship dynamics.",
-      "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
-      "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
-      "scorecards": [
-        { "dimension": "Emotional Compatibility", "score": 88, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Communication & Intellect", "score": 84, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Long-term Value Alignment", "score": 86, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Intimacy & Physical Synergy", "score": 82, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-        { "dimension": "Spiritual & Karmic Harmony", "score": 85, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
-      ],
-      "relationshipPillars": [
-        {
-          "title": "1. Emotional Safety & Vulnerability",
-          "items": [
-            { "label": "Natural Interaction", "value": "Specific description of emotional interaction patterns" },
-            { "label": "Biggest Strength", "value": "Core supportive emotional habit" },
-            { "label": "Biggest Challenge", "value": "Key sensitivity or growth area" }
-          ]
-        }
-      ],
-      "complementarySections": [
-        { "title": "${partnerA} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-        { "title": "${partnerB} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-        { "title": "Shared Synergy", "type": "paragraph", "text": "Balanced synergy paragraph" },
-        { "title": "Growth Opportunities", "type": "paragraph", "text": "Thoughtful growth opportunities paragraph" }
-      ],
-      "conflictAnalysis": {
-        "howDisagreementsBegin": "Causal description of root conflict triggers",
-        "partnerAReaction": "Partner A stress response pattern",
-        "partnerBReaction": "Partner B stress response pattern",
-        "whatEscalates": "Specific behaviors that heighten friction",
-        "whatResolvesFastest": "Most effective grounding and de-escalation practice",
-        "communicationSuggestions": ["Actionable suggestion 1", "Actionable suggestion 2", "Actionable suggestion 3"]
-      },
-      "timelineMilestones": [
-        { "title": "1. Relationship Foundation Phase", "description": "Analysis of foundation dynamic" },
-        { "title": "2. Current Chapter Dynamics", "description": "Current relationship phase and transit analysis" },
-        { "title": "3. Growth & Adjustment Window (3–6 Months)", "description": "Upcoming opportunities and sensitivities" },
-        { "title": "4. Future Evolution Window (6–12 Months)", "description": "Longer term partnership development" }
-      ],
-      "strengths": [{ "title": "Mutual Respect & Autonomy", "desc": "Detailed explanation" }],
-      "growthAreas": [{ "title": "Navigating Expressive Differences", "desc": "Detailed explanation" }],
-      "blindSpots": [{ "spot": "1. Unspoken Expectations", "impact": "Impact on harmony", "growth": "Constructive practice" }],
-      "calendarMonths": [
-        { "monthLabel": "Month 1", "focus": "Establishing Emotional Cadence", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 2", "focus": "Verbal Clarity & Planning", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 3", "focus": "Financial & Household Teamwork", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 4", "focus": "Joint Ventures & Shared Goals", "rating": "Growth Window", "note": "Monthly guidance" },
-        { "monthLabel": "Month 5", "focus": "Patience & Deep Listening", "rating": "Patience Needed", "note": "Monthly guidance" },
-        { "monthLabel": "Month 6", "focus": "Intimacy & Emotional Renewal", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 7", "focus": "Aligning Long-Term Visions", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 8", "focus": "Harmonizing External Stresses", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 9", "focus": "Domestic Comfort & Stability", "rating": "Favorable Period", "note": "Monthly guidance" },
-        { "monthLabel": "Month 10", "focus": "Mutual Backing & Growth", "rating": "Growth Window", "note": "Monthly guidance" },
-        { "monthLabel": "Month 11", "focus": "Shared Values & Reflection", "rating": "High Synergy", "note": "Monthly guidance" },
-        { "monthLabel": "Month 12", "focus": "Annual Renewal & Celebration", "rating": "High Synergy", "note": "Monthly guidance" }
-      ],
-      "actionPlan": {
-        "next30Days": ["Action 1", "Action 2"],
-        "next90Days": ["Action 1", "Action 2"],
-        "next12Months": ["Action 1", "Action 2"]
-      }
+      "inOneLine": "one specific sentence about this couple",
+      "thingsPeopleMayNotKnow": ["3 specific observations about how these two work together, each tied to a placement"],
+      "emotional": { "interpretation": "2-3 sentences on how they handle feelings together", "guidance": ["3 concrete habits"] },
+      "communication": { "interpretation": "2-3 sentences on how they talk and decide together", "guidance": ["3 concrete habits"] },
+      "affection": { "interpretation": "2-3 sentences on how each shows love and what each needs", "guidance": ["3 concrete habits"] },
+      "conflict": { "interpretation": "2-3 sentences on how their arguments start, escalate and settle", "guidance": ["3 concrete habits"] },
+      "familyMoney": { "interpretation": "2-3 sentences on family, in-laws, home and money as a team", "guidance": ["3 concrete habits"] },
+      "longTerm": { "interpretation": "2-3 sentences on how the relationship can grow over years", "guidance": ["3 concrete habits"] },
+      "keyStrengths": ["3 specific strengths of this couple"],
+      "growthAreas": ["3 specific things to work on"],
+      "next30Days": ["3 concrete things to do together"],
+      "next90Days": ["3 concrete things to do together"],
+      "next12Months": ["3 concrete things to do together"],
+      "closingNote": "1-2 warm, specific sentences"
     }
   `;
 }
@@ -2237,6 +2373,8 @@ function buildBasicPrompt(data: any, astroData: any, currentDateStr: string, cur
     BIRTH DETAILS: Date of Birth: ${dob}, Time of Birth: ${tob}, Place of Birth: ${pob}
     REPORT TYPE: Basic Kundli Report (Discover Yourself)
     TARGET LANGUAGE: ${lang}
+    ${buildSpecificityRules(seekerName)}
+    ${buildSummaryMarkerRules(false)}
 
     ${factSheetPrompt}
 
@@ -2314,7 +2452,7 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
     return buildCompatibilityPrompt(data, astroData, currentDateStr, currentYear);
   }
   if (isYearlyPlan) {
-    return buildYearlyForecastPrompt(data, astroData, currentDateStr, currentYear);
+    return buildYearlyForecastPrompt(data, astroData, currentDateStr, Number(data.forecastYear) || getForecastYear());
   }
   if (isCareerPlan) {
     return buildCareerPrompt(data, astroData, currentDateStr, currentYear);
@@ -2373,7 +2511,8 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
         orderId: data.orderId || ('AK-YF-' + Math.floor(1000 + Math.random() * 9000)),
         isHindi: isHindi || data.lang === 'hi',
         reportText: reportText,
-        astroData: data.astroData
+        astroData: data.astroData,
+        forecastYear: Number(data.forecastYear) || getForecastYear()
       });
       const pdfBuffer = await renderHtmlToPdfBuffer(yearlyHtml);
       return pdfBuffer.toString('base64');
@@ -3125,6 +3264,8 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
           PARTNER 2 (Partner B): ${partnerB} (Birth details: ${dobB} ${tobB} at ${pobB})
           REPORT TYPE: ${data.plan || 'Compatibility Analysis'}
           TARGET LANGUAGE: ${data.lang || 'en'}
+          ${buildSpecificityRules(`${data.name || 'Partner A'} and ${data.partnerName || 'Partner B'}`)}
+          ${buildSummaryMarkerRules(true)}
 
           CONSULTANT VOICE & TONE GUIDELINES:
           1. TONE & PERSONA: Speak in the calm, measured, objective, and deeply empathetic voice of a master Vedic astrologer with decades of experience counseling couples. Your goal is to guide, empower, and provide clarity — not to impress, exaggerate, sell, or generate hype. Avoid fear-mongering, alarmist language, or superficial cheerleading.
@@ -3140,94 +3281,37 @@ function buildUnifiedReportPrompt(data: any, astroData: any, currentDateStr: str
              - Eliminate superficial pseudo-astrological buzzwords: "cosmic energy", "divine timing", "universe", "soulmate", "destiny", "written in the stars", "perfect union".
              - Translate planetary positions into observable real-world relationship tendencies: emotional coping habits, communication rhythms, decision styles, conflict behavior, shared priorities, and family dynamics.
           5. TRADITIONAL MEETS MODERN TRANSLATION:
-             - In "traditionalMeetsModern" and throughout, explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
+             - Throughout, explain specifically HOW classical Vedic compatibility principles (Astakoota Gun Milan score, Moon sign alignments, Nakshatra lord relationships, and Mars/Manglik balances) translate into modern relationship behavior. Connect astrology to practical themes like mutual trust, emotional security, financial mindset, family boundaries, intimacy, and shared decision-making.
           6. DEEP CAUSAL PERSONALIZATION:
              - Avoid generic boilerplate relationship advice (e.g., avoid plain "Have weekly date nights").
              - Every insight and recommendation MUST explain WHY based on the astrological dynamic between ${partnerA} and ${partnerB} (e.g., "Because one partner naturally expresses affection through dependable actions while the other feels valued through verbal appreciation, setting aside dedicated quiet time for verbal expression strengthens emotional security.")
           7. VARIED WRITING STYLE:
              - Vary sentence structures, opening observations, and analytical angles across different sections so the report feels organically written by a human consultant.
-          8. TIMELINE & CALENDAR REALISM:
-             - "timelineMilestones": Use natural, tailored milestone titles suited to their chart dynamic (e.g., "Relationship Foundation", "Current Chapter", "Growth Window", "Adjustment Phase", "Shared Opportunity", "Future Evolution").
-             - "calendarMonths": MUST CONTAIN EXACTLY 12 OBJECTS (Month 1 through Month 12). Base each month's guidance on realistic astrological transits and tendencies — explaining why that month is favorable or sensitive, what to emphasize, and what sensitive reactions to avoid.
           9. PRACTICAL ACTION PLAN:
              - Provide specific, personalized, practical relationship practices directly derived from the compatibility analysis.
 
           CRITICAL TECHNICAL REQUIREMENTS:
           - OUTPUT EXCLUSIVELY A VALID JSON OBJECT (wrapped in \`\`\`json ... \`\`\` or raw JSON).
-          - DO NOT ALTER, RENAME, ADD, OR REMOVE ANY KEYS FROM THE JSON SCHEMA.
+          - Use exactly the keys in the JSON schema below. Every string is in the TARGET LANGUAGE.
           - IF TARGET LANGUAGE IS HINDI ('hi'), WRITE ALL TEXT CONTENT IN DEEPLY THOUGHTFUL, NATURAL, ELEGANT HINDI (देवनागरी).
 
           JSON SCHEMA:
           {
-            "gunMilanScore": 28,
-            "gunRating": "Strong Astakoota Synergy",
-            "gunMilanDesc": "2-sentence nuanced description of Astakoota Gun Milan synergy.",
-            "manglikStatus": "Balanced Mars Energy",
-            "manglikIndication": "Harmonious Energy Balance",
-            "manglikDesc": "2-sentence balanced explanation of Manglik alignment and neutralization.",
-            "traditionalMeetsModern": "Paragraph explaining how classical Vedic principles synthesize into modern relationship dynamics.",
-            "overallTitle": "Profound Emotional Harmony & Grounded Partnership",
-            "overallDesc": "Personalized 2-3 sentence overview of astrological synergy and practical potential.",
-            "scorecards": [
-              { "dimension": "Emotional Compatibility", "score": 88, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Communication & Intellect", "score": 84, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Long-term Value Alignment", "score": 86, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Intimacy & Physical Synergy", "score": 82, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." },
-              { "dimension": "Spiritual & Karmic Harmony", "score": 85, "interpretation": "1-2 sentence realistic interpretation strictly matching the score." }
-            ],
-            "relationshipPillars": [
-              {
-                "title": "1. Emotional Safety & Vulnerability",
-                "items": [
-                  { "label": "Natural Interaction", "value": "Specific description of emotional interaction patterns" },
-                  { "label": "Biggest Strength", "value": "Core supportive emotional habit" },
-                  { "label": "Biggest Challenge", "value": "Key sensitivity or growth area" }
-                ]
-              }
-            ],
-            "complementarySections": [
-              { "title": "${partnerA} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "${partnerB} Brings", "type": "bullets", "items": ["Point 1", "Point 2", "Point 3", "Point 4"] },
-              { "title": "Shared Synergy", "type": "paragraph", "text": "Balanced synergy paragraph" },
-              { "title": "Growth Opportunities", "type": "paragraph", "text": "Thoughtful growth opportunities paragraph" }
-            ],
-            "conflictAnalysis": {
-              "howDisagreementsBegin": "Causal description of root conflict triggers",
-              "partnerAReaction": "Partner A stress response pattern",
-              "partnerBReaction": "Partner B stress response pattern",
-              "whatEscalates": "Specific behaviors that heighten friction",
-              "whatResolvesFastest": "Most effective grounding and de-escalation practice",
-              "communicationSuggestions": ["Actionable suggestion 1", "Actionable suggestion 2", "Actionable suggestion 3"]
-            },
-            "timelineMilestones": [
-              { "title": "1. Relationship Foundation Phase", "description": "Analysis of foundation dynamic" },
-              { "title": "2. Current Chapter Dynamics", "description": "Current relationship phase and transit analysis" },
-              { "title": "3. Growth & Adjustment Window (3–6 Months)", "description": "Upcoming opportunities and sensitivities" },
-              { "title": "4. Future Evolution Window (6–12 Months)", "description": "Longer term partnership development" }
-            ],
-            "strengths": [{ "title": "Mutual Respect & Autonomy", "desc": "Detailed explanation" }],
-            "growthAreas": [{ "title": "Navigating Expressive Differences", "desc": "Detailed explanation" }],
-            "blindSpots": [{ "spot": "1. Unspoken Expectations", "impact": "Impact on harmony", "growth": "Constructive practice" }],
-            "calendarMonths": [
-              { "monthLabel": "Month 1", "focus": "Establishing Emotional Cadence", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 2", "focus": "Verbal Clarity & Planning", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 3", "focus": "Financial & Household Teamwork", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 4", "focus": "Joint Ventures & Shared Goals", "rating": "Growth Window", "note": "Monthly guidance" },
-              { "monthLabel": "Month 5", "focus": "Patience & Deep Listening", "rating": "Patience Needed", "note": "Monthly guidance" },
-              { "monthLabel": "Month 6", "focus": "Intimacy & Emotional Renewal", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 7", "focus": "Aligning Long-Term Visions", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 8", "focus": "Harmonizing External Stresses", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 9", "focus": "Domestic Comfort & Stability", "rating": "Favorable Period", "note": "Monthly guidance" },
-              { "monthLabel": "Month 10", "focus": "Career Support & Mutual Backing", "rating": "Growth Window", "note": "Monthly guidance" },
-              { "monthLabel": "Month 11", "focus": "Shared Values & Reflection", "rating": "High Synergy", "note": "Monthly guidance" },
-              { "monthLabel": "Month 12", "focus": "Annual Renewal & Celebration", "rating": "High Synergy", "note": "Monthly guidance" }
-            ],
-            "actionPlan": {
-              "next30Days": ["Action 1", "Action 2"],
-              "next90Days": ["Action 1", "Action 2"],
-              "next12Months": ["Action 1", "Action 2"]
-            }
-          }
+      "inOneLine": "one specific sentence about this couple",
+      "thingsPeopleMayNotKnow": ["3 specific observations about how these two work together, each tied to a placement"],
+      "emotional": { "interpretation": "2-3 sentences on how they handle feelings together", "guidance": ["3 concrete habits"] },
+      "communication": { "interpretation": "2-3 sentences on how they talk and decide together", "guidance": ["3 concrete habits"] },
+      "affection": { "interpretation": "2-3 sentences on how each shows love and what each needs", "guidance": ["3 concrete habits"] },
+      "conflict": { "interpretation": "2-3 sentences on how their arguments start, escalate and settle", "guidance": ["3 concrete habits"] },
+      "familyMoney": { "interpretation": "2-3 sentences on family, in-laws, home and money as a team", "guidance": ["3 concrete habits"] },
+      "longTerm": { "interpretation": "2-3 sentences on how the relationship can grow over years", "guidance": ["3 concrete habits"] },
+      "keyStrengths": ["3 specific strengths of this couple"],
+      "growthAreas": ["3 specific things to work on"],
+      "next30Days": ["3 concrete things to do together"],
+      "next90Days": ["3 concrete things to do together"],
+      "next12Months": ["3 concrete things to do together"],
+      "closingNote": "1-2 warm, specific sentences"
+    }
         `;
       } else {
         basePrompt = buildUnifiedReportPrompt(data, astroData, currentDateStr, currentYear);
@@ -3485,13 +3569,45 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         return res.json({ success: true, message: "Report is already processing." });
       }
       
+      // ---- Payment integrity: the plan and amount are decided here, not by the browser ----
+      const existingOrder: any = existingSnap.exists() ? existingSnap.data() : null;
+      const requestedPlanId = resolvePlanId(req.body.planId, plan);
+      const planId: PlanId | null = (existingOrder?.planId as PlanId) || resolvePlanId(null, existingOrder?.plan) || requestedPlanId;
+      if (!planId) {
+        return res.status(400).json({ error: "Unknown report plan." });
+      }
+      if (existingOrder?.planId && requestedPlanId && requestedPlanId !== existingOrder.planId) {
+        console.warn(`[QUEUE] Plan mismatch for ${orderId}: paid for ${existingOrder.planId}, requested ${requestedPlanId}. Using the paid plan.`);
+      }
+      const trustedForecastYear = Number(existingOrder?.forecastYear) || Number((String(plan || '').match(/\b(20\d{2})\b/) || [])[1]) || getForecastYear();
+      let trustedAmount = 0;
+      if (PLAN_PRICES_INR[planId] > 0) {
+        const minAmount = Number(existingOrder?.expectedAmount) || (await computeServerPrice(planId, existingOrder?.couponCode || couponCode)).amount;
+        const check = await confirmPaidOrder(orderId, paymentId || existingOrder?.paymentId, existingOrder, minAmount);
+        if (!check.ok) {
+          console.warn(`[QUEUE] Payment not confirmed for ${orderId} (${planId}): ${check.reason}`);
+          return res.status(402).json({ error: `Payment could not be confirmed for this order. ${check.reason || ''}`.trim() });
+        }
+        trustedAmount = check.amountInr ?? minAmount;
+      }
+      const trustedPlanName = (resolvePlanId(null, plan) === planId && plan)
+        ? plan
+        : (existingOrder?.plan && resolvePlanId(null, existingOrder.plan) === planId ? existingOrder.plan : canonicalPlanName(planId, trustedForecastYear));
+      // Everything downstream (routing, worker, refunds) uses the trusted values.
+      req.body.plan = trustedPlanName;
+      req.body.planId = planId;
+      req.body.amount = trustedAmount;
+      req.body.forecastYear = trustedForecastYear;
+      if (!paymentId && existingOrder?.paymentId) req.body.paymentId = existingOrder.paymentId;
+
       // Store amount directly in Rupees
-      const parsedAmount = typeof amount === 'number' ? amount : (parseFloat(amount) || 0);
+      const parsedAmount = trustedAmount;
 
       const reportData: any = {
         orderId,
-        paymentId: paymentId || null,
+        paymentId: req.body.paymentId || null,
         amount: parsedAmount,
+        planId,
         name: name || '',
         email: email || 'N/A',
         phone: phone || '',
@@ -3502,7 +3618,7 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         tob: tob || '',
         birthPlace: birthPlace || '',
         lang: lang || 'English',
-        plan: plan || 'Discover Yourself',
+        plan: trustedPlanName,
         geoData: geoData || null,
         partnerName: partnerName || null,
         partnerDob: partnerDob || null,
@@ -3511,7 +3627,9 @@ ${isRelReport1 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
         relationshipStatus: relationshipStatus || null,
         marriageMonthYear: marriageMonthYear || null,
         reportIntent: reportIntent || null,
-        couponCode: couponCode || null,
+        couponCode: existingOrder?.couponCode ?? (couponCode || null),
+        // The forecast year shown in the plan name at purchase ("2027 Life Forecast"); the report must match it.
+        forecastYear: trustedForecastYear,
         status: req.body.status || 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -4222,134 +4340,34 @@ ${isRelReport2 ? buildRelationshipPromptInstructions(data.relationshipStatus, is
   });
 
   apiRouter.get("/testimonials", async (req, res) => {
+    // Only real, order-verified customer reviews are returned. No placeholder or
+    // seeded reviews: showing invented testimonials erodes trust and is misleading.
     try {
       const feedbackCol = collection(db, 'feedback');
       const snap = await getDocs(feedbackCol);
       const list: any[] = [];
       snap.forEach(docSnap => {
-        const item = docSnap.data();
-        if (item && item.rating >= 4) {
-          if (item.comment && typeof item.comment === 'string') {
-            item.comment = item.comment.replace(/Career Zenith/gi, "Career & Wealth Blueprint");
-          }
-          list.push({ id: docSnap.id, ...item });
-        }
+        const item: any = docSnap.data();
+        if (!item || typeof item.comment !== 'string' || !item.comment.trim()) return;
+        const rating = Number(item.rating);
+        if (!(rating >= 1 && rating <= 5)) return;
+        const createdAtMs = item.createdAt?.seconds ? item.createdAt.seconds * 1000 : null;
+        // Public fields only: never expose the order ID.
+        list.push({
+          id: docSnap.id,
+          name: item.isAnonymous ? 'Anonymous' : (item.name || 'Anonymous'),
+          rating,
+          comment: item.comment.replace(/Career Zenith/gi, "Career & Wealth Blueprint"),
+          category: item.category || undefined,
+          verified: Boolean(item.verified && item.orderId),
+          createdAt: createdAtMs ? new Date(createdAtMs).toISOString() : null
+        });
       });
-      list.sort((a, b) => {
-        const timeA = a.createdAt?.seconds || 0;
-        const timeB = b.createdAt?.seconds || 0;
-        return timeB - timeA;
-      });
-      const defaults = [
-        { 
-          id: 'f0', 
-          name: "Vikram & Neha", 
-          rating: 5, 
-          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
-        },
-        { 
-          id: 'f_dhruv', 
-          name: "Dhruv K.", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The detailed timing for my career transitions and financial Mahadasha was spot-on. Highly recommended!" 
-        },
-        { 
-          id: 'f1', 
-          name: "Aarav Sharma", 
-          rating: 5, 
-          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
-        },
-        { 
-          id: 'f2', 
-          name: "Priya Patel", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
-        },
-        { 
-          id: 'f3', 
-          name: "Riya & Dev", 
-          rating: 5, 
-          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
-        },
-        { 
-          id: 'f4', 
-          name: "Sneha T.", 
-          rating: 5, 
-          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
-        },
-        { 
-          id: 'f5', 
-          name: "Ananya S.", 
-          rating: 5, 
-          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
-        },
-        { 
-          id: 'f6', 
-          name: "Rahul Verma", 
-          rating: 4, 
-          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
-        },
-        { 
-          id: 'f7', 
-          name: "Kabir M.", 
-          rating: 5, 
-          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
-        }
-      ];
-      // Combining user generated feedback from firestore on top, followed by premium defaults
-      res.json([...list, ...defaults]);
+      list.sort((a, b) => (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0));
+      res.json(list);
     } catch (err: any) {
       console.error("[GET-TESTIMONIALS-ERR]", err);
-      res.json([
-        { 
-          id: 'f0', 
-          name: "Vikram & Neha", 
-          rating: 5, 
-          comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
-        },
-        { 
-          id: 'f1', 
-          name: "Aarav Sharma", 
-          rating: 5, 
-          comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
-        },
-        { 
-          id: 'f2', 
-          name: "Priya Patel", 
-          rating: 5, 
-          comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
-        },
-        { 
-          id: 'f3', 
-          name: "Riya & Dev", 
-          rating: 5, 
-          comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
-        },
-        { 
-          id: 'f4', 
-          name: "Sneha T.", 
-          rating: 5, 
-          comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
-        },
-        { 
-          id: 'f5', 
-          name: "Ananya S.", 
-          rating: 5, 
-          comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
-        },
-        { 
-          id: 'f6', 
-          name: "Rahul Verma", 
-          rating: 4, 
-          comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
-        },
-        { 
-          id: 'f7', 
-          name: "Kabir M.", 
-          rating: 5, 
-          comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
-        }
-      ]);
+      res.json([]);
     }
   });
 
@@ -4477,15 +4495,15 @@ TONE & BEHAVIOR:
 - If the user asks in Hindi or writes in Devanagari/Hinglish, reply in warm, polite Hindi (नमस्ते / प्रणाम).
 - When asked about features, pricing, or orders, provide accurate facts based on the knowledge base below.
 
-LATEST APPLICATION OFFERINGS & PRICING:
-1. **Free Vedic Kundli (₹0)**: Instant Birth Chart calculation, Lagna chart, Navamsha chart, Moon chart, planetary degrees, Nakshatra details, and Vimshottari Dasha overview.
-2. **2026 Life Forecast (Yearly Blueprint) — ₹299 (was ₹999 / 70% OFF)**: 12-month planetary transit breakdown (Jupiter, Saturn, Rahu-Ketu), monthly career, financial & health timing windows, Sade Sati status, and customized remedies.
-3. **Relationship & Marriage Blueprint — ₹299 (was ₹999)**: 7th house analysis, spouse personality traits, marital harmony, marriage timing windows, Manglik Dosha analysis, and practical astrological remedies.
-4. **Career, Wealth & Success Blueprint — ₹299 (was ₹999)**: 10th house & 2nd/11th house analysis, business vs employment direction, promotion/wealth accumulation cycles, transit impacts, and remedies.
-5. **Kundli Milan / Matchmaking (Gun Milan) — ₹349 (was ₹1,199)**: Comprehensive 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana Dosha checks, mental and emotional harmony, physical attraction, longevity, mutual financial growth, and mitigation remedies.
+LATEST APPLICATION OFFERINGS & PRICING (these are the only prices; never mention discounts, "was" prices or offers):
+1. **Discover Yourself — Free Kundli (₹0)**: Birth chart, Ascendant, Moon sign and Nakshatra, personality overview, life tendencies and current Dasha period, as an instant PDF.
+2. **${getForecastYear()} Life Forecast — ₹${PLAN_PRICES_INR.yearly}**: Month-by-month outlook for the year, best and careful periods with dates, career, money, relationships and health guidance.
+3. **Compatibility Analysis (Kundli Milan) — ₹${PLAN_PRICES_INR.match}**: 36-point Ashtakoot Gun Milan, Nadi/Bhakoot/Gana checks, emotional and practical compatibility, and remedies.
+4. **Relationship & Marriage Blueprint — ₹${PLAN_PRICES_INR.marriage}**: Relationship style, ideal partner traits, marriage timing windows, Manglik check and remedies.
+5. **Career & Wealth Blueprint — ₹${PLAN_PRICES_INR.career}**: Career strengths, suitable fields, business vs job direction and timing for growth.
 
 DELIVERY & REPORT DETAILS:
-- All reports are authentic multi-page Vedic PDF documents calculated using authentic Brihat Parashara Hora Shastra mathematical ephemeris.
+- All reports are multi-page PDF documents. Positions are calculated with an astronomical ephemeris (Lahiri Ayanamsa) and interpreted using classical Parashari rules.
 - Delivery takes only **1 to 2 minutes** after order confirmation.
 - Reports are delivered automatically to the user's **WhatsApp number** and **Email address** as PDF attachments.
 - Users can also track their order or re-download their report anytime using the **"Track Order"** link in the top menu or by entering their Order ID (AK-XXXXXXXX) here in the chat.
@@ -4494,7 +4512,7 @@ SAMPLE REPORTS:
 - Users can preview authentic sample reports for all 5 blueprints directly on the website in both **English and Hindi** before purchasing.
 
 REFUND & ACCURACY GUARANTEE:
-- AstroKundli provides a 100% calculation accuracy guarantee backed by precise Vedic mathematical models.
+- Planetary positions are calculated with a standard astronomical ephemeris and Lahiri Ayanamsa. Interpretations are guidance, not guarantees; never promise outcomes.
 - If a technical error occurs during generation, the system automatically triggers a full refund.
 - Since reports are personalized, custom-generated digital products, completed and delivered reports are non-refundable.
 
@@ -4544,16 +4562,16 @@ If order details are provided in [ORDER INFORMATION RETRIEVED FROM DATABASE]:
 
         if (lower.includes('price') || lower.includes('cost') || lower.includes('fees') || lower.includes('rate') || lower.includes('kitna') || lower.includes('charge')) {
           if (isHindi) {
-            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त बुनियादी कुंडली: ₹0\n• 2026 वार्षिक भविष्यफल: ₹299\n• विवाह एवं संबंध विश्लेषण: ₹299\n• करियर एवं धन विश्लेषण: ₹299\n• कुंडली मिलान (गुण मिलान): ₹349`;
+            return `प्रणाम! हमारी मूल्य सूची:\n• मुफ़्त कुंडली (Discover Yourself): ₹0\n• ${getForecastYear()} वार्षिक भविष्यफल: ₹${PLAN_PRICES_INR.yearly}\n• कुंडली मिलान / अनुकूलता: ₹${PLAN_PRICES_INR.match}\n• विवाह एवं संबंध ब्लूप्रिंट: ₹${PLAN_PRICES_INR.marriage}\n• करियर एवं धन ब्लूप्रिंट: ₹${PLAN_PRICES_INR.career}`;
           }
-          return `Namaste! Here are our current plans:\n• Free Basic Kundli: ₹0\n• 2026 Yearly Forecast: ₹299\n• Relationship & Marriage Blueprint: ₹299\n• Career & Wealth Blueprint: ₹299\n• Kundli Milan / Matchmaking (Gun Milan): ₹349`;
+          return `Namaste! Here are our current plans:\n• Free Kundli (Discover Yourself): ₹0\n• ${getForecastYear()} Life Forecast: ₹${PLAN_PRICES_INR.yearly}\n• Compatibility Analysis (Kundli Milan): ₹${PLAN_PRICES_INR.match}\n• Relationship & Marriage Blueprint: ₹${PLAN_PRICES_INR.marriage}\n• Career & Wealth Blueprint: ₹${PLAN_PRICES_INR.career}`;
         }
 
         if (lower.includes('match') || lower.includes('milan') || lower.includes('gun') || lower.includes('compatibility') || lower.includes('shadi') || lower.includes('marriage')) {
           if (isHindi) {
-            return `प्रणाम! हाँ, हम ₹349 में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
+            return `प्रणाम! हाँ, हम ₹${PLAN_PRICES_INR.match} में संपूर्ण 36-गुण मिलान, नाड़ी/भकूट दोष विश्लेषण और वैवाहिक सामंजस्य रिपोर्ट प्रदान करते हैं।`;
           }
-          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹349.`;
+          return `Namaste! Yes, we provide a complete 36-point Ashtakoot Gun Milan, Nadi/Bhakoot dosha checks, and relationship compatibility analysis for ₹${PLAN_PRICES_INR.match}.`;
         }
 
         if (lower.includes('accurate') || lower.includes('accuracy') || lower.includes('astronomy') || lower.includes('vedic')) {
@@ -4669,13 +4687,14 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://${req.get('host') || 'astrokundli.ai'}/sitemap.xml
+Sitemap: https://astrokundliai.com/sitemap.xml
 `);
   });
 
   app.get("/sitemap.xml", (req, res) => {
-    const host = req.get('host') || 'astrokundli.ai';
-    const protocol = req.secure ? 'https' : 'http';
+    // Always advertise the canonical domain, whichever host served the request.
+    const host = 'astrokundliai.com';
+    const protocol = 'https';
     res.type("application/xml");
     res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

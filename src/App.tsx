@@ -43,10 +43,13 @@ import FreeZodiacCenter from './components/FreeZodiacCenter';
 import FreeToolsSection from './components/FreeToolsSection';
 import FeatureCarousel from './components/FeatureCarousel';
 import TestimonialCarousel from './components/TestimonialCarousel';
+import { getForecastYear } from './lib/forecastYear';
+import { formatPriceInr } from './lib/pricing';
+import { siteConfig, methodNote } from './siteConfig';
+import reportSummarySample from './assets/report-summary-sample.jpg';
 import PricingCarousel from './components/PricingCarousel';
 import PricingGrid from './components/PricingGrid';
 import StickyMobileCta from './components/StickyMobileCta';
-import LiveSocialProofToast from './components/LiveSocialProofToast';
 import BeforeAfterComparison from './components/BeforeAfterComparison';
 import EnhancedFaq from './components/EnhancedFaq';
 import { SampleReportModal } from './components/SampleReportModal';
@@ -69,14 +72,16 @@ const INDIAN_STATES = [
   "Lakshadweep", "Puducherry"
 ];
 
+const FORECAST_YEAR = getForecastYear();
+
 const content: any = {
   en: {
     nav: { benefits: "Why Us", howItWorks: "How It Works", what: "What's Inside", pricing: "Reports", faq: "FAQ", buy: "Get Free Kundli", track: "Track Order", kundli: "Kundli", compatibility: "Compatibility", findPartner: "Find Partner", premiumReports: "Premium Reports" },
-    hero: { tagline: "Instant AI Vedic Kundli", headline: "Your sun sign is just the headline. Here's your full story..", subheadline: "Within minutes you'll discover Why you think differently Why relationships repeat Your strongest life advantage Your biggest blind spot", cta: "Unlock My Destiny", getNow: "Get your free report now" },
-    howItWorks: { title: "Flow of the Stars", steps: [ { title: "Fill Details", desc: "Name, Date, Time, and Place of birth. Select Hindi or English." }, { title: "AI Analysis", desc: "Our Vedic system & neural engine process your patterns instantly." }, { title: "Instant Delivery", desc: "Receive your PDF by Email within minutes." } ] },
-    whatsInside: { title: "What's in your report?", items: [ "High-Precision Astronomical AI Hybrid", "Executive Summary of Your Destiny", "Career, Wealth & Health Deep Analysis", "Propitious Phases & Date Windows", "Specific Actions & Astro-Remedies" ], sampleCta: "View Sample Report", explorePremiumCta: "Explore Premium Kundlis" },
+    hero: { tagline: "Vedic Kundli from your birth details", headline: "Your sun sign is just the headline. Here's your full story..", subheadline: "Within minutes you'll discover Why you think differently Why relationships repeat Your strongest life advantage Your biggest blind spot", cta: "Get my free Kundli", getNow: "Get your free report now" },
+    howItWorks: { title: "How it works", steps: [ { title: "Fill Details", desc: "Name, Date, Time, and Place of birth. Select Hindi or English." }, { title: "We calculate and write it up", desc: "Your planets, houses and Dasha periods are calculated, then explained in plain language." }, { title: "Get your PDF", desc: "Usually by email within a few minutes, in English or Hindi." } ] },
+    whatsInside: { title: "What's in your report?", items: [ "A one-page summary you can read in a minute", "Your birth chart with planet positions", "Career, money, relationships and health", "Good and careful periods, with dates", "Practical next steps and simple remedies" ], sampleCta: "See a sample report", explorePremiumCta: "See all reports" },
     benefits: { 
-      title: "Why AstroKundli AI?", 
+      title: "Why AstroKundli?", 
       subtitle: "Your chart is calculated first. AI helps interpret it.",
       items: [ 
         { 
@@ -101,28 +106,28 @@ const content: any = {
         } 
       ] 
     },
-    pricing: { title: "Select Your Kundli", sub: "Choose from our complimentary starter service or dive into premium professional Vedic analyses.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", originalPrice: "₹398", desc: "Concise overview of personality & life traits, delivered as a complimentary planetary overview.", features: ["Personality overview", "Life tendencies", "Instant PDF"], cta: "Unlock My Destiny" }, { id: 'yearly', name: "2026 Life Forecast", price: "₹499", originalPrice: "₹998", desc: "A deeper look at the broader year ahead.", badge: "Recommended", features: ["Year overview", "Month windows", "Propitious phases"], cta: "Get Full Forecast" }, { id: 'match', name: "Compatibility Analysis", price: "₹399", originalPrice: "₹798", desc: "Horoscope Matching & Compatibility Report.", popular: true, badge: "Most Popular", features: ["Astagoota compatibility", "Couple Gun Milan points", "Relationship harmony remedies"], cta: "Analyze Compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: "₹299", originalPrice: "₹598", desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Unlock Relationship & Marriage Blueprint" }, { id: 'career', name: "Career & Wealth Blueprint", price: "₹199", originalPrice: "₹398", desc: "Deep dive into strengths & professional timing.", features: ["Career strengths", "Suitable fields", "Rough timing"], cta: "Unlock Prosperity Path" } ] },
-    form: { title: "Vedic astrology needs your exact birth time & place to calculate your real planetary positions - that's what makes this more accurate than a sun-sign horoscope.", fields: { name: "Name", dob: "Date of Birth", tob: "Time of Birth", birthPlace: "Birth Place", lang: "Language", type: "Report Type", email: "Email Address", phone: "Contact Number" }, submit: "Proceed to Payment", processing: "Processing...", selectState: "Select State", contactNote: "* Optional: Provide an email to receive your report directly.", langEnglish: "English", langHindi: "Hindi", agreement: { title: "I understand:", items: [ "Reports are generated with high-precision mathematical models and AI synthesis.", "No refund shall be processed after successful report generation.", "In case of report generation failure, refund shall be automatically processed." ] }, accuracyNote: "High-Precision Astro Calculations" },
+    pricing: { title: "Select Your Kundli", sub: "Start with the free Kundli. Pay only for the report you actually need.", plans: [ { id: 'basic', name: "Discover Yourself", price: "Free", desc: "Your birth chart, personality and current life period in a short PDF.", features: ["Personality overview", "Life tendencies", "PDF in minutes"], cta: "Get free Kundli" }, { id: 'yearly', name: `${FORECAST_YEAR} Life Forecast`, price: formatPriceInr('yearly'), desc: "Month-by-month guidance for the year, with the dates that matter.", badge: "Recommended", features: ["Your year on one page", "Month-by-month guide", "Best and careful periods"], cta: "Get the forecast" }, { id: 'match', name: "Compatibility Analysis", price: formatPriceInr('match'), desc: "Kundli matching for two people, explained in plain words.", popular: true, badge: "For couples", features: ["36-point Gun Milan", "Dosha checks", "What to work on together"], cta: "Check compatibility" }, { id: 'marriage', name: "Relationship & Marriage Blueprint", price: formatPriceInr('marriage'), desc: "Relationship style, ideal partner & marriage timeline.", features: ["General compatibility", "Relationship style & partner traits", "Marriage timing & remedies"], cta: "Get the marriage report" }, { id: 'career', name: "Career & Wealth Blueprint", price: formatPriceInr('career'), desc: "Your work strengths, suitable fields and timing for career moves.", features: ["Career strengths", "Suitable fields", "Timing for career moves"], cta: "Get the career report" } ] },
+    form: { title: "Vedic astrology needs your exact birth time & place to calculate your real planetary positions - that's what makes this more accurate than a sun-sign horoscope.", fields: { name: "Name", dob: "Date of Birth", tob: "Time of Birth", birthPlace: "Birth Place", lang: "Language", type: "Report Type", email: "Email Address", phone: "Contact Number" }, submit: "Proceed to Payment", processing: "Processing...", selectState: "Select State", contactNote: "* Optional: Provide an email to receive your report directly.", langEnglish: "English", langHindi: "Hindi", agreement: { title: "I understand:", items: [ "Planet positions are calculated by our software. The written interpretation is produced with AI and is guidance, not a guarantee.", "No refund shall be processed after successful report generation.", "In case of report generation failure, refund shall be automatically processed." ] }, accuracyNote: "Calculated with Lahiri Ayanamsa" },
     result: {
       queued: {
-        title: "Success! ✨",
+        title: "Order received",
         successText: "Report will be sent on your email shortly",
         desc: "Please check your inbox (and spam folder) for the PDF attachment.",
         generateNew: "Generate Another Report",
         tryAgain: "Try Again"
       },
-      generating: { title: "Aligning the Stars...", desc: "Our AI is analyzing planet positions and calculating your custom Vedic insights.", waitMsg: "Calculation in progress..." },
-      error: { title: "Heavens are Hazy", desc: "An error occurred while calculating your chart. Please try again or reach out to support." },
+      generating: { title: "Preparing your report…", desc: "Calculating your chart and writing up your report. This usually takes 1–2 minutes.", waitMsg: "Working on it…" },
+      error: { title: "Something went wrong", desc: "An error occurred while calculating your chart. Please try again or reach out to support." },
       success: { title: "Ready!", desc1: "Personalized", desc2: "Generated", emailSentTo: "Sent to", whatsappSentTo: "Data for", support: "Contact Us:", downloadBtn: "Download PDF", preparingBtn: "Preparing...", whatsappBtn: "Share" }
     },
     alerts: { reportNotAvailable: "Report data is not available for download.", pdfFailed: "PDF generation failed.", shareNotSupported: "Sharing not supported.", contactRequired: "Please provide email or phone.", verifyFailed: "Payment Verification Failed!", verifyError: "Verification error.", paymentFailed: "Payment Failed: ", error: "Error: " },
-    pdf: { page: "Page", of: "of", footer: "- AstroKundli - Peek Into Your Destiny", dateLabel: "DATE:" },
+    pdf: { page: "Page", of: "of", footer: "- AstroKundli", dateLabel: "DATE:" },
     common: { selectedPlan: "Selected:" },
     faq: { 
-      title: "Common Inquiries", 
+      title: "Questions people ask", 
       items: [ 
         { 
-          q: "Why should I use AstroKundli AI instead of a general AI tool?", 
+          q: "Why use AstroKundli instead of asking a chatbot?", 
           a: "General AI tools can answer astrology questions, but you still need to provide the right context, know what to ask, and make sense of the response. AstroKundli AI is designed specifically around Vedic astrology: your birth details are used to calculate your chart first, and the resulting astrological factors are then organized into a structured, personalized report. You don't need to know astrology or formulate detailed prompts." 
         },
         { 
@@ -131,11 +136,11 @@ const content: any = {
         }, 
         { 
           q: "Will I really get it in minutes?", 
-          a: "Yes, our automated systems generate and deliver your report via email almost instantly." 
+          a: "Usually yes: most reports arrive by email within a few minutes. Yearly forecasts can take a little longer." 
         }, 
         { 
           q: "Is my privacy protected?", 
-          a: "We only use your data for generation. No public profiles or shared data." 
+          a: "Your birth details are used only to make your report. To write the interpretation, your name and chart details are sent to Google's Gemini service; nothing is sold or made public." 
         }, 
         { 
           q: "I entered an incorrect email ID. How do I get my report?", 
@@ -155,11 +160,11 @@ const content: any = {
   },
   hi: {
     nav: { benefits: "क्यों हम", howItWorks: "कैसे काम करता है", what: "रिपोर्ट में क्या है", pricing: "रिपोर्ट्स", faq: "प्रश्न", buy: "मुफ्त कुंडली", track: "ट्रैक रिपोर्ट", kundli: "कुंडली", compatibility: "अनुकूलता", findPartner: "जोड़ी खोजें", premiumReports: "प्रीमियम रिपोर्ट्स" },
-    hero: { tagline: "त्वरित AI वैदिक कुंडली", headline: "आपकी सूर्य राशि तो सिर्फ एक हेडलाइन है। यहाँ आपकी पूरी कहानी है...", subheadline: "उच्च-सटीक गणनाओं के साथ व्यक्तिगत वैदिक अंतर्दृष्टि प्राप्त करें। अंग्रेजी और हिंदी में 24/7 उपलब्ध।", cta: "अपना भाग्य अनलॉक करें", getNow: "अभी अपनी मुफ्त रिपोर्ट लें" },
-    howItWorks: { title: "सितारों का प्रवाह", steps: [ { title: "विवरण भरें", desc: "नाम, जन्म तिथि, समय और जन्म स्थान। हिंदी या अंग्रेजी चुनें।" }, { title: "AI विश्लेषण", desc: "हमारा वैदिक सिस्टम और न्यूरल इंजन आपके पैटर्न को तुरंत प्रोसेस करता है।" }, { title: "त्वरित डिलीवरी", desc: "मिनटों के भीतर ईमेल द्वारा अपनी पीडीएफ प्राप्त करें।" } ] },
-    whatsInside: { title: "आपकी रिपोर्ट में क्या है?", items: [ "अत्यधिक सटीक खगोलीय गणना और वैदिक मॉडल", "आपके भाग्य का विस्तृत सारांश", "करियर, धन और स्वास्थ्य का गहरा विश्लेषण", "शुभ समय और विशिष्ट तिथियां", "ज्योतिषीय उपाय और समाधान" ], sampleCta: "नमूना रिपोर्ट देखें", explorePremiumCta: "प्रीमियम कुंडली देखें" },
+    hero: { tagline: "आपके जन्म विवरण से वैदिक कुंडली", headline: "आपकी सूर्य राशि तो सिर्फ एक हेडलाइन है। यहाँ आपकी पूरी कहानी है...", subheadline: "उच्च-सटीक गणनाओं के साथ व्यक्तिगत वैदिक अंतर्दृष्टि प्राप्त करें। अंग्रेजी और हिंदी में 24/7 उपलब्ध।", cta: "मुफ़्त कुंडली पाएं", getNow: "अभी अपनी मुफ्त रिपोर्ट लें" },
+    howItWorks: { title: "कैसे काम करता है", steps: [ { title: "विवरण भरें", desc: "नाम, जन्म तिथि, समय और जन्म स्थान। हिंदी या अंग्रेजी चुनें।" }, { title: "गणना और व्याख्या", desc: "आपके ग्रह, भाव और दशा की गणना होती है, फिर उनका अर्थ आसान भाषा में लिखा जाता है।" }, { title: "त्वरित डिलीवरी", desc: "मिनटों के भीतर ईमेल द्वारा अपनी पीडीएफ प्राप्त करें।" } ] },
+    whatsInside: { title: "आपकी रिपोर्ट में क्या है?", items: [ "एक मिनट में पढ़ने लायक एक पेज का सारांश", "ग्रहों की स्थिति के साथ आपकी जन्म कुंडली", "करियर, धन और स्वास्थ्य का गहरा विश्लेषण", "अच्छा और सावधानी वाला समय, तारीखों के साथ", "व्यावहारिक अगले कदम और आसान उपाय" ], sampleCta: "नमूना रिपोर्ट देखें", explorePremiumCta: "सभी रिपोर्ट देखें" },
     benefits: { 
-      title: "AstroKundli AI क्यों?", 
+      title: "AstroKundli क्यों?", 
       subtitle: "पहले आपकी कुंडली की गणना की जाती है। AI उसका विश्लेषण करता है।",
       items: [ 
         { 
@@ -184,28 +189,28 @@ const content: any = {
         } 
       ] 
     },
-    pricing: { title: "अपनी कुंडली चुनें", sub: "हमारे मुफ़्त प्लान से शुरुआत करें या गहरी व्यावसायिक विश्लेषण रिपोर्ट्स प्राप्त करें।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", originalPrice: "₹398", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "त्वरित PDF"], cta: "अपना भाग्य अनलॉक करें" }, { id: 'yearly', name: "2026 लाइफ फोरकास्ट", price: "₹499", originalPrice: "₹998", desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["वर्ष का अवलोकन", "महीने दर महीने", "शुभ तिथियां"], cta: "रिपोर्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: "₹399", originalPrice: "₹798", desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "सबसे लोकप्रिय", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता का विश्लेषण करें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: "₹299", originalPrice: "₹598", desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट अनलॉक करें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: "₹199", originalPrice: "₹398", desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "समृद्धि पथ अनलॉक करें" } ] },
-    form: { title: "वैदिक ज्योतिष को आपकी वास्तविक ग्रहों की स्थिति की गणना करने के लिए आपके सटीक जन्म समय और स्थान की आवश्यकता होती है - यही इसे केवल सूर्य-राशि (सन-साइन) राशिफल से अधिक सटीक बनाता है।", fields: { name: "नाम", dob: "जन्म तिथि", tob: "जन्म समय", birthPlace: "जन्म स्थान", lang: "भाषा", type: "रिपोर्ट प्रकार", email: "ईमेल पता", phone: "संपर्क नंबर" }, submit: "भुगतान के लिए आगे बढ़ें", processing: "प्रक्रिया जारी है...", selectState: "राज्य चुनें", contactNote: "* वकल्पक: अपनी रपोर्ट सीधे प्राप्त करने के लिए ईमेल प्रदान करें।", langEnglish: "अंग्रेज़ी", langHindi: "हिंदी", agreement: { title: "मैं समझता/समझती हूँ:", items: [ "रिपोर्ट उच्च-सटीक वैदिक गणित और एआई संश्लेषण के साथ तैयार की जाती हैं।", "सफल रिपोर्ट जनरेशन के बाद कोई रिफंड प्रक्रिया नहीं की जाएगी।", "रिपोर्ट जनरेशन विफलता के मामले में, रिफंड स्वचालित रूप से प्रोसेस किया जाएगा।" ] }, accuracyNote: "अत्यधिक सटीक वैदिक गणना" },
+    pricing: { title: "अपनी कुंडली चुनें", sub: "मुफ़्त कुंडली से शुरू करें। सिर्फ़ उसी रिपोर्ट के लिए भुगतान करें जिसकी आपको ज़रूरत है।", plans: [ { id: 'basic', name: "स्वयं को खोजें (Discover Yourself)", price: "मुफ्त", desc: "व्यक्तित्व और जीवन का संक्षिप्त विवरण, हमारी ओर से उपहार स्वरूप त्वरित पीडीएफ।", features: ["व्यक्तित्व अवलोकन", "जीवन प्रवृत्तियां", "कुछ मिनटों में PDF"], cta: "मुफ़्त कुंडली पाएं" }, { id: 'yearly', name: `${FORECAST_YEAR} लाइफ फोरकास्ट`, price: formatPriceInr('yearly'), desc: "आने वाले वर्ष का विस्तृत विश्लेषण।", badge: "सर्वश्रेष्ठ विकल्प", features: ["एक पेज पर आपका साल", "महीने-दर-महीने मार्गदर्शन", "अच्छा और सावधानी वाला समय"], cta: "फोरकास्ट लें" }, { id: 'match', name: "अनुकूलता विश्लेषण", price: formatPriceInr('match'), desc: "पारस्परिक कुंडली मिलान एवं गुण मिलान रिपोर्ट।", popular: true, badge: "जोड़ों के लिए", features: ["अष्टकूट अनुकूलता", "गुण मिलान स्कोर (36 में से)", "वैदिक शांति उपाय"], cta: "अनुकूलता देखें" }, { id: 'marriage', name: "रिलेशनशिप एवं मैरिज ब्लूप्रिंट", price: formatPriceInr('marriage'), desc: "संबंध शैली, जीवनसाथी लक्षण एवं विवाह समयरेखा।", features: ["सामान्य अनुकूलता", "संबंध शैली और जीवनसाथी लक्षण", "विवाह समयरेखा एवं उपाय"], cta: "विवाह रिपोर्ट लें" }, { id: 'career', name: "करियर और धन ब्लूप्रिंट", price: formatPriceInr('career'), desc: "ताकत और व्यावसायिक समय का गहरा विश्लेषण।", features: ["करियर स्ट्रेंथ", "उपयुक्त क्षेत्र", "समय का अनुमान"], cta: "करियर रिपोर्ट लें" } ] },
+    form: { title: "वैदिक ज्योतिष को आपकी वास्तविक ग्रहों की स्थिति की गणना करने के लिए आपके सटीक जन्म समय और स्थान की आवश्यकता होती है - यही इसे केवल सूर्य-राशि (सन-साइन) राशिफल से अधिक सटीक बनाता है।", fields: { name: "नाम", dob: "जन्म तिथि", tob: "जन्म समय", birthPlace: "जन्म स्थान", lang: "भाषा", type: "रिपोर्ट प्रकार", email: "ईमेल पता", phone: "संपर्क नंबर" }, submit: "भुगतान के लिए आगे बढ़ें", processing: "प्रक्रिया जारी है...", selectState: "राज्य चुनें", contactNote: "* वकल्पक: अपनी रपोर्ट सीधे प्राप्त करने के लिए ईमेल प्रदान करें।", langEnglish: "अंग्रेज़ी", langHindi: "हिंदी", agreement: { title: "मैं समझता/समझती हूँ:", items: [ "ग्रहों की स्थिति हमारे सॉफ़्टवेयर से गणना की जाती है। लिखित व्याख्या AI की मदद से बनती है और यह मार्गदर्शन है, गारंटी नहीं।", "सफल रिपोर्ट जनरेशन के बाद कोई रिफंड प्रक्रिया नहीं की जाएगी।", "रिपोर्ट जनरेशन विफलता के मामले में, रिफंड स्वचालित रूप से प्रोसेस किया जाएगा।" ] }, accuracyNote: "अत्यधिक सटीक वैदिक गणना" },
     result: {
       queued: {
-        title: "सफलता! ✨",
+        title: "ऑर्डर मिल गया",
         successText: "रिपोर्ट शीघ्र ही आपके ईमेल पर भेज दी जाएगी",
         desc: "कृपया पीडीएफ अटैचमेंट के लिए अपना इनबॉक्स (और स्पैम) देखें।",
         generateNew: "एक और रिपोर्ट बनाएं",
         tryAgain: "फिर से प्रयास करें"
       },
-      generating: { title: "सितारों का मिलान...", desc: "हमारा एआई ग्रहों की स्थिति का विश्लेषण कर रहा है और आपकी कुंडली की गणना कर रहा है।", waitMsg: "गणना प्रगति पर है..." },
-      error: { title: "आकाश धुंधला है", desc: "चार्ट की गणना करते समय त्रुटि हुई। कृपया पुन: प्रयास करें या सहायता लें।" },
+      generating: { title: "आपकी रिपोर्ट तैयार हो रही है…", desc: "आपकी कुंडली की गणना और रिपोर्ट लिखी जा रही है। आमतौर पर 1–2 मिनट लगते हैं।", waitMsg: "काम चल रहा है…" },
+      error: { title: "कुछ गड़बड़ हो गई", desc: "चार्ट की गणना करते समय त्रुटि हुई। कृपया पुन: प्रयास करें या सहायता लें।" },
       success: { title: "तैयार!", desc1: "व्यक्तिगत", desc2: "जनरेट किया गया", emailSentTo: "भेजा गया", whatsappSentTo: "डेटा", support: "संपर्क:", downloadBtn: "डाउनलोड PDF", preparingBtn: "तैयार हो रहा है...", whatsappBtn: "साझा करें" }
     },
     alerts: { reportNotAvailable: "रिपोर्ट उपलब्ध नहीं है।", pdfFailed: "पीडीएफ विफल।", shareNotSupported: "शेयर समर्थित नहीं है।", contactRequired: "ईमेल या फोन दर्ज करें।", verifyFailed: "भुगतान सत्यापन विफल!", verifyError: "सत्यापन त्रुटि।", paymentFailed: "भुगतान विफल: ", error: "त्रुटि: " },
-    pdf: { page: "पृष्ठ", of: "कुल", footer: "- AstroKundli - Peek Into Your Destiny", dateLabel: "दिनांक:" },
+    pdf: { page: "पृष्ठ", of: "कुल", footer: "- AstroKundli", dateLabel: "दिनांक:" },
     common: { selectedPlan: "चयनित:" },
     faq: { 
       title: "अक्सर पूछे जाने वाले प्रश्न", 
       items: [ 
         { 
-          q: "मुझे सामान्य AI टूल के बजाय AstroKundli AI का उपयोग क्यों करना चाहिए?", 
+          q: "चैटबॉट से पूछने के बजाय AstroKundli क्यों?", 
           a: "सामान्य AI टूल ज्योतिष संबंधी सवालों के जवाब दे सकते हैं, लेकिन आपको सही संदर्भ प्रदान करना होता है, यह जानना होता है कि क्या पूछना है, और उत्तर को समझना होता है। AstroKundli AI को विशेष रूप से वैदिक ज्योतिष के आधार पर तैयार किया गया है: पहले आपके जन्म विवरण से आपकी कुंडली की गणना की जाती है, और फिर प्राप्त ज्योतिषीय कारकों को एक संरचित, व्यक्तिगत रिपोर्ट में व्यवस्थित किया जाता है। आपको ज्योतिष जानने या विस्तृत प्रॉम्प्ट बनाने की आवश्यकता नहीं है।" 
         },
         { 
@@ -218,7 +223,7 @@ const content: any = {
         }, 
         { 
           q: "क्या मेरी गोपनीयता सुरक्षित है?", 
-          a: "हम केवल रिपोर्ट बनाने के लिए डेटा का उपयोग करते हैं।" 
+          a: "आपका जन्म विवरण केवल आपकी रिपोर्ट बनाने के लिए उपयोग होता है। व्याख्या लिखने के लिए आपका नाम और कुंडली विवरण Google की Gemini सेवा को भेजे जाते हैं; कुछ भी बेचा या सार्वजनिक नहीं किया जाता।" 
         }, 
         { 
           q: "मैंने गलत ईमेल आईडी दर्ज कर दी है। मुझे मेरी रिपोर्ट कैसे मिलेगी?", 
@@ -630,66 +635,9 @@ export default function App() {
   const supportScrollRef = useRef<HTMLDivElement>(null);
   const supportBotRef = useRef<HTMLDivElement>(null);
 
-  // Testimonials and Feedback States
-  const DEFAULT_TESTIMONIALS = [
-    { 
-      id: 'f0', 
-      name: "Vikram & Neha", 
-      rating: 5, 
-      comment: "Did not expect this level of accuracy. The Match Making Blueprint gave us deep insights into our relationship dynamics. Married 8 years and 90% of it is spot on!" 
-    },
-    { 
-      id: 'f_dhruv', 
-      name: "Dhruv K.", 
-      rating: 5, 
-      comment: "I purchased the Career & Wealth Blueprint. The detailed timing for my career transitions and financial Mahadasha was spot-on. Highly recommended!" 
-    },
-    { 
-      id: 'f1', 
-      name: "Aarav Sharma", 
-      rating: 5, 
-      comment: "Incredible accuracy. The 2026 Cosmic Forecast report perfectly predicted key career transitions and timing. The Hindi PDF option is super helpful." 
-    },
-    { 
-      id: 'f2', 
-      name: "Priya Patel", 
-      rating: 5, 
-      comment: "I purchased the Career & Wealth Blueprint. The layout is beautiful, easy to download, and the insights on my core financial timing were spot-on!" 
-    },
-    { 
-      id: 'f3', 
-      name: "Riya & Dev", 
-      rating: 5, 
-      comment: "Ngl was kinda skeptical at first but the Match Making Blueprint blew my mind 😭 literally called out our exact communication vibe & red flags. 10/10 worth it!!" 
-    },
-    { 
-      id: 'f4', 
-      name: "Sneha T.", 
-      rating: 5, 
-      comment: "honestly tried the free Discover Yourself report for fun and it was so acurate i immediately brought the 2026 Cosmic Forecast. best decision ever frfr" 
-    },
-    { 
-      id: 'f5', 
-      name: "Ananya S.", 
-      rating: 5, 
-      comment: "bro the 2026 Cosmic Forecast is so spot on it's actually scary?? gave me exact timeline for my career moves. lowkey obsessed 💫" 
-    },
-    { 
-      id: 'f6', 
-      name: "Rahul Verma", 
-      rating: 4, 
-      comment: "Very detailed Kundli analysis. The integration of high-precision calculations with clear AI guidance is top tier." 
-    },
-    { 
-      id: 'f7', 
-      name: "Kabir M.", 
-      rating: 5, 
-      comment: "got the Career & Wealth Blueprint and fr it gave me so much clarity on my job change timing. absolute W app, report arrived instantly!" 
-    }
-  ];
-
+  // Testimonials and Feedback States (real, order-verified reviews only)
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
-  const [testimonials, setTestimonials] = useState<Array<{ id: string, name: string, rating: number, comment: string, category?: string }>>(DEFAULT_TESTIMONIALS);
+  const [testimonials, setTestimonials] = useState<Array<{ id: string, name: string, rating: number, comment: string, category?: string, verified?: boolean, createdAt?: string | null }>>([]);
   const [reviewGoalFilter, setReviewGoalFilter] = useState<'all' | 'career' | 'relationship' | 'yearly'>('all');
   const [visibleReviewCount, setVisibleReviewCount] = useState<number>(6);
   const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
@@ -724,16 +672,12 @@ export default function App() {
       const res = await fetch('/api/testimonials');
       if (res.ok) {
         const data = await res.json();
-        // Client-side positive safety check (Rating >= 4)
-        if (Array.isArray(data) && data.length > 0) {
-          const positiveReviews = data.filter((item: any) => item.rating >= 4);
-          if (positiveReviews.length > 0) {
-            setTestimonials(positiveReviews);
-          }
+        if (Array.isArray(data)) {
+          setTestimonials(data);
         }
       }
     } catch (err) {
-      // Gracefully fall back to preloaded default testimonials
+      // Leave the list empty; the section shows an honest empty state
     } finally {
       setIsFetchingTestimonials(false);
     }
@@ -1396,7 +1340,7 @@ export default function App() {
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     const note = lang === 'en' 
-      ? "Your Vedic Kundli report is currently being processed by our Neural Engine. It will be delivered to your email within minutes. Please save this Order ID for your records."
+      ? "Your Vedic Kundli report is being prepared. It will be delivered to your email within minutes. Please save this Order ID for your records."
       : "आपकी वैदिक कुंडली रिपोर्ट वर्तमान में हमारे न्यूरल इंजन द्वारा संसाधित की जा रही है। यह कुछ ही मिनटों में आपके ईमेल पर पहुंच जाएगी। कृपया इस ऑर्डर आईडी को अपने रिकॉर्ड के लिए सुरक्षित रखें।";
     
     const splitNote = doc.splitTextToSize(note, pageWidth - (margin * 2));
@@ -1557,6 +1501,7 @@ export default function App() {
           birthPlace: formData.birthPlace,
           lang: formData.lang,
           plan: selectedPlan?.name,
+          planId: selectedPlan?.id,
           partnerName: partnerDetails.name || null,
           partnerDob: partnerDetails.dob || null,
           partnerTob: `${partnerDetails.timeHour}:${partnerDetails.timeMinute} ${partnerDetails.timeAmPm}`,
@@ -1585,7 +1530,8 @@ export default function App() {
             razorpay_order_id: orderData.id,
             razorpay_payment_id: testPaymentId,
             razorpay_signature: 'test_signature',
-            isTestMode: true
+            isTestMode: true,
+            orderId: standardOrderId
           })
         });
         const verifyData = await verifyRes.json();
@@ -1620,7 +1566,8 @@ export default function App() {
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
+                razorpay_signature: response.razorpay_signature,
+                orderId: standardOrderId
               })
             });
             const verifyData = await verifyRes.json();
@@ -1730,7 +1677,7 @@ export default function App() {
           countryCode: cc,
           deliveryMethod: currentData.deliveryMethod || 'both',
           dob: currentData.dob, tob: birthTime, birthPlace: currentData.birthPlace, lang: currentData.lang,
-          plan: selectedPlan?.name, status: 'pending', geoData: paymentCtx?.geoData,
+          plan: selectedPlan?.name, planId: selectedPlan?.id, status: 'pending', geoData: paymentCtx?.geoData,
           partnerName: isMatch ? partnerData.name : undefined,
           partnerDob: isMatch ? partnerData.dob : undefined,
           partnerTob: isMatch ? `${partnerData.timeHour}:${partnerData.timeMinute} ${partnerData.timeAmPm}` : undefined,
@@ -1776,19 +1723,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#03010a] text-slate-100 font-sans relative">
+    <div className="min-h-screen bg-[#0b0f19] text-slate-100 font-sans relative">
       <header className={`fixed top-0 w-full z-50 transition-all ${scrolled ? 'bg-white/95 backdrop-blur-md py-3 shadow-sm border-b border-amber-100/30' : 'bg-transparent py-4 lg:py-6'}`}>
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center text-[16px]">
           <div className="flex items-center gap-2 sm:gap-3 cursor-pointer" onClick={() => window.location.href = '/'}>
             <div className="relative w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center shrink-0">
               <div className="absolute inset-0 border border-amber-400/30 rounded-full"></div>
               <div className="absolute inset-1 border border-amber-400/50 rounded-full"></div>
-              <Moon className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-amber-400 fill-amber-400/30 filter drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-              <Sparkles className="absolute -top-1 -right-1 w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 text-amber-300 fill-yellow-300 filter drop-shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
+              <Moon className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-amber-400 fill-amber-400/30 filter" />
             </div>
             <div className="flex flex-col leading-tight min-w-0">
-              <span className={`text-[18px] sm:text-[21px] md:text-[24px] font-serif font-black tracking-[0.03em] sm:tracking-[0.05em] transition-colors duration-300 truncate ${scrolled ? 'text-[#0F172A]' : 'text-white font-semibold drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)]'}`}>ASTROKUNDLI</span>
-              <span className={`text-[8px] sm:text-[9px] md:text-[10px] font-bold tracking-[0.1em] sm:tracking-[0.15em] uppercase transition-colors duration-300 truncate ${scrolled ? 'text-amber-700' : 'text-amber-400 drop-shadow-[0_1px_4px_rgba(245,158,11,0.5)]'}`}>Peek Into Your Destiny</span>
+              <span className={`text-[18px] sm:text-[21px] md:text-[24px] font-serif font-black tracking-[0.03em] sm:tracking-[0.05em] transition-colors duration-300 truncate ${scrolled ? 'text-[#0F172A]' : 'text-white font-semibold'}`}>ASTROKUNDLI</span>
+              <span className={`text-[8px] sm:text-[9px] md:text-[10px] font-bold tracking-[0.1em] sm:tracking-[0.15em] uppercase transition-colors duration-300 truncate ${scrolled ? 'text-amber-700' : 'text-amber-400'}`}>Vedic Kundli Reports</span>
             </div>
           </div>
           
@@ -1978,7 +1924,7 @@ export default function App() {
 
                 <div className="p-6 border-t border-amber-200/50 bg-[#fffbeb] shrink-0">
                   <div className="text-center text-[9px] font-black text-slate-400 uppercase tracking-[0.4em]">
-                    AstroKundliAI © 2026
+                    AstroKundliAI © {new Date().getFullYear()}
                   </div>
                 </div>
               </motion.div>
@@ -2001,7 +1947,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <section className="relative pt-36 sm:pt-40 lg:pt-48 pb-12 sm:pb-20 px-5 sm:px-8 overflow-hidden bg-[#03010a]">
+            <section className="relative pt-36 sm:pt-40 lg:pt-48 pb-12 sm:pb-20 px-5 sm:px-8 overflow-hidden bg-[#0b0f19]">
               {/* Beautiful background replicating the attached image */}
               <div className="absolute inset-0 z-0 select-none pointer-events-none overflow-hidden">
                 <img 
@@ -2010,8 +1956,8 @@ export default function App() {
                   className="absolute inset-0 w-full h-full object-cover opacity-85"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#03010a] via-[#03010a]/50 to-[#03010a]/10 md:from-[#03010a] md:via-[#03010a]/65 md:to-transparent"></div>
-                <div className="absolute inset-0 bg-gradient-to-t from-[#03010a] via-transparent to-[#03010a]"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0b0f19] via-[#0b0f19]/50 to-[#0b0f19]/10 md:from-[#0b0f19] md:via-[#0b0f19]/65 md:to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0f19] via-transparent to-[#0b0f19]"></div>
               </div>
               <div className="max-w-7xl mx-auto relative z-10">
                 <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -2022,7 +1968,7 @@ export default function App() {
                       className="flex items-center gap-2.5 sm:gap-3.5 mb-3.5 sm:mb-4"
                     >
                       <div className="h-[1px] w-6 sm:w-8 bg-amber-500/60"></div>
-                      <p className="text-amber-400 font-bold uppercase tracking-[0.22em] sm:tracking-[0.35em] text-[10px] sm:text-xs drop-shadow-md">
+                      <p className="text-amber-400 font-bold uppercase tracking-[0.22em] sm:tracking-[0.35em] text-[10px] sm:text-xs ">
                         {lang === 'en' ? 'PERSONALIZED VEDIC ASTROLOGY' : 'व्यक्तिगत वैदिक ज्योतिष'}
                       </p>
                     </motion.div>
@@ -2031,7 +1977,7 @@ export default function App() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.1 }}
-                      className="text-[32px] sm:text-[46px] lg:text-[54px] font-serif font-bold mb-5 sm:mb-6 text-white leading-[1.18] tracking-tight drop-shadow-lg"
+                      className="text-[32px] sm:text-[46px] lg:text-[54px] font-serif font-bold mb-5 sm:mb-6 text-white leading-[1.18] tracking-tight "
                     >
                       {lang === 'en' ? (
                         <>
@@ -2069,22 +2015,21 @@ export default function App() {
                     >
                       <button 
                         onClick={handleFreeReportClick}
-                        className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-4.5 rounded-full font-extrabold uppercase tracking-wider sm:tracking-widest text-xs sm:text-sm hover:from-amber-600 hover:to-orange-600 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer border border-amber-400/30 w-full sm:w-auto"
+                        className="inline-flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white px-8 py-4 rounded-lg font-semibold text-base transition-colors cursor-pointer w-full sm:w-auto"
                       >
-                        <span>{lang === 'en' ? "Get My Free Kundli →" : "मुफ़्त कुंडली प्राप्त करें →"}</span>
-                        <Sparkles className="w-4 h-4 text-amber-200" />
+                        <span>{lang === 'en' ? "Get my free Kundli" : "मुफ़्त कुंडली पाएं"}</span>
+                        <ArrowRight className="w-4 h-4" />
                       </button>
 
                       {/* Small Trust Line under CTA */}
-                      <p className="text-[11px] sm:text-xs text-slate-400 flex items-center gap-2 pt-0.5 font-sans">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0 inline-block" />
-                        <span>
-                          {lang === 'en' 
-                            ? "10,000+ Generated • 100% Private • Instant Delivery" 
-                            : "10,000+ कुंडलियां • 100% सुरक्षित • त्वरित डिलीवरी"
-                          }
-                        </span>
+                      <p className="text-xs text-slate-400 pt-0.5 font-sans">
+                        {lang === 'en'
+                          ? "Free · No account needed · PDF in English or Hindi"
+                          : "मुफ़्त · कोई अकाउंट नहीं · अंग्रेज़ी या हिंदी में PDF"}
                       </p>
+                      <button type="button" className="lg:hidden text-sm text-slate-300 underline underline-offset-2 cursor-pointer" onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}>
+                        {lang === 'en' ? 'See what a report looks like' : 'देखें रिपोर्ट कैसी दिखती है'}
+                      </button>
                     </motion.div>
 
                     {/* Trust strip */}
@@ -2094,8 +2039,8 @@ export default function App() {
                           <ShieldCheck className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? '100% Secure' : '100% सुरक्षित'}</p>
-                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? '& Private' : 'और निजी'}</p>
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Secure payments' : 'सुरक्षित भुगतान'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'via Razorpay' : 'Razorpay द्वारा'}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -2103,8 +2048,8 @@ export default function App() {
                           <Zap className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Instant AI' : 'त्वरित AI'}</p>
-                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'Analysis' : 'विश्लेषण'}</p>
+                          <p className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider truncate sm:whitespace-normal">{lang === 'en' ? 'Lahiri Ayanamsa' : 'लाहिड़ी अयनांश'}</p>
+                          <p className="text-[10px] text-slate-400 truncate sm:whitespace-normal">{lang === 'en' ? 'Parashari method' : 'पाराशरी पद्धति'}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -2128,55 +2073,27 @@ export default function App() {
                     </div>
                   </div>
 
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 1.5, ease: "easeOut" }}
-                    className="relative hidden lg:block"
-                  >
-                    <div className="relative w-full aspect-square max-w-[550px] mx-auto group">
-                      {/* Subtle golden orbits floating over the background image to make it living */}
-                      <motion.div 
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
-                        className="absolute -inset-4 rounded-full border border-amber-500/15 z-0 pointer-events-none"
+                  <div className="relative hidden lg:flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}
+                      className="block rounded-lg overflow-hidden shadow-2xl ring-1 ring-white/10 rotate-[1.5deg] hover:rotate-0 transition-transform cursor-pointer max-w-[400px]"
+                      aria-label={lang === 'en' ? 'Open a sample report' : 'नमूना रिपोर्ट खोलें'}
+                    >
+                      <img
+                        src={reportSummarySample}
+                        alt={lang === 'en' ? 'Page 1 of a sample Life Forecast report' : 'नमूना लाइफ फोरकास्ट रिपोर्ट का पहला पेज'}
+                        className="w-full h-auto block"
+                        loading="eager"
                       />
-                      <motion.div 
-                        animate={{ rotate: -360 }}
-                        transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
-                        className="absolute -inset-12 rounded-full border border-amber-500/10 z-0 pointer-events-none border-dashed"
-                      />
-
-                      {/* Interactive glowing particles */}
-                      {[...Array(6)].map((_, i) => (
-                        <motion.div
-                          key={i}
-                          className="absolute w-1.5 h-1.5 bg-amber-400 rounded-full blur-[1px] z-20"
-                          style={{
-                            top: `${30 + Math.random() * 40}%`,
-                            left: `${30 + Math.random() * 40}%`,
-                          }}
-                          animate={{
-                            scale: [1, 1.8, 1],
-                            opacity: [0.1, 0.8, 0.1],
-                            y: [0, -20, 0]
-                          }}
-                          transition={{
-                            duration: 3 + Math.random() * 3,
-                            repeat: Infinity,
-                            delay: i * 0.5,
-                          }}
-                        />
-                      ))}
-                      <motion.div
-                        animate={{ scale: [1, 1.3, 1], opacity: [0.2, 0.5, 0.2] }}
-                        transition={{ duration: 5, repeat: Infinity }}
-                        className="absolute top-1/4 right-1/4 z-30 text-amber-300/30 blur-[2px]"
-                      >
-                        <Sparkles className="w-24 h-24" />
-                      </motion.div>
-                    </div>
-                  </motion.div>
+                    </button>
+                    <p className="mt-4 text-sm text-slate-400">
+                      {lang === 'en' ? 'Page 1 of every report: your summary in 60 seconds. ' : 'हर रिपोर्ट का पहला पेज: 60 सेकंड में आपका सारांश। '}
+                      <button type="button" className="underline underline-offset-2 hover:text-white cursor-pointer" onClick={() => { setSamplePlanId('yearly'); setShowSampleModal(true); }}>
+                        {lang === 'en' ? 'See the full sample' : 'पूरा नमूना देखें'}
+                      </button>
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -2220,10 +2137,9 @@ export default function App() {
               <div className="max-w-7xl mx-auto">
                 <div className="grid md:grid-cols-2 gap-8 md:gap-20 items-center">
                   <div>
-                    <p className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-4 md:mb-6">Premium Insights</p>
                     <h2 className="text-3xl md:text-5xl font-serif font-bold mb-6 md:mb-8 leading-tight">{t.whatsInside.title}</h2>
                     <p className="text-slate-400 text-base md:text-lg mb-8 md:mb-12 leading-relaxed">
-                      Every AstroKundli report is a masterwork of mathematical precision and ancient wisdom, processed by our Vedic Neural Engine.
+                      Every report starts with your calculated chart and opens with a one-page summary, so you get the point before the detail.
                     </p>
                     {/* Desktop Buttons Container */}
                     <div className="hidden md:flex flex-col sm:flex-row sm:items-center gap-4 mt-8 flex-wrap">
@@ -2231,13 +2147,13 @@ export default function App() {
                         onClick={handleFreeReportClick}
                         className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 py-4 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer"
                       >
-                        {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
+                        {t.hero.getNow}
                       </button>
                       <button 
                         onClick={handleExplorePremiumClick}
                         className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-600 to-rose-600 text-white px-8 py-4 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-700 hover:to-rose-700 transition-all active:scale-[1.02] hover:scale-105 shadow-[0_10px_30px_rgba(220,38,38,0.25)] cursor-pointer"
                       >
-                        {t.whatsInside.explorePremiumCta || "Explore Premium Kundlis"} <Sparkles className="w-4 h-4 text-amber-200" />
+                        {t.whatsInside.explorePremiumCta || "Explore Premium Kundlis"}
                       </button>
                       <button 
                         onClick={() => setShowSampleModal(true)}
@@ -2271,13 +2187,13 @@ export default function App() {
                     onClick={handleFreeReportClick}
                     className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 py-4 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] cursor-pointer text-center w-full"
                   >
-                    {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
+                    {t.hero.getNow}
                   </button>
                   <button 
                     onClick={handleExplorePremiumClick}
                     className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-600 to-rose-600 text-white px-8 py-4 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-700 hover:to-rose-700 transition-all shadow-[0_10px_30px_rgba(220,38,38,0.25)] cursor-pointer text-center w-full"
                   >
-                    {t.whatsInside.explorePremiumCta || "Explore Premium Kundlis"} <Sparkles className="w-4 h-4 text-amber-200" />
+                    {t.whatsInside.explorePremiumCta || "Explore Premium Kundlis"}
                   </button>
                   <button 
                     onClick={() => setShowSampleModal(true)}
@@ -2289,9 +2205,9 @@ export default function App() {
               </div>
             </section>
 
-            <section id="benefits" className="py-16 md:py-24 px-4 sm:px-6 bg-gradient-to-b from-[#0F172A] to-[#03010a] relative overflow-hidden border-t border-white/5">
+            <section id="benefits" className="py-16 md:py-24 px-4 sm:px-6 bg-gradient-to-b from-[#0F172A] to-[#0b0f19] relative overflow-hidden border-t border-white/5">
               <div className="max-w-7xl mx-auto text-center mb-10 md:mb-14">
-                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.benefits.title}</h2>
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white ">{t.benefits.title}</h2>
                 {t.benefits.subtitle && (
                   <p className="mt-3 text-slate-300 text-sm sm:text-base max-w-xl mx-auto font-medium">
                     {t.benefits.subtitle}
@@ -2312,17 +2228,14 @@ export default function App() {
                   onClick={handleFreeReportClick}
                   className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
                 >
-                  {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
+                  {t.hero.getNow}
                 </button>
               </div>
             </section>
 
             <section id="how-it-works" className="py-16 md:py-24 px-4 sm:px-6 max-w-7xl mx-auto border-t border-white/5">
               <div className="text-center mb-12 md:mb-16">
-                <span className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-3 block">
-                  {lang === 'en' ? "Simple 3-Step Process" : "सरल 3-चरण प्रक्रिया"}
-                </span>
-                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white drop-shadow-md">{t.howItWorks.title}</h2>
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white ">{t.howItWorks.title}</h2>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-10 relative mb-12 md:mb-16">
@@ -2353,17 +2266,14 @@ export default function App() {
                   onClick={handleFreeReportClick}
                   className="inline-flex items-center gap-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-8 sm:px-10 py-4 sm:py-5 rounded-full font-extrabold uppercase tracking-widest text-xs hover:from-amber-600 hover:to-orange-600 transition-all shadow-[0_10px_30px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 cursor-pointer border border-amber-400/20"
                 >
-                  {t.hero.getNow} <Sparkles className="w-4 h-4 text-amber-200" />
+                  {t.hero.getNow}
                 </button>
               </div>
             </section>
 
             {/* Choose Kundli / Static Reports Section (Go Deeper) */}
-            <section id="pricing" className="py-24 px-6 bg-[#03010a] relative overflow-hidden border-t border-white/10 scroll-mt-20">
+            <section id="pricing" className="py-24 px-6 bg-[#0b0f19] relative overflow-hidden border-t border-white/10 scroll-mt-20">
               <div className="max-w-7xl mx-auto text-center mb-6 relative z-10">
-                <span className="text-amber-500 font-bold uppercase tracking-[0.4em] text-[10px] mb-3 block">
-                  {lang === 'en' ? "Go Deeper" : "गहराई से समझें"}
-                </span>
                 <h2 className="text-3xl md:text-5xl font-serif font-black text-white mb-4">
                   {t.pricing.title}
                 </h2>
@@ -2412,7 +2322,7 @@ export default function App() {
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-50 group-hover:scale-110 transition-transform duration-1000"></div>
 
                   {/* Selected Plan Bar - Premium compact style matching form inputs */}
-                  <div className="mb-5 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-purple-900/40 shadow-sm relative z-10 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="mb-5 px-4 py-3 md:px-5 md:py-3.5 rounded-xl bg-[#0a071d] border border-slate-900/40 shadow-sm relative z-10 flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap min-w-0">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500 shrink-0">
                         {lang === 'en' ? "SELECTED PLAN:" : "चयनित योजना:"}
@@ -2444,7 +2354,6 @@ export default function App() {
                         }}
                         className="text-xs font-bold text-amber-400 hover:text-amber-300 underline decoration-amber-500 decoration-dotted underline-offset-4 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
                         <span>{lang === 'en' ? "Get Deeper Insights" : "गहरी अंतर्दृष्टि प्राप्त करें"} →</span>
                       </button>
                     )}
@@ -2517,8 +2426,8 @@ export default function App() {
                         {selectedPlan?.id === 'match' ? (
                           <>
                             {/* Your Details */}
-                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
-                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-slate-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-slate-800/40 pb-2 flex items-center gap-2">
                                 <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">👤</span>
                                 <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Details" : "आपकी जानकारी"}</span>
                               </div>
@@ -2530,7 +2439,7 @@ export default function App() {
                                   required
                                   type="text"
                                   placeholder={lang === 'en' ? "e.g. Rahul Sharma" : "जैसे: राहुल शर्मा"}
-                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-purple-800/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none font-medium transition-colors text-sm"
+                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-slate-800/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none font-medium transition-colors text-sm"
                                   value={formData.name}
                                   onChange={e => setFormData(prev => ({...prev, name: e.target.value}))}
                                 />
@@ -2544,7 +2453,7 @@ export default function App() {
                                   type="date" 
                                   min={`${new Date().getFullYear() - 99}-01-01`}
                                   max={new Date().toISOString().split('T')[0]}
-                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
                                   value={formData.dob} 
                                   onChange={e => setFormData(prev => ({...prev, dob: e.target.value}))} 
                                 />
@@ -2552,8 +2461,8 @@ export default function App() {
                             </div>
 
                             {/* Your Partner's Details */}
-                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
-                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-slate-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-slate-800/40 pb-2 flex items-center gap-2">
                                 <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">💞</span>
                                 <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Partner's Details" : "आपके साथी की जानकारी"}</span>
                               </div>
@@ -2565,7 +2474,7 @@ export default function App() {
                                   required 
                                   type="text" 
                                   placeholder={lang === 'en' ? "e.g. Priya Patel" : "जैसे: प्रिया पटेल"}
-                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-purple-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white placeholder-slate-400 rounded-xl border border-slate-800/60 focus:border-amber-500 outline-none font-medium transition-colors text-sm" 
                                   value={partnerDetails.name} 
                                   onChange={e => setPartnerDetails(prev => ({...prev, name: e.target.value}))} 
                                 />
@@ -2579,7 +2488,7 @@ export default function App() {
                                   type="date" 
                                   min={`${new Date().getFullYear() - 99}-01-01`}
                                   max={new Date().toISOString().split('T')[0]}
-                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
+                                  className="w-full px-4 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium transition-colors text-sm [color-scheme:dark]" 
                                   value={partnerDetails.dob} 
                                   onChange={e => setPartnerDetails(prev => ({...prev, dob: e.target.value}))} 
                                 />
@@ -2680,8 +2589,8 @@ export default function App() {
                         {selectedPlan?.id === 'match' ? (
                           <>
                             {/* Your Birth Time & Place */}
-                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
-                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-slate-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-slate-800/40 pb-2 flex items-center gap-2">
                                 <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">📍</span>
                                 <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Birth Time & Place" : "आपका जन्म समय एवं स्थान"}</span>
                               </div>
@@ -2716,7 +2625,7 @@ export default function App() {
                                     min="1"
                                     max="12"
                                     disabled={formData.unknownTime}
-                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm" 
                                     value={formData.timeHour} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2731,7 +2640,7 @@ export default function App() {
                                     min="0"
                                     max="59"
                                     disabled={formData.unknownTime}
-                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm" 
                                     value={formData.timeMinute} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2740,7 +2649,7 @@ export default function App() {
                                     }} 
                                     placeholder="MM" 
                                   />
-                                  <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm cursor-pointer" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                  <select disabled={formData.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm cursor-pointer" value={formData.timeAmPm} onChange={e => setFormData(prev => ({...prev, timeAmPm: e.target.value}))}>
                                     <option className="bg-[#0a071d] text-white">AM</option>
                                     <option className="bg-[#0a071d] text-white">PM</option>
                                   </select>
@@ -2767,8 +2676,8 @@ export default function App() {
                             </div>
 
                             {/* Your Partner's Birth Time & Place */}
-                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-purple-900/50 space-y-4 shadow-md relative overflow-hidden">
-                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-purple-800/40 pb-2 flex items-center gap-2">
+                            <div className="bg-[#0a071d] p-4 sm:p-5 rounded-2xl border border-slate-900/50 space-y-4 shadow-md relative overflow-hidden">
+                              <div className="text-xs font-serif font-bold text-amber-300 border-b border-slate-800/40 pb-2 flex items-center gap-2">
                                 <span className="p-1 rounded-md bg-amber-500/10 text-amber-400">💞</span>
                                 <span className="tracking-wide text-amber-200">{lang === 'en' ? "Your Partner's Birth Time & Place" : "आपके साथी का जन्म समय एवं स्थान"}</span>
                               </div>
@@ -2805,7 +2714,7 @@ export default function App() {
                                     min="1"
                                     max="12"
                                     disabled={partnerDetails.unknownTime}
-                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm" 
                                     value={partnerDetails.timeHour} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2820,7 +2729,7 @@ export default function App() {
                                     min="0"
                                     max="59"
                                     disabled={partnerDetails.unknownTime}
-                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm" 
+                                    className="w-1/3 px-3 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm" 
                                     value={partnerDetails.timeMinute} 
                                     onChange={e => {
                                       const val = parseInt(e.target.value);
@@ -2829,7 +2738,7 @@ export default function App() {
                                     }} 
                                     placeholder="MM" 
                                   />
-                                  <select disabled={partnerDetails.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-purple-800/60 outline-none font-medium text-sm cursor-pointer" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
+                                  <select disabled={partnerDetails.unknownTime} className="w-1/3 px-2 py-3 bg-[#161133] text-white rounded-xl border border-slate-800/60 outline-none font-medium text-sm cursor-pointer" value={partnerDetails.timeAmPm} onChange={e => setPartnerDetails(prev => ({...prev, timeAmPm: e.target.value}))}>
                                     <option className="bg-[#0a071d] text-white">AM</option>
                                     <option className="bg-[#0a071d] text-white">PM</option>
                                   </select>
@@ -3059,7 +2968,7 @@ export default function App() {
                                 setValidationError(null);
                                 setFormStep(1);
                               }}
-                              className="px-5 py-3.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-purple-800/60 shadow-md transition-all cursor-pointer text-xs sm:text-sm shrink-0 flex items-center justify-center gap-1"
+                              className="px-5 py-3.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-slate-800/60 shadow-md transition-all cursor-pointer text-xs sm:text-sm shrink-0 flex items-center justify-center gap-1"
                             >
                               ← {lang === 'en' ? "Back" : "पीछे"}
                             </button>
@@ -3124,7 +3033,6 @@ export default function App() {
                         <div className="bg-gradient-to-r from-amber-950/20 via-amber-900/10 to-amber-950/20 p-4 rounded-xl border border-amber-500/30">
                           <div className="flex items-center justify-between mb-2">
                             <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
                               {selectedPlan ? selectedPlan.name : (lang === 'en' ? 'Vedic Kundli Report' : 'वैदिक कुंडली रिपोर्ट')}
                             </span>
                             <span className="text-base font-black text-amber-800">{selectedPlan?.price || 'Free'}</span>
@@ -3311,7 +3219,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => setFormStep(2)}
-                              className="px-5 py-2.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-purple-800/60 text-xs inline-flex items-center gap-1 cursor-pointer transition-all shadow-md"
+                              className="px-5 py-2.5 bg-[#0a071d] hover:bg-[#150f38] text-white hover:text-amber-200 font-extrabold rounded-xl border border-slate-800/60 text-xs inline-flex items-center gap-1 cursor-pointer transition-all shadow-md"
                             >
                               ← {lang === 'en' ? "Back to Birth Details" : "जन्म विवरण बदलें"}
                             </button>
@@ -3363,16 +3271,13 @@ export default function App() {
             <section id="testimonials" className="py-24 px-6 bg-slate-50 border-t border-slate-200/50">
               <div className="max-w-6xl mx-auto">
                 <div className="text-center mb-16 select-none">
-                  <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-amber-600 block mb-3">
-                    {lang === 'en' ? "VOICES OF THE UNIVERSE" : "ब्रह्मांड की आवाजें"}
-                  </span>
                   <h2 className="text-3xl md:text-4xl font-serif font-black text-slate-900 mb-4">
-                    {lang === 'en' ? "Stories from Our Users" : "हमारे उपयोगकर्ताओं की कहानियां"}
+                    {lang === 'en' ? "Reviews from customers" : "ग्राहकों की समीक्षाएं"}
                   </h2>
                   <p className="text-slate-500 max-w-lg mx-auto text-sm">
                     {lang === 'en' 
-                      ? "Real predictions and celestial feedback from verified seekers who transformed their paths."
-                      : "अपनी जीवन यात्रा में सकारात्मक बदलाव महसूस करने वाले जातकों के वास्तविक और सत्यापित अनुभव।"}
+                      ? "Written by people who bought a report. Each review is linked to a real order."
+                      : "रिपोर्ट ख़रीदने वाले लोगों द्वारा लिखी गई। हर समीक्षा एक असली ऑर्डर से जुड़ी है।"}
                   </p>
                 </div>
 
@@ -3552,7 +3457,7 @@ export default function App() {
                      <div className="absolute inset-0 rounded-full border-4 border-amber-500/20 border-t-amber-500 animate-spin"></div>
                      <Moon className="absolute inset-0 m-auto w-8 h-8 text-amber-400" />
                   </div>
-                  <h2 className="text-4xl font-serif font-bold mb-4 text-white drop-shadow-md">{t.result.generating.title}</h2>
+                  <h2 className="text-4xl font-serif font-bold mb-4 text-white ">{t.result.generating.title}</h2>
                   <p className="text-lg text-slate-300 italic max-w-lg mx-auto">{t.result.generating.desc}</p>
                   <div className="mt-12 bg-white/5 px-6 py-3 rounded-full border border-white/10 shadow-lg inline-flex items-center gap-3 backdrop-blur-md">
                     <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -3563,13 +3468,13 @@ export default function App() {
                 <motion.div key="result-final" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
                   {isQueued ? (
                     <motion.div key="success" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center w-full max-w-2xl mx-auto">
-                      <div className="w-24 h-24 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto mb-10 border border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                      <div className="w-24 h-24 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto mb-10 border border-emerald-500/30">
                         <CheckCircle2 className="w-12 h-12 text-emerald-400" />
                       </div>
                       
-                      <h2 className="text-4xl md:text-5xl font-serif font-bold mb-8 text-white drop-shadow-md">{t.result.queued.title}</h2>
+                      <h2 className="text-4xl md:text-5xl font-serif font-bold mb-8 text-white ">{t.result.queued.title}</h2>
                       
-                      <div className="bg-[#0c082e]/70 p-6 md:p-8 rounded-[32px] border border-emerald-500/20 mb-10 backdrop-blur-md shadow-[0_0_30px_rgba(16,185,129,0.12)]">
+                      <div className="bg-[#0c082e]/70 p-6 md:p-8 rounded-[32px] border border-emerald-500/20 mb-10 backdrop-blur-md">
                         <p className="text-emerald-400 font-bold text-lg mb-4">
                           {lang === 'hi'
                             ? `आपकी रिपोर्ट कुछ ही मिनटों में सीधे आपके पंजीकृत ईमेल पते (${formData.email}) पर भेज दी जाएगी!`
@@ -3627,7 +3532,6 @@ export default function App() {
                             }}
                             className="inline-flex items-center gap-2 px-6 py-4 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white rounded-full shadow-lg hover:shadow-amber-500/20 transition-all font-bold tracking-wider text-[11px] uppercase cursor-pointer hover:scale-105 active:scale-95"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-200 animate-pulse" />
                             {lang === 'en' ? "Loved us? Leave a review" : "पसंद आया? समीक्षा लिखें"}
                           </button>
                         </div>
@@ -3761,7 +3665,7 @@ export default function App() {
                     </motion.div>
                   ) : (
                     <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
-                      <div className="w-20 h-20 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-rose-500/30 shadow-[0_0_20px_rgba(244,63,94,0.3)]">
+                      <div className="w-20 h-20 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-rose-500/30">
                         <AlertCircle className="w-10 h-10 text-rose-400" />
                       </div>
                       <h2 className="text-3xl font-serif font-bold mb-4 text-white">{t.result.error.title}</h2>
@@ -3801,18 +3705,45 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <footer className="py-20 bg-slate-900 text-white px-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
+      <footer className="py-16 bg-slate-900 text-white px-6">
+        <div className="max-w-7xl mx-auto grid gap-8 md:grid-cols-2 mb-10 text-sm text-slate-400">
+          <div>
+            <h3 className="text-white font-semibold mb-2">{lang === 'en' ? 'How your chart is calculated' : 'आपकी कुंडली की गणना कैसे होती है'}</h3>
+            <p className="leading-relaxed">{lang === 'en' ? methodNote.en : methodNote.hi}</p>
+            {siteConfig.astrologer.name && (
+              <div className="mt-4 flex items-center gap-3">
+                {siteConfig.astrologer.photo && (
+                  <img src={siteConfig.astrologer.photo} alt={siteConfig.astrologer.name} className="w-12 h-12 rounded-full object-cover" />
+                )}
+                <div>
+                  <div className="text-white font-semibold">{siteConfig.astrologer.name}</div>
+                  <div className="text-xs">{lang === 'en' ? 'Reviews our interpretation rules' : 'हमारे व्याख्या नियमों की समीक्षा करते हैं'}{siteConfig.astrologer.credentials ? ` · ${siteConfig.astrologer.credentials}` : ''}</div>
+                </div>
+              </div>
+            )}
+          </div>
+          {(siteConfig.legalName || siteConfig.address || siteConfig.supportEmail || siteConfig.supportPhone) && (
+            <div className="md:text-right">
+              <h3 className="text-white font-semibold mb-2">{lang === 'en' ? 'Contact' : 'संपर्क'}</h3>
+              {siteConfig.legalName && <div>{siteConfig.legalName}</div>}
+              {siteConfig.address && <div>{siteConfig.address}</div>}
+              {siteConfig.supportEmail && <div><a className="hover:text-white underline-offset-2 hover:underline" href={`mailto:${siteConfig.supportEmail}`}>{siteConfig.supportEmail}</a></div>}
+              {siteConfig.supportPhone && <div><a className="hover:text-white underline-offset-2 hover:underline" href={`tel:${siteConfig.supportPhone.replace(/\s/g, '')}`}>{siteConfig.supportPhone}</a></div>}
+              {siteConfig.gstin && <div className="text-xs mt-1">GSTIN: {siteConfig.gstin}</div>}
+            </div>
+          )}
+        </div>
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8 border-t border-white/10 pt-8">
           <div className="flex flex-col items-center md:items-start gap-2">
             <div className="text-xl font-serif font-bold tracking-widest cursor-pointer" onClick={() => window.location.href = '/'}>ASTROKUNDLI</div>
-            <div className="text-[10px] opacity-30">© 2026 AstroKundliAI. All Rights Reserved.</div>
+            <div className="text-xs text-slate-500">© {new Date().getFullYear()} {siteConfig.legalName || 'AstroKundli'}. All rights reserved.</div>
           </div>
           
           <div className="flex flex-wrap items-center justify-center gap-6 mt-1 md:mt-0">
-            <div className="flex flex-wrap justify-center gap-6 text-[10px] font-bold uppercase tracking-widest opacity-50">
-               <button type="button" className="hover:text-amber-400 transition-colors cursor-pointer text-[16px]" onClick={() => setShowContactForm(true)}>Contact Us</button>
-               <button type="button" className="hover:text-amber-400 transition-colors cursor-pointer text-[16px]" onClick={() => setShowPrivacyModal(true)}>Privacy Policy</button>
-               <button type="button" className="hover:text-amber-400 transition-colors cursor-pointer text-[16px]" onClick={() => setShowTermsModal(true)}>Terms of Service</button>
+            <div className="flex flex-wrap justify-center gap-6 text-sm text-slate-400">
+               <button type="button" className="hover:text-white transition-colors cursor-pointer" onClick={() => setShowContactForm(true)}>Contact Us</button>
+               <button type="button" className="hover:text-white transition-colors cursor-pointer" onClick={() => setShowPrivacyModal(true)}>Privacy Policy</button>
+               <button type="button" className="hover:text-white transition-colors cursor-pointer" onClick={() => setShowTermsModal(true)}>Terms of Service</button>
             </div>
             <div className="w-px h-3 bg-white/20 hidden sm:inline opacity-30" />
             <div className="flex gap-4 items-center opacity-60">
@@ -4200,7 +4131,7 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 mb-2">2. Data Usage</h3>
-                  <p>Your birth data is processed by our AI algorithms and is not shared with third parties for marketing purposes. Reports are private and accessible only via the links provided to you.</p>
+                  <p>Your birth details are used to calculate your chart on our servers. To write the interpretation, your name and chart details are sent to Google's Gemini API. Payments are handled by Razorpay. We do not sell your data or share it for marketing. Reports are private and accessible only via the links provided to you.</p>
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 mb-2">3. Data Retention</h3>
@@ -4235,7 +4166,7 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 mb-2">3. Accuracy Disclaimer</h3>
-                  <p>While we use high-precision astronomical data and AI analysis, individual interpretations can vary. We do not guarantee specific outcomes in life based on report suggestions.</p>
+                  <p>Planet positions are calculated from astronomical data and the written interpretation is produced with AI. Astrology is guidance, not certainty: we do not guarantee specific outcomes in life based on report suggestions.</p>
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 mb-2">4. User Responsibility</h3>
@@ -4300,7 +4231,7 @@ export default function App() {
                   className="w-[calc(100vw-32px)] sm:w-[380px] h-[480px] sm:h-[550px] max-h-[75vh] bg-[#0c082e]/95 backdrop-blur-md rounded-3xl shadow-2xl border border-amber-500/20 flex flex-col overflow-hidden transform origin-bottom-right mt-2"
                 >
                   {/* Chat Header */}
-                  <div className="bg-[#08051e] border-b border-white/5 px-5 py-4 flex items-center justify-between text-white shrink-0">
+                  <div className="bg-[#0f1422] border-b border-white/5 px-5 py-4 flex items-center justify-between text-white shrink-0">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shrink-0" />
                       <h3 className="font-serif font-bold text-sm tracking-wide text-amber-400">
@@ -4342,8 +4273,8 @@ export default function App() {
                           <div
                             className={`max-w-[85%] rounded-2xl p-3.5 shadow-sm text-xs leading-relaxed ${
                               msg.role === 'user'
-                                ? 'bg-indigo-600/30 border border-indigo-500/20 text-white font-medium rounded-tr-none shadow-[0_0_15px_rgba(99,102,241,0.1)]'
-                                : 'bg-amber-500/10 border border-amber-500/20 text-white rounded-tl-none font-medium shadow-[0_0_15px_rgba(245,158,11,0.05)]'
+                                ? 'bg-slate-600/30 border border-slate-500/20 text-white font-medium rounded-tr-none'
+                                : 'bg-amber-500/10 border border-amber-500/20 text-white rounded-tl-none font-medium'
                             }`}
                           >
                             {msg.role === 'assistant' ? (
@@ -4435,7 +4366,7 @@ export default function App() {
                   </div>
 
                   {/* Bot Footer message */}
-                  <div className="px-4 py-2.5 bg-[#08051e] border-t border-white/5 flex items-center justify-end gap-3.5 text-[10px] text-slate-400 shrink-0">
+                  <div className="px-4 py-2.5 bg-[#0f1422] border-t border-white/5 flex items-center justify-end gap-3.5 text-[10px] text-slate-400 shrink-0">
                     <span className="font-medium text-slate-300">
                       Need more help?
                     </span>
@@ -4472,9 +4403,6 @@ export default function App() {
         />
       )}
 
-      {!isUserFillingFormInView && !isQueued && paymentStep !== 'result' && (
-        <LiveSocialProofToast lang={lang} />
-      )}
 
     </div>
   );

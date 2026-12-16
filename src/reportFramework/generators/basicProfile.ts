@@ -33,6 +33,8 @@ export interface BasicReportInputData {
   reportTitle?: string;
   reportText?: string;
   astroData?: any;
+  /** Date the report is "as of" (defaults to now). Lets tests pin the current Dasha. */
+  asOfDate?: Date;
 }
 
 export const SIGNS_EN = [
@@ -117,7 +119,7 @@ export const HOUSE_AREAS_EN: Record<number, { title: string; focus: string; desc
   5: {
     title: "5th House (Putra / Intellect)",
     focus: "Discernment, Creativity & Learning",
-    description: "Represents creative problem-solving, strategic thinking, education, and philosophical clarity."
+    description: "Represents creative problem-solving, thinking, education, and philosophical clarity."
   },
   6: {
     title: "6th House (Shatru / Work)",
@@ -180,7 +182,7 @@ export const HOUSE_AREAS_HI: Record<number, { title: string; focus: string; desc
   5: {
     title: "पंचम भाव (बुद्धि एवं सृजन)",
     focus: "विवेक, रचनात्मकता एवं उच्च विद्या",
-    description: "तार्किक बुद्धिमत्ता, रचनात्मक सोच, रणनीतिक समझ और जीवन में ज्ञान के सदुपयोग को दर्शाता है।"
+    description: "तार्किक बुद्धिमत्ता, रचनात्मक सोच, समझ और जीवन में ज्ञान के सदुपयोग को दर्शाता है।"
   },
   6: {
     title: "षष्ठ भाव (कार्य एवं स्वास्थ्य)",
@@ -352,7 +354,7 @@ export const basicLagnaArchetypes: Record<number, {
     hi: {
       coreTheme: "बौद्धिक चपलता, प्रभावी संचार और बहुआयामी प्रतिभा",
       personality: "जिज्ञासु, वाकपटु और तीक्ष्ण बुद्धि के स्वामी; नए ज्ञान को सीखने, समझने और विचारों को जोड़ने में आनंद लेते हैं।",
-      temperament: "अनुकूलनशील, सामाजिक और मानसिक रूप से सक्रिय; बहुआयामी विषयों और सार्थक संवादों में गहरी रुचि।",
+      temperament: "सुधारशील, सामाजिक और मानसिक रूप से सक्रिय; बहुआयामी विषयों और सार्थक संवादों में गहरी रुचि।",
       strengths: [
         "तीव्र सीखने की क्षमता और अवधारणाओं की त्वरित समझ",
         "प्रभावशाली, रोचक और स्पष्ट अभिव्यक्ति कौशल",
@@ -409,7 +411,7 @@ export const basicLagnaArchetypes: Record<number, {
   4: { // Leo
     en: {
       coreTheme: "Dignified Leadership, Creative Vitality & Generous Presence",
-      personality: "Warm, noble, confident, and expressive; possesses natural executive presence and a drive to create a positive legacy.",
+      personality: "Warm, noble, confident, and expressive; possesses natural authority and a drive to create a positive legacy.",
       temperament: "Generous and inspiring; thrives when trusted with significant responsibility and recognized for genuine contributions.",
       strengths: [
         "Natural executive leadership and commanding presence",
@@ -421,7 +423,7 @@ export const basicLagnaArchetypes: Record<number, {
         "Delegating responsibilities and sharing center stage comfortably",
         "Balancing personal pride with collaborative humility"
       ],
-      workOrientation: "Thrives in leadership, strategy, creative direction, governance, and public-facing executive roles.",
+      workOrientation: "Thrives in leadership, strategy, creative direction, oversight, and public-facing executive roles.",
       moneyApproach: "Values abundance and dignified living; benefits from disciplined long-term compounding over lavish displays.",
       relationshipStyle: "Generous, devoted, expressive, and values mutual respect, admiration, and shared dignity."
     },
@@ -447,7 +449,7 @@ export const basicLagnaArchetypes: Record<number, {
   5: { // Virgo
     en: {
       coreTheme: "Analytical Precision, Methodical Mastery & Practical Service",
-      personality: "Observant, systematic, clear-minded, and conscientious; focuses on operational optimization and tangible quality.",
+      personality: "Observant, systematic, clear-minded, and conscientious; focuses on day-to-day improvement and tangible quality.",
       temperament: "Practical and detail-oriented; works with disciplined focus to eliminate inefficiency and refine processes.",
       strengths: [
         "Exceptional analytical capability and discerning quality control",
@@ -456,7 +458,7 @@ export const basicLagnaArchetypes: Record<number, {
       ],
       growthAreas: [
         "Accepting reasonable imperfection without undue self-criticism",
-        "Stepping back to appreciate the broad strategic picture",
+        "Stepping back to appreciate the broad picture",
         "Balancing critical analysis with encouraging words for teammates"
       ],
       workOrientation: "Excels in analytics, engineering, healthcare, systems design, auditing, research, and precision operations.",
@@ -484,7 +486,7 @@ export const basicLagnaArchetypes: Record<number, {
   },
   6: { // Libra
     en: {
-      coreTheme: "Diplomatic Balance, Strategic Harmony & Aesthetic Polish",
+      coreTheme: "Diplomatic Balance, Harmony & Aesthetic Polish",
       personality: "Courteous, balanced, socially perceptive, and fair; possesses a natural instinct for negotiation and mutual agreement.",
       temperament: "Harmonious and cooperative; seeks win-win resolutions and environments characterized by order and elegance.",
       strengths: [
@@ -497,7 +499,7 @@ export const basicLagnaArchetypes: Record<number, {
         "Addressing necessary conflict directly rather than appeasing",
         "Maintaining personal boundaries independent of others' opinions"
       ],
-      workOrientation: "Excels in law, diplomacy, public relations, design, client advisory, partnerships, and strategic consulting.",
+      workOrientation: "Excels in law, diplomacy, public relations, design, client advisory, partnerships, and consulting.",
       moneyApproach: "Appreciates balanced spending on quality and aesthetic comfort; thrives with structured long-term investing.",
       relationshipStyle: "Prioritizes equality, thoughtful dialogue, mutual respect, and peaceful partnership harmony."
     },
@@ -522,11 +524,11 @@ export const basicLagnaArchetypes: Record<number, {
   },
   7: { // Scorpio
     en: {
-      coreTheme: "Transformational Depth, Unwavering Focus & Strategic Insight",
+      coreTheme: "Transformational Depth, Unwavering Focus & Insight",
       personality: "Intense, perceptive, resolute, and discerning; possesses sharp psychological insight and deep regenerative stamina.",
       temperament: "Focused, private, and investigative; penetrates beneath surface appearances to uncover foundational truths.",
       strengths: [
-        "Profound strategic focus and unwavering willpower under pressure",
+        "Profound focus and unwavering willpower under pressure",
         "Deep emotional resilience and capacity for complete reinvention",
         "Loyalty and discretion in all confidential undertakings"
       ],
@@ -535,16 +537,16 @@ export const basicLagnaArchetypes: Record<number, {
         "Releasing the urge to control every variable in unpredictable settings",
         "Practicing forgiveness and releasing past resentments cleanly"
       ],
-      workOrientation: "Thrives in deep research, strategic leadership, crisis turnaround, intelligence, investigation, and risk analysis.",
+      workOrientation: "Thrives in deep research, leadership, crisis turnaround, intelligence, investigation, and risk analysis.",
       moneyApproach: "Strategic, protective, and capable of generating lasting wealth through calculated, focused investments.",
       relationshipStyle: "Seeks profound trust, absolute emotional authenticity, loyalty, and deep mutual commitment."
     },
     hi: {
-      coreTheme: "गहन रूपांतरण, अटूट एकाग्रता और रणनीतिक अंतर्दृष्टि",
+      coreTheme: "गहन रूपांतरण, अटूट एकाग्रता और अंतर्दृष्टि",
       personality: "गंभीर, सूक्ष्मदर्शी, दृढ़ निश्चयी और स्वाभिमानी; परिस्थितियों की तह तक जाने और सत्य को उजागर करने की तीव्र क्षमता।",
       temperament: "एकाग्रचित्त, शांत और खोजी प्रवृत्ति; सतही बातों के पीछे छिपे वास्तविक कारणों को तुरंत भांप लेते हैं।",
       strengths: [
-        "कठिन परिस्थितियों में अटूट इच्छाशक्ति और रणनीतिक एकाग्रता",
+        "कठिन परिस्थितियों में अटूट इच्छाशक्ति और एकाग्रता",
         "अभूतपूर्व आंतरिक सहनशक्ति और संकटों से उबरने की क्षमता",
         "गोपनीयता, निष्ठा और जिम्मेदारियों के प्रति गहरा समर्पण"
       ],
@@ -553,8 +555,8 @@ export const basicLagnaArchetypes: Record<number, {
         "हर परिस्थिति को नियंत्रित करने के तनाव को कम करना",
         "पुरानी कड़वाहटों को भुलाकर आगे बढ़ने का अभ्यास करना"
       ],
-      workOrientation: "गहन शोध, रणनीतिक योजना, संकट प्रबंधन, जांच, वित्तीय रणनीति और गूढ़ विद्याओं में अद्वितीय सफलता।",
-      moneyApproach: "रणनीतिक और दूरदर्शी; जोखिमों का सही आकलन कर स्थायी पूंजी निर्माण करने में सक्षम।",
+      workOrientation: "गहन शोध, योजना, संकट प्रबंधन, जांच, वित्तीय रणनीति और गूढ़ विद्याओं में अद्वितीय सफलता।",
+      moneyApproach: "और दूरदर्शी; जोखिमों का सही आकलन कर स्थायी पूंजी निर्माण करने में सक्षम।",
       relationshipStyle: "गहरा भरोसा, पूर्ण ईमानदारी, अटूट निष्ठा और भावनात्मक सच्चाई की अपेक्षा रखते हैं।"
     }
   },
@@ -573,7 +575,7 @@ export const basicLagnaArchetypes: Record<number, {
         "Speaking truth with gentle kindness so others can receive it easily",
         "Choosing 2 to 3 main priorities rather than taking on too many tasks at once"
       ],
-      workOrientation: "Excels in strategic leadership, advisory roles, teaching, research, and purposeful work where big-picture vision matters.",
+      workOrientation: "Excels in leadership, advisory roles, teaching, research, and purposeful work where big-picture vision matters.",
       moneyApproach: "Builds wealth through long-range vision; prospers most when combining natural enthusiasm with steady, disciplined saving habits.",
       relationshipStyle: "Values mental freedom, shared values, candid honesty, and growing together through mutual respect."
     },
@@ -591,7 +593,7 @@ export const basicLagnaArchetypes: Record<number, {
         "सच बोलते समय थोड़ी विनम्रता रखना ताकि सामने वाला सहजता से बात समझ सके",
         "एक साथ बहुत सारे काम शुरू करने के बजाय मुख्य 2-3 प्राथमिकताओं पर टिके रहना"
       ],
-      workOrientation: "रणनीतिक नेतृत्व, परामर्श, शिक्षण, शोध और उद्देश्यपूर्ण कार्यक्षेत्रों में जहां दूरदर्शिता की जरूरत हो, श्रेष्ठ प्रदर्शन।",
+      workOrientation: "नेतृत्व, परामर्श, शिक्षण, शोध और उद्देश्यपूर्ण कार्यक्षेत्रों में जहां दूरदर्शिता की जरूरत हो, श्रेष्ठ प्रदर्शन।",
       moneyApproach: "दूरगामी सोच से धनोपार्जन; स्वाभाविक उत्साह के साथ नियमित और अनुशासित बचत से स्थायी वित्तीय मजबूती।",
       relationshipStyle: "स्वतंत्र सोच का सम्मान, साझा जीवन मूल्य, खुली ईमानदारी और एक-दूसरे के आदर से साथ मिलकर आगे बढ़ना।"
     }
@@ -600,7 +602,7 @@ export const basicLagnaArchetypes: Record<number, {
     en: {
       coreTheme: "Disciplined Ambition, Systematic Mastery & Enduring Legacy",
       personality: "Pragmatic, structured, resilient, and patient; dedicated to climbing steady milestones toward lasting mastery.",
-      temperament: "Calm, responsible, and tenacious; operates with exceptional emotional control and long-term strategic focus.",
+      temperament: "Calm, responsible, and tenacious; operates with exceptional emotional control and long-term focus.",
       strengths: [
         "Unmatched organizational discipline and long-term stamina",
         "High accountability, executive maturity, and dependability",
@@ -609,9 +611,9 @@ export const basicLagnaArchetypes: Record<number, {
       growthAreas: [
         "Allowing time for spontaneous joy and celebration of intermediate wins",
         "Balancing rigorous self-standards with compassionate patience for others",
-        "Preventing excessive caution from delaying timely strategic growth"
+        "Preventing excessive caution from delaying timely growth"
       ],
-      workOrientation: "Thrives in corporate executive leadership, governance, institutional management, finance, infrastructure, and operations.",
+      workOrientation: "Thrives in corporate executive leadership, oversight, institutional management, finance, infrastructure, and operations.",
       moneyApproach: "Natural master of wealth preservation and compounding; methodical, prudent, and risk-averse.",
       relationshipStyle: "Reliable, deeply committed, protective, and expresses affection through lasting actions and tangible security."
     },
@@ -773,7 +775,7 @@ export const moonEmotionalProfiles: Record<number, {
     },
     hi: {
       title: "जिज्ञासु बुद्धि एवं संवाद-आधारित संतुलन",
-      nature: "मानसिक रूप से सक्रिय, मिलनसार और अनुकूलनशील; घटनाओं के पीछे के तर्क को समझने पर मन शांत होता है।",
+      nature: "मानसिक रूप से सक्रिय, मिलनसार और सुधारशील; घटनाओं के पीछे के तर्क को समझने पर मन शांत होता है।",
       processingStyle: "बातचीत करने, पढ़ने, लिखने और अपने विचारों को स्पष्ट व्यक्त करने से मन का बोझ हल्का करते हैं।",
       stressResponse: "अत्यधिक दबाव में विचारों की अति-सक्रियता या ध्यान भटकने की संभावना रहती है।",
       groundingAdvice: "डायरी में विचार लिखें, शाम के समय स्क्रीन का उपयोग सीमित करें और गहरी सांसों का अभ्यास करें।"
@@ -816,7 +818,7 @@ export const moonEmotionalProfiles: Record<number, {
       title: "Discerning Logic & Constructive Care",
       nature: "Methodical, observant, helpful, and conscientious; finds peace in structured order and practical utility.",
       processingStyle: "Processes feelings by organizing their environment, analyzing root causes, and creating actionable solutions.",
-      stressResponse: "May fall into excessive self-critique or worry over minor operational imperfections.",
+      stressResponse: "May fall into excessive self-critique or worry over minor day-to-day imperfections.",
       groundingAdvice: "Practice mindfulness, accept reasonable progress over rigid perfection, and take daily peaceful walks."
     },
     hi: {
@@ -1043,7 +1045,7 @@ export function getBasicDashaPeriodTheme(maha: string, antar: string, isHindi: b
   const defaultEn = {
     title: `${maha}–${antar} Cycle`,
     theme: `Active planetary interplay between ${maha} and ${antar} guiding current development themes.`,
-    focus: "Maintain consistent routines, balance strategic thinking with practical execution, and focus on steady growth."
+    focus: "Maintain consistent routines, balance thinking with practical execution, and focus on steady growth."
   };
 
   const defaultHi = {
@@ -1379,7 +1381,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
         chartSuggestion: "With dignified Leo rising and Venus-ruled Taurus in your 10th house, your chart highlights natural authority, creative vision, and a desire to build a lasting legacy.",
         dailyImpact: "You thrive when given room to lead, inspire, and create tangible quality. Your sense of purpose comes from earning genuine respect through principled responsibility.",
         strengthsAndChallenges: "Confidence, executive presence, and protective generosity. A challenge is taking critical feedback personally or finding it hard to delegate routine work.",
-        practicalGuidance: "Empower teammates by delegating operational tasks, and focus your energy on high-level direction and strategic relationships."
+        practicalGuidance: "Empower teammates by delegating day-to-day tasks, and focus your energy on high-level direction and relationships."
       },
       health: {
         title: "2. Health & Well-being",
@@ -1532,7 +1534,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
       wealth: {
         title: "3. Wealth & Finances",
         badge: "2nd House: Scorpio (Mars)",
-        chartSuggestion: "With Mars ruling your 2nd house of resources and the Sun ruling your 11th, you have strong earning drive and strategic ability to rebuild resources.",
+        chartSuggestion: "With Mars ruling your 2nd house of resources and the Sun ruling your 11th, you have strong earning drive and ability to rebuild resources.",
         dailyImpact: "You value a comfortable, beautiful lifestyle and possess strong commercial acumen, though financial flow can fluctuate if spending is tied to social lifestyle.",
         strengthsAndChallenges: "Resourcefulness and capacity to generate income through partnerships. The pitfall is overspending on aesthetic or social desires.",
         practicalGuidance: "Separate discretionary lifestyle spending from core savings and keep a 3-to-6 month emergency fund completely untouched."
@@ -1566,7 +1568,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
       wealth: {
         title: "3. धन, बचत एवं वित्तीय स्थिरता",
         badge: "द्वितीय भाव: वृश्चिक (मंगल)",
-        chartSuggestion: "धन भाव में मंगल की वृश्चिक राशि और लाभ भाव में सूर्य की स्थिति कमाई की अच्छी प्रेरणा और रणनीतिक रूप से संसाधन जुटाने की क्षमता को दर्शाती है।",
+        chartSuggestion: "धन भाव में मंगल की वृश्चिक राशि और लाभ भाव में सूर्य की स्थिति कमाई की अच्छी प्रेरणा और रूप से संसाधन जुटाने की क्षमता को दर्शाती है।",
         dailyImpact: "आप एक गरिमामय और सुखद जीवनशैली पसंद करते हैं। आप साझेदारियों और नए संपर्कों के माध्यम से आमदनी बढ़ाने में कुशल हैं।",
         strengthsAndChallenges: "कमाई के रास्ते तलाशने की सूझबूझ। जीवनशैली या दिखावे में ज्यादा खर्च करने से बचत प्रभावित हो सकती है।",
         practicalGuidance: "महीने के जरूरी खर्चों और बचत का अनुपात तय रखें और कम से कम 3 से 6 महीने का इमरजेंसी फंड सुरक्षित रखें।"
@@ -1586,10 +1588,10 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
       career: {
         title: "1. Career & Purpose",
         badge: "10th House: Leo (Sun)",
-        chartSuggestion: "With resolute Scorpio rising and authoritative Leo in your 10th house, your chart highlights deep focus, strategic depth, and high executive resilience.",
+        chartSuggestion: "With resolute Scorpio rising and authoritative Leo in your 10th house, your chart highlights deep focus, depth, and high executive resilience.",
         dailyImpact: "You thrive when solving complex problems, conducting in-depth research, and holding independent responsibility where quiet excellence matters most.",
-        strengthsAndChallenges: "Unshakable determination, laser focus, and strategic discernment. A challenge is reluctance to delegate or finding it hard to compromise on standards.",
-        practicalGuidance: "Build trust with reliable collaborators and focus on high-impact objectives rather than attempting to control every small operational detail."
+        strengthsAndChallenges: "Unshakable determination, laser focus, and discernment. A challenge is reluctance to delegate or finding it hard to compromise on standards.",
+        practicalGuidance: "Build trust with reliable collaborators and focus on high-impact objectives rather than attempting to control every small day-to-day detail."
       },
       health: {
         title: "2. Health & Well-being",
@@ -1603,7 +1605,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
         title: "3. Wealth & Finances",
         badge: "2nd House: Sagittarius (Jupiter)",
         chartSuggestion: "With Jupiter ruling your 2nd house of resources and Mercury ruling your 11th, your chart shows favorable indicators for building lasting, generational assets.",
-        dailyImpact: "You view wealth as freedom, leverage, and family security. You are naturally cautious with financial disclosures and prefer solid, compounding investments.",
+        dailyImpact: "You view wealth as freedom, use, and family security. You are naturally cautious with financial disclosures and prefer solid, compounding investments.",
         strengthsAndChallenges: "Wise financial instincts and ability to accumulate. A challenge is taking all-or-nothing speculative bets during transitional career phases.",
         practicalGuidance: "Stick to diversified, low-risk long-term investments and maintain a disciplined emergency reserve for complete peace of mind."
       },
@@ -1620,7 +1622,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
       career: {
         title: "1. करियर एवं जीवन दिशा",
         badge: "दशम भाव: सिंह (सूर्य)",
-        chartSuggestion: "वृश्चिक लग्न और दशम भाव में सिंह राशि आपके भीतर गहरी एकाग्रता, रणनीतिक समझ, दृढ़ संकल्प और महत्वपूर्ण जिम्मेदारियां संभालने की क्षमता को दर्शाती है।",
+        chartSuggestion: "वृश्चिक लग्न और दशम भाव में सिंह राशि आपके भीतर गहरी एकाग्रता, समझ, दृढ़ संकल्प और महत्वपूर्ण जिम्मेदारियां संभालने की क्षमता को दर्शाती है।",
         dailyImpact: "आप उन भूमिकाओं में उत्कृष्ट काम करते हैं जहाँ जटिल समस्याओं की तह तक जाना हो और स्वतंत्र रहकर परिणाम देने हों। आपकी लगन अद्वितीय है।",
         strengthsAndChallenges: "गहन विश्लेषण, अटूट एकाग्रता और मजबूत इच्छाशक्ति आपकी ताकत हैं। सारा काम खुद करने की जिद या दूसरों पर भरोसा न करना एक चुनौती हो सकता है।",
         practicalGuidance: "सहयोगियों पर भरोसा करना सीखें और मुख्य लक्ष्यों पर ध्यान लगाएं। काम बांटने से आपकी उत्पादकता और बढ़ेगी।"
@@ -1659,7 +1661,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
         chartSuggestion: "With expansive Sagittarius rising and analytical Virgo in your 10th house, your chart favors mentoring, strategy, advisory, specialized knowledge, and purpose-driven work.",
         dailyImpact: "You do best when work connects with a larger vision and provides opportunities to learn and guide others. You thrive in roles that combine big ideas with practical applications.",
         strengthsAndChallenges: "Inspirational optimism, philosophical clarity, and ethical direction. Your challenge is feeling restless with repetitive administrative details.",
-        practicalGuidance: "Partner with detail-oriented collaborators to handle routine logistics while you focus on vision, strategy, and stakeholder alignment."
+        practicalGuidance: "Partner with detail-oriented collaborators to handle routine logistics while you focus on vision, strategy, and colleague alignment."
       },
       health: {
         title: "2. Health & Well-being",
@@ -1813,7 +1815,7 @@ export const FOUR_PILLARS_BY_LAGNA: Record<number, {
         title: "3. Wealth & Finances",
         badge: "2nd House: Pisces (Jupiter)",
         chartSuggestion: "With Jupiter ruling both your 2nd house of resources and 11th house of gains, your chart shows favorable natural indicators for abundance, knowledge-based income, and generosity.",
-        dailyImpact: "You view money as utility and leverage to create freedom and support causes you care about, rather than mere luxury.",
+        dailyImpact: "You view money as utility and use to create freedom and support causes you care about, rather than mere luxury.",
         strengthsAndChallenges: "Ability to attract resources through specialized knowledge. A challenge is inconsistent daily tracking of routine expenses.",
         practicalGuidance: "Automate your savings and investment contributions each month so your wealth compounds quietly in the background."
       },
@@ -2036,7 +2038,7 @@ export function getPlanetPlacementMeaning(
         hi: "मजबूत आत्म-सम्मान, पारिवारिक मूल्यों से गहरा जुड़ाव और मन की आंतरिक स्थिरता देता है।"
       },
       5: {
-        en: "Brings creative intelligence, strategic clarity in planning, and a natural ability to guide and inspire others.",
+        en: "Brings creative intelligence, clarity in planning, and a natural ability to guide and inspire others.",
         hi: "रचनात्मक बुद्धि, योजना बनाने में स्पष्टता और दूसरों को प्रेरित व मार्गदर्शित करने की क्षमता देता है।"
       },
       6: {
@@ -2186,8 +2188,8 @@ export function getPlanetPlacementMeaning(
         hi: "घर-परिवार के मामलों में सुलझा हुआ नजरिया, पढ़ने-लिखने का शौक और घर में बौद्धिक वातावरण बनाए रखने की रुचि देता है।"
       },
       5: {
-        en: "Brings clever strategic thinking, creative problem-solving, and talent for analyzing complex data and patterns.",
-        hi: "चतुर रणनीतिक सोच, उलझे हुए मामलों को सुलझाने की कला और नई चीजें तेजी से सीखने की असाधारण प्रतिभा देता है।"
+        en: "Brings clever thinking, creative problem-solving, and talent for analyzing complex data and patterns.",
+        hi: "चतुर सोच, उलझे हुए मामलों को सुलझाने की कला और नई चीजें तेजी से सीखने की असाधारण प्रतिभा देता है।"
       },
       6: {
         en: "Gives fine attention to detail, efficient work organization, and a practical knack for resolving daily friction.",
@@ -2480,7 +2482,8 @@ export function getPlanetPlacementMeaning(
 /**
  * Derives comprehensive, deterministic Basic Kundli Profile from verified AstrologyFactSheet
  */
-export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) {
+export function deriveBasicProfile(data: BasicReportInputData, asOfDateArg?: Date) {
+  const asOfDate = asOfDateArg || data.asOfDate;
   const seekerName = data.seekerName || data.name || 'Valued Seeker';
   const dob = data.dob || 'Not Provided';
   const pob = data.pob || data.birthPlace || 'Not Provided';
@@ -2588,7 +2591,7 @@ export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) 
     Jupiter: {
       en: "Jupiter (Guru)",
       hi: "गुरु (Guru)",
-      roleEn: "Wisdom, higher principles, strategic expansion, and ethical vision.",
+      roleEn: "Wisdom, higher principles, expansion, and ethical vision.",
       roleHi: "ज्ञान, नैतिक मूल्य, विवेकपूर्ण मार्गदर्शन, सौभाग्य और बौद्धिक विस्तार का कारक।"
     },
     Venus: {
@@ -2756,7 +2759,7 @@ export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) 
 
   const mahaList = factSheet?.mahadashas || [];
   if (mahaList.length > 0) {
-    const nowMs = Date.now();
+    const nowMs = (asOfDate || new Date()).getTime();
     const allFutureAntardashas: any[] = [];
     mahaList.forEach((m: any) => {
       (m.antardashas || []).forEach((a: any) => {
@@ -2788,7 +2791,7 @@ export function deriveBasicProfile(data: BasicReportInputData, asOfDate?: Date) 
         endDate: "2026-11-27",
         theme: isHindi
           ? "बौद्धिक विकास, संगठनात्मक कार्य और कौशल संवर्धन का सक्रिय कालखंड।"
-          : "Skill development, strategic organization, and clear communications."
+          : "Skill development, organization, and clear communications."
       },
       {
         periodName: "Jupiter–Ketu",

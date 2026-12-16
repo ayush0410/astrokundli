@@ -123,7 +123,7 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                 </div>
 
                 {/* Mock Chart Graphic */}
-                <div className="relative bg-[#08051e] p-6 rounded-2xl border border-amber-500/30 text-center font-serif text-amber-200">
+                <div className="relative bg-[#0f1422] p-6 rounded-2xl border border-amber-500/30 text-center font-serif text-amber-200">
                   <div className="aspect-square max-w-[280px] mx-auto border-2 border-amber-500/40 relative flex items-center justify-center p-4 rounded-xl bg-amber-950/20">
                     {/* Diamond North Indian Chart Lines */}
                     <div className="absolute inset-0 border border-amber-500/20 transform rotate-45 scale-75" />
@@ -135,7 +135,7 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                   </div>
 
                   {/* Lock Overlay */}
-                  <div className="absolute inset-0 bg-[#08051e]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
+                  <div className="absolute inset-0 bg-[#0f1422]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
                     <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mb-2">
                       <Lock className="w-5 h-5 text-amber-400" />
                     </div>
@@ -176,7 +176,7 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                   </p>
                 </div>
 
-                <div className="bg-[#08051e] p-6 rounded-2xl border border-amber-500/30 relative">
+                <div className="bg-[#0f1422] p-6 rounded-2xl border border-amber-500/30 relative">
                   <div className="space-y-3 opacity-30">
                     <div className="p-3 bg-amber-500/10 rounded-xl border border-amber-500/20 flex justify-between text-xs text-amber-200">
                       <span>Jupiter Mahadasha</span>
@@ -188,7 +188,7 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                     </div>
                   </div>
 
-                  <div className="absolute inset-0 bg-[#08051e]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
+                  <div className="absolute inset-0 bg-[#0f1422]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
                     <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mb-2">
                       <Lock className="w-5 h-5 text-amber-400" />
                     </div>
@@ -229,13 +229,13 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                   </p>
                 </div>
 
-                <div className="bg-[#08051e] p-6 rounded-2xl border border-amber-500/30 relative text-center">
+                <div className="bg-[#0f1422] p-6 rounded-2xl border border-amber-500/30 relative text-center">
                   <div className="opacity-30 py-4">
                     <div className="text-3xl font-serif font-black text-amber-400">28.5 / 36</div>
                     <p className="text-xs text-slate-300 mt-1">Excellent Ashtakoot Compatibility Score</p>
                   </div>
 
-                  <div className="absolute inset-0 bg-[#08051e]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
+                  <div className="absolute inset-0 bg-[#0f1422]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
                     <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mb-2">
                       <Lock className="w-5 h-5 text-amber-400" />
                     </div>
@@ -276,13 +276,13 @@ export default function ReportPreviewTabs({ lang, onCtaClick }: ReportPreviewTab
                   </p>
                 </div>
 
-                <div className="bg-[#08051e] p-6 rounded-2xl border border-amber-500/30 relative">
+                <div className="bg-[#0f1422] p-6 rounded-2xl border border-amber-500/30 relative">
                   <div className="opacity-30 space-y-2 text-xs text-slate-300">
                     <div className="p-2.5 bg-amber-500/10 rounded-lg">Recommended Remedy: Vedic Mantra & Charity (Daana)</div>
                     <div className="p-2.5 bg-amber-500/10 rounded-lg">Mantra: Om Graam Greem Graum Sah Gurve Namah</div>
                   </div>
 
-                  <div className="absolute inset-0 bg-[#08051e]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
+                  <div className="absolute inset-0 bg-[#0f1422]/85 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 rounded-2xl">
                     <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mb-2">
                       <Lock className="w-5 h-5 text-amber-400" />
                     </div>

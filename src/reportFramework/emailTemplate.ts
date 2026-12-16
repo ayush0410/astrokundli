@@ -137,7 +137,7 @@ export function buildTransactionalReportEmailHtml(options: EmailTemplateOptions)
               <!-- Footer Section -->
               <div style="font-size: 13.5px; color: #475569; line-height: 1.5; margin-bottom: 24px;">
                 Warm regards,<br>
-                <strong style="color: #0f172a;">AstroKundli AI</strong>
+                <strong style="color: #0f172a;">AstroKundli</strong>
               </div>
 
               ${safeVoucherCode ? `

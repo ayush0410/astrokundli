@@ -19,9 +19,15 @@ import {
   renderCallout,
   renderPageHeader,
   renderPageFooter,
-  renderCoverPageContainer,
   escapeHtml
 } from '../designSystem/components';
+import {
+  renderSummaryFirstPage,
+  buildBirthLine,
+  formatReadableDate,
+  extractSummaryHints,
+  stripSummaryHints
+} from '../designSystem/summaryPage';
 import {
   renderNorthIndianKundliSVG
 } from '../visualizationSystem';
@@ -38,6 +44,7 @@ import {
   PLANET_RULERS,
   PLANET_RULERS_HI
 } from './basicProfile';
+import { getForecastYear } from '../../lib/forecastYear';
 
 export type { BasicReportInputData };
 export { deriveBasicProfile };
@@ -58,16 +65,18 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   const pob = data.pob || data.birthPlace || 'Not Provided';
   const orderId = data.orderId || "AK-FREE-1008";
   const isHindi = data.isHindi || data.lang === 'hi' || false;
-  const reportText = data.reportText || "";
+  const rawReportText = data.reportText || "";
+  const summaryHints = extractSummaryHints(rawReportText);
+  const reportText = stripSummaryHints(rawReportText);
   
   const profile = deriveBasicProfile(data);
-  const reportTitle = data.reportTitle || (isHindi ? 'स्वयं को खोजें — बेसिक वैदिक कुंडली' : 'Discover Yourself — Basic Kundli Report');
+  const reportTitle = data.reportTitle || (isHindi ? 'स्वयं को खोजें — बेसिक कुंडली' : 'Discover Yourself — Free Kundli');
 
   const css = generateDesignSystemCss();
   const paragraphs = extractParagraphs(reportText, 5);
   const defaultIntro = isHindi
     ? 'वैदिक ज्योतिष आपके जन्म के समय आकाश में विद्यमान ग्रहों और राशियों की सटीक खगोलीय स्थिति का एक गणितीय मानचित्र है। यह रिपोर्ट आपके जन्म विवरणों के आधार पर आपके मूल स्वभाव, आंतरिक क्षमताओं, जीवन क्षेत्रों और वर्तमान समय चक्र का एक स्पष्ट, व्यावहारिक और संतुलित दृष्टिकोण प्रस्तुत करती है।'
-    : 'Vedic astrology provides a precise mathematical map of celestial positions at the exact moment of your birth. This foundational report offers a clear, practical, and constructive perspective on your natural tendencies, inner strengths, key life sectors, and active life timing.';
+    : 'Your Kundli is a map of where the planets were at the moment you were born. This page shows the three placements that matter most for everyday life: your Ascendant (how you come across), your Moon sign (how you feel) and your Sun sign (what drives you).';
 
   const isMetadataOrHeader = (text: string): boolean => {
     if (!text) return true;
@@ -104,35 +113,69 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   // ---------------------------------------------------------
   // Page 1: Cover Page
   // ---------------------------------------------------------
-  const customerDetailsHtml = `
-    <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px 18px; width: 100%; box-sizing: border-box;">
-      <div style="font-family: 'Cinzel', serif; font-size: 14px; font-weight: 700; color: #78350F; margin-bottom: 8px; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px; text-transform: uppercase;">
-        ${isHindi ? 'जन्म एवं विश्लेषण विवरण' : 'Birth & Chart Details'}
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; color: #1E293B; text-align: left; line-height: 1.4;">
-        <div><strong>${isHindi ? 'पूरा नाम' : 'Full Name'}:</strong> ${escapeHtml(seekerName)}</div>
-        <div><strong>${isHindi ? 'जन्म तिथि' : 'Date of Birth'}:</strong> ${escapeHtml(dob)}</div>
-        <div><strong>${isHindi ? 'जन्म समय' : 'Time of Birth'}:</strong> ${escapeHtml(tob)}</div>
-        <div><strong>${isHindi ? 'जन्म स्थान' : 'Place of Birth'}:</strong> ${escapeHtml(pob)}</div>
-        <div><strong>${isHindi ? 'रिपोर्ट आईडी' : 'Report ID'}:</strong> ${escapeHtml(orderId)}</div>
-        <div><strong>${isHindi ? 'प्रणाली' : 'System'}:</strong> Vedic Nirayana (Lahiri Ayanamsha)</div>
-      </div>
-    </div>
-  `;
-
-  const coverHtml = renderCoverPageContainer(
+  const firstName = (seekerName || '').trim().split(/\s+/)[0] || seekerName;
+  const nextChapter = profile.upcomingAntardashas.find(u => String(u.startDate) > String(profile.currentDasha.antardashaStartDate));
+  const coverHtml = renderSummaryFirstPage({
+    isHindi,
     reportTitle,
-    isHindi ? 'व्यक्तिगत स्वयं-खोज, ग्रह स्थिति एवं जीवन क्षेत्र विश्लेषण' : 'Personalized Self-Discovery & Foundation Astrological Blueprint',
-    customerDetailsHtml,
-    isHindi ? 'बेसिक वैदिक कुंडली' : 'PERSONALIZED BASIC KUNDLI',
-    isHindi ? 'व्यक्तिगत स्वयं-खोज एवं वैदिक कुंडली विश्लेषण' : 'Personalized Self-Discovery & Kundli Analysis'
-  );
+    seekerName,
+    birthLine: buildBirthLine(dob, tob, pob, isHindi),
+    orderId,
+    headline: summaryHints.oneLine || (isHindi
+      ? `${firstName}, ${profile.lagnaProfile.personality}`
+      : `${profile.lagnaProfile.personality}`),
+    keyFacts: [
+      {
+        label: isHindi ? 'लग्न · लोग आपको कैसे देखते हैं' : 'Ascendant · how you come across',
+        value: profile.lagnaSignName,
+        note: profile.lagnaProfile.coreTheme
+      },
+      {
+        label: isHindi ? 'चंद्र राशि · आप कैसा महसूस करते हैं' : 'Moon sign · how you feel',
+        value: profile.moonSignName,
+        note: profile.moonProfile.title
+      },
+      {
+        label: isHindi ? 'नक्षत्र' : 'Birth star (Nakshatra)',
+        value: profile.nakshatraName,
+        note: isHindi ? `चंद्रमा का नक्षत्र, चरण ${profile.pada}` : `The star your Moon was in, part ${profile.pada} of 4`
+      }
+    ],
+    aboutYou: [
+      ...summaryHints.traits,
+      profile.lagnaProfile.strengths[0],
+      profile.moonProfile.nature,
+      profile.lagnaProfile.growthAreas[0]
+    ].filter(Boolean).slice(0, 3),
+    bestPeriod: {
+      label: isHindi ? 'अभी आपका जीवन अध्याय' : 'Your current life chapter',
+      when: `${formatReadableDate(profile.currentDasha.antardashaStartDate, isHindi)} – ${formatReadableDate(profile.currentDasha.antardashaEndDate, isHindi)}`,
+      why: `${profile.dashaTheme.title}. ${profile.dashaTheme.focus}`
+    },
+    carefulPeriod: nextChapter ? {
+      label: isHindi ? 'अगला अध्याय शुरू होगा' : 'Next chapter begins',
+      when: formatReadableDate(nextChapter.startDate, isHindi),
+      why: nextChapter.theme
+    } : undefined,
+    doThis: [
+      profile.dashaTheme.focus,
+      profile.moonProfile.groundingAdvice,
+      profile.remedies.routine
+    ],
+    contents: [
+      { title: isHindi ? 'आपका व्यक्तित्व और ग्रह' : 'Your personality and planets', page: 2 },
+      { title: isHindi ? 'करियर, स्वास्थ्य, धन और रिश्ते' : 'Career, health, money and relationships', page: 3 },
+      { title: isHindi ? 'आपका समय चक्र और आदतें' : 'Your timing and daily habits', page: 4 },
+      { title: isHindi ? 'आपकी जन्म कुंडली (संदर्भ)' : 'Your birth chart (reference)', page: 5 },
+      { title: isHindi ? 'आगे क्या पढ़ें' : 'What to read next', page: 6 }
+    ]
+  });
 
   // ---------------------------------------------------------
   // Page 2: Executive Summary & Chart Overview
   // ---------------------------------------------------------
-  const page2Header = renderPageHeader(isHindi ? '1. कुंडली सारांश एवं मुख्य बिंदु' : '1. Kundli Overview & Core Coordinates', orderId);
-  const page2Footer = renderPageFooter(reportTitle, 2, TOTAL_PAGES);
+  const page2Header = renderPageHeader(isHindi ? 'आपकी जन्म कुंडली' : 'Your birth chart', orderId);
+  const page2Footer = renderPageFooter(reportTitle, 5, TOTAL_PAGES);
 
   const atAGlanceGrid = `
     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px;" class="avoid-break">
@@ -185,23 +228,23 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
       ${getReportSvgIcon('lightbulb', 16, '#D97706')}
       <div>
         <strong>${isHindi ? 'इस संयोजन का व्यावहारिक अर्थ:' : 'What This Means for You:'}</strong> ${isHindi
-          ? `आपके ${profile.lagnaSignName} लग्न और ${profile.moonSignName} चंद्र राशि का मेल आपको बड़े लक्ष्यों की समझ, धैर्यवान स्वभाव और शांत दिमाग से सही फैसले लेने की ताकत देता है।`
-          : `Your ${profile.lagnaSignName} Ascendant paired with a ${profile.moonSignName} Moon gives you a practical balance of big-picture optimism, emotional patience, and grounded decision-making.`}
+          ? `${profile.lagnaSignName} लग्न बताता है कि लोग आपको कैसे देखते हैं: ${profile.lagnaProfile.coreTheme}। ${profile.moonSignName} चंद्र बताता है कि आप भीतर से कैसा महसूस करते हैं: ${profile.moonProfile.nature}`
+          : `Your ${profile.lagnaSignName} Ascendant is how people experience you: ${profile.lagnaProfile.coreTheme.toLowerCase()}. Your ${profile.moonSignName} Moon is how you feel inside: ${profile.moonProfile.nature.charAt(0).toLowerCase() + profile.moonProfile.nature.slice(1)}`}
       </div>
     </div>
   `;
 
   const executiveCard = renderCard({
-    title: isHindi ? 'आपकी जन्म कुंडली एक नज़र में' : 'Your Birth Chart at a Glance',
-    subtitle: isHindi ? 'वैदिक निरयण प्रणाली द्वारा सत्यापित खगोलीय स्थिति' : 'Verified Astronomical Positions & Birth Chart Visualization',
+    title: isHindi ? 'आपकी जन्म कुंडली' : 'Your birth chart',
+    subtitle: isHindi ? 'आपके जन्म के समय ग्रहों की स्थिति (लाहिड़ी अयनांश)' : 'Where the planets were when you were born (Lahiri Ayanamsa)',
     content: page2Content
   });
 
   // ---------------------------------------------------------
   // Page 3: Core Personality, Planetary Influences & Growth Focus
   // ---------------------------------------------------------
-  const page3Header = renderPageHeader(isHindi ? '2. व्यक्तित्व, ग्रह प्रभाव एवं सुधार के अवसर' : '2. Personality, Planetary Influences & Areas to Improve', orderId);
-  const page3Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
+  const page3Header = renderPageHeader(isHindi ? 'आपका व्यक्तित्व' : 'Your personality', orderId);
+  const page3Footer = renderPageFooter(reportTitle, 2, TOTAL_PAGES);
 
   const planetCardsHtml = profile.planetsDisplayData.map(p => `
     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 10px; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 8px;" class="avoid-break">
@@ -286,8 +329,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   // ---------------------------------------------------------
   // Page 4: Four Core Life Pillars Synthesis
   // ---------------------------------------------------------
-  const page4Header = renderPageHeader(isHindi ? '3. चार प्रमुख जीवन स्तंभ' : '3. Four Core Life Pillars Synthesis', orderId);
-  const page4Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
+  const page4Header = renderPageHeader(isHindi ? 'जीवन के चार क्षेत्र' : 'Four areas of your life', orderId);
+  const page4Footer = renderPageFooter(reportTitle, 3, TOTAL_PAGES);
 
   const pillars: BasicLifePillar[] = (profile as any).fourLifePillars || deriveFourCoreLifePillars(
     profile.lagnaSignIdx,
@@ -345,8 +388,8 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   // ---------------------------------------------------------
   // Page 5: Current Life Phase (Dasha Timing) & Practical Guidance
   // ---------------------------------------------------------
-  const page5Header = renderPageHeader(isHindi ? '4. वर्तमान समय चक्र एवं दैनिक जीवनशैली' : '4. Current Life Phase & Balanced Living Guidance', orderId);
-  const page5Footer = renderPageFooter(reportTitle, 5, TOTAL_PAGES);
+  const page5Header = renderPageHeader(isHindi ? 'आपका समय चक्र' : 'Your timing', orderId);
+  const page5Footer = renderPageFooter(reportTitle, 4, TOTAL_PAGES);
 
   const activeDashaCardHtml = `
     <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;">
@@ -471,7 +514,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
   // ---------------------------------------------------------
   // Page 6: Summary, Personal Agency & Continuing Your Journey
   // ---------------------------------------------------------
-  const page6Header = renderPageHeader(isHindi ? '5. परामर्श सारांश एवं अगली यात्रा' : '5. Consultation Summary & Next Steps', orderId);
+  const page6Header = renderPageHeader(isHindi ? 'आगे क्या पढ़ें' : 'What to read next', orderId);
   const page6Footer = renderPageFooter(reportTitle, 6, TOTAL_PAGES);
 
   const upgradeHtml = `
@@ -479,23 +522,23 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
       <div>
         <div style="text-align: center; margin-bottom: 14px;">
           <div style="font-family: 'Cinzel', serif; font-size: 19px; font-weight: 700; color: #78350F; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-            ${getReportSvgIcon('star', 20, '#B45309')} ${isHindi ? 'अपनी ज्योतिषीय यात्रा को आगे बढ़ाएं' : 'Continue Your Personalized Astrological Journey'}
+            ${getReportSvgIcon('star', 20, '#B45309')} ${isHindi ? 'आगे क्या है' : 'What comes next for you'}
           </div>
           <p style="font-size: 12px; color: #475569; max-width: 520px; margin: 0 auto; line-height: 1.45;">
             ${isHindi
-              ? 'यह बेसिक कुंडली रिपोर्ट आपकी जन्म कुंडली का एक सरल और स्पष्ट सारांश है। जीवन के विशिष्ट क्षेत्रों में विस्तृत मार्गदर्शन के लिए आप हमारी समर्पित रिपोर्ट देख सकते हैं:'
-              : 'This Basic Kundli report gives you a clear, grounded overview of your birth chart. For more detailed guidance in specific areas of life, you can explore our in-depth reports:'}
+              ? `${nextChapter ? `आपका अगला जीवन अध्याय (${nextChapter.periodName}) ${formatReadableDate(nextChapter.startDate, true)} से शुरू होता है। ` : ''}यह मुफ़्त रिपोर्ट आपकी कुंडली का सार है। किसी एक क्षेत्र को महीने और तारीख़ के स्तर पर समझना हो, तो ये रिपोर्ट देखें:`
+              : `${nextChapter ? `Your next life chapter (${nextChapter.periodName}) begins on ${formatReadableDate(nextChapter.startDate, false)}. ` : ''}This free report gives you the overview. To see what changes month by month, or to go deep on one area of life, these reports pick up from here:`}
           </p>
         </div>
 
         <!-- Catalogue Grid with Exact Product Links -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
-          <!-- 1. 2026 Life Forecast -->
+          <!-- 1. Life Forecast -->
           <a href="https://astrokundliai.com/?plan=yearly#order" target="_blank" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #FFFDF5; border: 1.5px solid #FDE68A; border-radius: 10px; padding: 12px 14px; cursor: pointer;">
               <div style="font-family: 'Cinzel', serif; font-size: 13px; font-weight: 700; color: #92400E; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
                 <span style="display: flex; align-items: center; gap: 6px;">
-                  ${getReportSvgIcon('calendar', 16, '#92400E')} 2026 Life Forecast
+                  ${getReportSvgIcon('calendar', 16, '#92400E')} ${getForecastYear()} Life Forecast
                 </span>
                 <span style="font-size: 10px; font-weight: 800; background: #FEF3C7; color: #92400E; padding: 2px 7px; border-radius: 9999px; border: 1px solid #FCD34D;">${isHindi ? 'देखें →' : 'Explore →'}</span>
               </div>
@@ -566,7 +609,7 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
           ${isHindi ? 'शांति एवं प्रसन्नता,' : 'Peace & Happiness,'}
         </div>
         <div style="font-family: 'Cinzel', serif; font-size: 18px; font-weight: 700; color: #92400E; margin-bottom: 6px;">
-          AstroKundli AI
+          AstroKundli
         </div>
         <p style="font-size: 11.5px; color: #64748B; font-style: italic; max-width: 480px; margin: 0 auto 10px auto; line-height: 1.4;">
           ${isHindi
@@ -591,38 +634,38 @@ export function generateCompleteBasicReportHTML(data: BasicReportInputData): str
       </style>
     </head>
     <body class="report-body">
-      <!-- Page 1: Cover -->
+      <!-- Page 1: 60-second summary -->
       ${coverHtml}
 
-      <!-- Page 2: Kundli Overview & Core Coordinates -->
-      <div class="report-paper avoid-break">
-        ${page2Header}
-        ${executiveCard}
-        ${page2Footer}
-      </div>
-
-      <!-- Page 3: Personality, Planetary Influences & Growth Areas -->
+      <!-- Page 2: Personality -->
       <div class="report-paper avoid-break">
         ${page3Header}
         ${page3Card}
         ${page3Footer}
       </div>
 
-      <!-- Page 4: Four Core Life Pillars Synthesis -->
+      <!-- Page 3: Four life areas -->
       <div class="report-paper avoid-break">
         ${page4Header}
         ${page4Card}
         ${page4Footer}
       </div>
 
-      <!-- Page 5: Planetary Timing (Dasha) & Balanced Living -->
+      <!-- Page 4: Timing (Dasha) & habits -->
       <div class="report-paper avoid-break">
         ${page5Header}
         ${page5Card}
         ${page5Footer}
       </div>
 
-      <!-- Page 6: Summary & Continuing Your Journey -->
+      <!-- Page 5: Birth chart (reference) -->
+      <div class="report-paper avoid-break">
+        ${page2Header}
+        ${executiveCard}
+        ${page2Footer}
+      </div>
+
+      <!-- Page 6: What to read next -->
       <div class="report-paper avoid-break">
         ${page6Header}
         ${upgradeHtml}
